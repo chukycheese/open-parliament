@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+bills.db
+
+# web
+web/node_modules/
+web/.next/
+web/out/

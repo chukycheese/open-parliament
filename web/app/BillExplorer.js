@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { formatDate } from "@/lib/format";
+
+export default function BillExplorer({ bills }) {
+  const [query, setQuery] = useState("");
+  const [proposer, setProposer] = useState("전체");
+
+  const proposers = useMemo(() => {
+    const unique = new Set(bills.map((bill) => bill.proposer).filter(Boolean));
+    return ["전체", ...Array.from(unique).sort((a, b) => a.localeCompare(b, "ko"))];
+  }, [bills]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return bills.filter((bill) => {
+      if (proposer !== "전체" && bill.proposer !== proposer) return false;
+      if (!needle) return true;
+      const haystack = [
+        bill.bill_name,
+        bill.one_line_summary,
+        bill.proposer,
+        ...(bill.tags ?? []),
+        ...(bill.key_points ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [bills, query, proposer]);
+
+  return (
+    <>
+      <div className="toolbar">
+        <div className="field">
+          <label htmlFor="bill-search">검색</label>
+          <input
+            id="bill-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="법안명, 의원명, 키워드"
+            autoComplete="off"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="bill-proposer">발의자</label>
+          <select
+            id="bill-proposer"
+            value={proposer}
+            onChange={(event) => setProposer(event.target.value)}
+          >
+            {proposers.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <p className="result-count" role="status" aria-live="polite">
+        {filtered.length}건
+      </p>
+
+      {filtered.length === 0 ? (
+        <div className="empty">
+          조건에 맞는 법안이 없습니다.
+          <br />
+          검색어를 바꾸거나 발의자 필터를 초기화해 보세요.
+        </div>
+      ) : (
+        <ul className="bill-list">
+          {filtered.map((bill) => (
+            <li key={bill.bill_id} className="card">
+              <h2 className="card-title">
+                <Link href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</Link>
+              </h2>
+
+              <div className="badges">
+                <span className="badge">{formatDate(bill.propose_date)} 발의</span>
+                <span className="badge">{bill.proposer}</span>
+                {bill.bill_no ? (
+                  <span className="badge">의안번호 {bill.bill_no}</span>
+                ) : null}
+              </div>
+
+              <p className="summary">{bill.one_line_summary}</p>
+
+              <details className="details">
+                <summary>세부 분석 보기</summary>
+                <div className="details-body">
+                  <div className="impact-grid">
+                    <div className="panel">
+                      <h4>시민 영향</h4>
+                      <p>{bill.stakeholder_citizens || "정보 없음"}</p>
+                    </div>
+                    <div className="panel">
+                      <h4>산업 영향</h4>
+                      <p>{bill.stakeholder_industry || "정보 없음"}</p>
+                    </div>
+                  </div>
+
+                  {bill.key_points?.length ? (
+                    <div>
+                      <h4 className="block-title">주요 골자</h4>
+                      <ul className="bullets">
+                        {bill.key_points.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {bill.issues_and_debates ? (
+                    <div className="panel panel-accent">
+                      <h4>쟁점</h4>
+                      <p>{bill.issues_and_debates}</p>
+                    </div>
+                  ) : null}
+
+                  {bill.tags?.length ? (
+                    <div className="tags">
+                      {bill.tags.map((tag) => (
+                        <span key={tag} className="tag">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </details>
+
+              <div className="card-footer">
+                <Link href={`/bills/${bill.bill_id}/`}>상세 보기 →</Link>
+                {bill.detail_link ? (
+                  <a
+                    href={bill.detail_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="subtle"
+                  >
+                    국회 원문 ↗
+                  </a>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
