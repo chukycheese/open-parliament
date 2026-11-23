@@ -90,3 +90,109 @@ def is_bill_analyzed(bill_id: str, db_path: str = DB_PATH) -> bool:
     exists = cur.fetchone() is not None
     conn.close()
     return exists
+
+
+# ──────────────────────────────────────────────────────────────
+# 의원·표결 스키마 (CKCZ-53)
+# - members      : 현역 의원 (MONA_CD 기준)
+# - votes        : 본회의 표결이 있었던 의안 + 집계
+# - member_votes : 의원별 표결 기록 (찬성/반대/기권/불참 — API가 불참을 직접 구분)
+# ──────────────────────────────────────────────────────────────
+
+def init_vote_tables(db_path: str = DB_PATH):
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS members (
+            mona_cd TEXT PRIMARY KEY,
+            hg_nm TEXT,
+            poly_nm TEXT,
+            orig_nm TEXT,
+            elect_gbn_nm TEXT,
+            cmits TEXT,
+            reele_gbn_nm TEXT,
+            sex_gbn_nm TEXT,
+            units TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS votes (
+            bill_id TEXT PRIMARY KEY,
+            bill_no TEXT,
+            bill_name TEXT,
+            age TEXT,
+            proc_result TEXT,
+            proc_dt TEXT,
+            vote_date TEXT,
+            yes_cnt INTEGER,
+            no_cnt INTEGER,
+            abstain_cnt INTEGER,
+            absent_cnt INTEGER,
+            total_cnt INTEGER,
+            detail_link TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS member_votes (
+            bill_id TEXT NOT NULL,
+            mona_cd TEXT NOT NULL,
+            hg_nm TEXT,
+            poly_nm TEXT,
+            result_vote TEXT,
+            vote_date TEXT,
+            PRIMARY KEY (bill_id, mona_cd)
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+
+def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.executemany("""
+        INSERT OR REPLACE INTO members (
+            mona_cd, hg_nm, poly_nm, orig_nm, elect_gbn_nm,
+            cmits, reele_gbn_nm, sex_gbn_nm, units, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    """, [
+        (m["mona_cd"], m.get("hg_nm"), m.get("poly_nm"), m.get("orig_nm"),
+         m.get("elect_gbn_nm"), m.get("cmits"), m.get("reele_gbn_nm"),
+         m.get("sex_gbn_nm"), m.get("units"))
+        for m in members
+    ])
+    conn.commit()
+    conn.close()
+
+
+def save_vote(bill: Dict[str, Any], member_votes: List[Dict[str, Any]], db_path: str = DB_PATH):
+    from collections import Counter
+    cnt = Counter(v.get("result_vote") for v in member_votes)
+    vote_date = member_votes[0].get("vote_date") if member_votes else None
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT OR REPLACE INTO votes (
+            bill_id, bill_no, bill_name, age, proc_result, proc_dt, vote_date,
+            yes_cnt, no_cnt, abstain_cnt, absent_cnt, total_cnt, detail_link, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    """, (
+        bill["bill_id"], bill.get("bill_no"), bill.get("bill_name"), bill.get("age"),
+        bill.get("proc_result"), bill.get("proc_dt"), vote_date,
+        cnt.get("찬성", 0), cnt.get("반대", 0), cnt.get("기권", 0), cnt.get("불참", 0),
+        len(member_votes), bill.get("detail_link"),
+    ))
+    cur.executemany("""
+        INSERT OR REPLACE INTO member_votes (
+            bill_id, mona_cd, hg_nm, poly_nm, result_vote, vote_date
+        ) VALUES (?, ?, ?, ?, ?, ?)
+    """, [
+        (v["bill_id"], v.get("mona_cd"), v.get("hg_nm"), v.get("poly_nm"),
+         v.get("result_vote"), v.get("vote_date"))
+        for v in member_votes
+        if v.get("mona_cd")
+    ])
+    conn.commit()
+    conn.close()

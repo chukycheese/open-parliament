@@ -42,6 +42,36 @@ cd web && npm run build
 국회 Open API → 원문 텍스트 → NIM 요약 → SQLite → bills.json → Next.js SSG
 ```
 
+## 의원·표결 데이터 (CKCZ-53)
+
+`fetch_votes.py`가 같은 열린국회정보 API에서 의원·표결 데이터를 수집합니다.
+
+| 서비스 코드 | 내용 | 필수 파라미터 |
+| --- | --- | --- |
+| `nwvrqwxyaytdsfvhu` | 국회의원 정보 (현역 299명) | - |
+| `nzmimeepazxkubdpn` | 발의법률안 (`PROC_RESULT=원안가결/수정가결` 필터) | `AGE` |
+| `nojepdqqaweusdfbi` | 의원별 본회의 표결 | `BILL_ID` + `AGE` |
+
+SQLite 스키마 (`db.py`의 `init_vote_tables`):
+
+- `members` — 의원 (`mona_cd` PK, 이름·정당·선거구·위원회·선수 등)
+- `votes` — 표결 의안 (`bill_id` PK, 처리결과·처리일 + 찬성/반대/기권/불참 집계)
+- `member_votes` — 의원별 표결 (`bill_id`+`mona_cd` PK, `result_vote`)
+
+**불참 vs 미투표 규칙**: 표결 API는 매 의안마다 현역 의원 전원을 행으로 반환하며
+`RESULT_VOTE_MOD`가 `찬성/반대/기권/불참` 중 하나로 명시됩니다. 별도 추정이 필요 없습니다.
+
+실행: `uv run python fetch_votes.py` (의원 10명 + 최근 가결 의안 5건 스파이크)
+
+### 표결 검증 절차
+
+1. 의안정보시스템 원문(`votes.detail_link`)에서 의결일자·의결결과를 대조합니다. (자동화 완료)
+2. 표결 수치는 [의안별 표결정보](https://likms.assembly.go.kr/bill/bi/bill/state/voteInfoSchPage.do)에서
+   의안번호로 검색해 육안 대조합니다. (JS 렌더링 페이지라 자동 추출 불가)
+   - 예: 의안번호 2218763 (2026-11-06 수정가결) → API 집계 찬성 168 / 반대 1 / 기권 0 / 불참 130, 재석 169
+3. 알려진 이슈: 포털 Q&A에 일부 의원 누락 사례가 보고되어 있으므로, 집계 합계(299)와
+   재석 인원 일치 여부를 매번 확인합니다.
+
 ## 원칙
 
 - 요약은 원문(제안이유·주요내용)에 근거하며 평가·점수를 만들지 않습니다.
