@@ -145,13 +145,42 @@ def init_vote_tables(db_path: str = DB_PATH):
             PRIMARY KEY (bill_id, mona_cd)
         )
     """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS member_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mona_cd TEXT NOT NULL,
+            field TEXT NOT NULL,       -- 변경된 필드 (cmits, poly_nm, orig_nm 등)
+            old_value TEXT,
+            new_value TEXT,
+            detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
     conn.commit()
     conn.close()
 
 
 def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
+    """의원을 저장하되, 위원회·정당 등 변동은 member_history에 이력으로 남긴다."""
+    tracked = ("poly_nm", "orig_nm", "cmits", "reele_gbn_nm", "units")
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
+    changes = []
+    for m in members:
+        cur.execute(
+            f"SELECT {', '.join(tracked)} FROM members WHERE mona_cd = ?",
+            (m["mona_cd"],),
+        )
+        prev = cur.fetchone()
+        if prev:
+            for field, old in zip(tracked, prev):
+                new = m.get(field)
+                if new is not None and old != new:
+                    changes.append((m["mona_cd"], field, old, new))
+    if changes:
+        cur.executemany(
+            "INSERT INTO member_history (mona_cd, field, old_value, new_value) VALUES (?, ?, ?, ?)",
+            changes,
+        )
     cur.executemany("""
         INSERT OR REPLACE INTO members (
             mona_cd, hg_nm, poly_nm, orig_nm, elect_gbn_nm,
@@ -165,6 +194,15 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
     ])
     conn.commit()
     conn.close()
+
+
+def get_collected_vote_ids(db_path: str = DB_PATH) -> set:
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.execute("SELECT bill_id FROM votes")
+    ids = {r[0] for r in cur.fetchall()}
+    conn.close()
+    return ids
 
 
 def save_vote(bill: Dict[str, Any], member_votes: List[Dict[str, Any]], db_path: str = DB_PATH):

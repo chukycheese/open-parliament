@@ -37,6 +37,8 @@ def _get_rows(service: str, params: Dict[str, Any], api_key: Optional[str] = Non
     data = response.json()
     if service not in data:
         result = data.get("RESULT", {})
+        if result.get("CODE") == "INFO-200":  # 데이터 없음
+            return []
         raise RuntimeError(f"국회 API 오류 [{result.get('CODE')}]: {result.get('MESSAGE')}")
     return data[service][1].get("row", [])
 
@@ -63,15 +65,26 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
 
 def get_recent_passed_bills(limit: int = 5, age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """본회의를 통과한 최근 의안을 처리일 역순으로 조회합니다."""
+    found = get_all_passed_bills(age=age, api_key=api_key)
+    return found[:limit]
+
+
+def get_all_passed_bills(age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    """가결 의안 전체를 페이지네이션으로 수집해 처리일 역순으로 반환합니다."""
     found: List[Dict[str, Any]] = []
     for proc_result in ("원안가결", "수정가결"):
-        rows = _get_rows(
-            BILLS_SERVICE,
-            {"pIndex": 1, "pSize": 100, "AGE": age, "PROC_RESULT": proc_result},
-            api_key,
-        )
-        found += [r for r in rows if r.get("PROC_DT")]
-        time.sleep(0.2)
+        page = 1
+        while True:
+            rows = _get_rows(
+                BILLS_SERVICE,
+                {"pIndex": page, "pSize": 100, "AGE": age, "PROC_RESULT": proc_result},
+                api_key,
+            )
+            found += [r for r in rows if r.get("PROC_DT")]
+            if len(rows) < 100:
+                break
+            page += 1
+            time.sleep(0.2)
     found.sort(key=lambda r: r["PROC_DT"], reverse=True)
     return [
         {
@@ -83,7 +96,7 @@ def get_recent_passed_bills(limit: int = 5, age: int = 22, api_key: Optional[str
             "proc_dt": r.get("PROC_DT"),
             "detail_link": r.get("DETAIL_LINK"),
         }
-        for r in found[:limit]
+        for r in found
     ]
 
 
@@ -108,20 +121,45 @@ def get_bill_votes(bill_id: str, age: int = 22, api_key: Optional[str] = None) -
 
 
 if __name__ == "__main__":
+    import sys
     from collections import Counter
 
-    from db import init_vote_tables, save_members, save_vote
+    from db import get_collected_vote_ids, init_vote_tables, save_members, save_vote
 
     init_vote_tables()
+    full = len(sys.argv) > 1 and sys.argv[1] == "all"
 
     members = get_members()
-    save_members(members[:10])  # 스파이크: 의원 10명
-    print(f"의원 {len(members)}명 조회 -> 10명 저장")
+    save_members(members if full else members[:10])
+    print(f"의원 {len(members)}명 조회 -> {len(members) if full else 10}명 저장", flush=True)
 
-    bills = get_recent_passed_bills(limit=5)
-    for bill in bills:
-        votes = get_bill_votes(bill["bill_id"])
-        save_vote(bill, votes)
-        cnt = Counter(v["result_vote"] for v in votes)
-        print(f"표결 저장: [{bill['proc_dt']}] {bill['bill_name'][:40]} {dict(cnt)}")
+    bills = get_all_passed_bills() if full else get_recent_passed_bills(limit=5)
+    collected = get_collected_vote_ids()
+    saved = skipped = failed = 0
+    for i, bill in enumerate(bills, 1):
+        if bill["bill_id"] in collected:
+            skipped += 1
+            continue
+        try:
+            votes = get_bill_votes(bill["bill_id"])
+            if not votes:
+                failed += 1
+                print(f"[{i}/{len(bills)}] ⚠️ 표결 데이터 없음: {bill['bill_name'][:40]}", flush=True)
+                continue
+            if len(votes) != len(members):
+                # 과거 표결의 재적의원은 현재와 다를 수 있음 (사퇴·보궐) — 참고용 경고
+                pass
+            save_vote(bill, votes)
+            saved += 1
+            if full:
+                if saved % 25 == 0:
+                    print(f"[{i}/{len(bills)}] 진행: 저장 {saved} / 건너뜀 {skipped} / 실패 {failed}", flush=True)
+            else:
+                cnt = Counter(v["result_vote"] for v in votes)
+                print(f"표결 저장: [{bill['proc_dt']}] {bill['bill_name'][:40]} {dict(cnt)}", flush=True)
+        except Exception as exc:
+            failed += 1
+            print(f"[{i}/{len(bills)}] ❌ {bill['bill_name'][:40]}: {exc}", flush=True)
         time.sleep(0.2)
+
+    print(f"완료 — 저장 {saved} / 건너뜀 {skipped} / 실패 {failed} (대상 {len(bills)}건)", flush=True)
