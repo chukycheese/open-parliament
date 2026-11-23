@@ -41,19 +41,40 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
     nim_client = client or get_nim_client()
     model_name = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct")
 
-    prompt = f"[법안명] {bill_name}\\n\\n[내용]\\n{raw_text}"
+    prompt = f"[법안명] {bill_name}\n\n[내용]\n{raw_text}"
 
-    try:
-        completion = nim_client.beta.chat.completions.parse(
-            model=model_name,
-            messages=[
-                {"role": "system", "content": INSTRUCTION},
-                {"role": "user", "content": prompt}
-            ],
-            response_format=BillSummary,
-            temperature=0.2,
-        )
-        return completion.choices[0].message.parsed
-    except Exception as e:
-        print(f"⚠️ NIM API 호출 실패: {e}")
-        raise RuntimeError("AI 요약 실패") from e
+    from summary_lint import autofix, lint
+
+    last_error = None
+    for attempt in range(3):
+        try:
+            completion = nim_client.beta.chat.completions.parse(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": INSTRUCTION},
+                    {"role": "user", "content": prompt}
+                ],
+                response_format=BillSummary,
+                # 재시도마다 온도를 살짝 올려 같은 출력이 반복되는 것을 방지
+                temperature=0.2 + 0.15 * attempt,
+            )
+            summary = completion.choices[0].message.parsed
+            if summary is None:
+                last_error = "파싱 실패"
+                print(f"⚠️ 파싱 실패 (시도 {attempt + 1}/3) — 재시도")
+                continue
+            for fix in autofix(summary):
+                print(f"  🔧 lint autofix [{fix.field}] {fix.message}")
+            issues = lint(summary)
+            hard = [i for i in issues if i.hard]
+            for i in issues:
+                if not i.hard:
+                    print(f"  ⚠️ lint warn [{i.field}] {i.message}")
+            if not hard:
+                return summary
+            last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
+            print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
+        except Exception as e:
+            last_error = str(e)
+            print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {e}")
+    raise RuntimeError(f"AI 요약 실패 (lint/API): {last_error}")
