@@ -515,3 +515,112 @@ summary:focus-visible {
     animation: none !important;
   }
 }
+
+/* ── 의원·표결 뷰 (CKCZ-57) ─────────────────────────── */
+
+.site-nav {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+  margin-right: 16px;
+  font-size: 14px;
+}
+
+.site-nav a {
+  color: var(--text-faint);
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--text);
+}
+
+.vote-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.vote-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.vote-yes {
+  color: #1a7f37;
+  border-color: #1a7f3744;
+}
+
+.vote-no {
+  color: #cf222e;
+  border-color: #cf222e44;
+}
+
+.vote-abstain {
+  color: #9a6700;
+  border-color: #9a670044;
+}
+
+.vote-absent {
+  color: var(--text-faint);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 8px 0;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.data-table th {
+  color: var(--text-faint);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.data-table a {
+  color: inherit;
+}
+
+.member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.member-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: inherit;
+  font-size: 14px;
+}
+
+.member-chip:hover {
+  border-color: var(--text-faint);
+}
+
+.member-chip .subtle {
+  font-size: 12px;
+}
+
+.subtle {
+  color: var(--text-faint);
+}

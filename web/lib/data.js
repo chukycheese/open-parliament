@@ -24,3 +24,25 @@ export function getMeta(bills) {
     updated: updated ? updated.slice(0, 10) : null,
   };
 }
+
+function readJson(file) {
+  const p = path.join(process.cwd(), "data", file);
+  if (!fs.existsSync(p)) return null;
+  return JSON.parse(fs.readFileSync(p, "utf8"));
+}
+
+export function getAllMembers() {
+  return readJson("members.json") ?? [];
+}
+
+export function getMember(id) {
+  return readJson(path.join("members", `${id}.json`));
+}
+
+export function getAllVotes() {
+  return readJson("votes.json") ?? [];
+}
+
+export function getVote(id) {
+  return readJson(path.join("votes", `${id}.json`));
+}

@@ -1,32 +1,106 @@
 #!/usr/bin/env python3
-"""bills.db -> web/data/bills.json (정적 사이트 빌드용 데이터 내보내기)"""
+"""bills.db -> web/data/*.json (정적 사이트 빌드용 데이터 내보내기)
+
+생성물:
+- bills.json            요약된 법안 목록
+- members.json          의원 목록 + 표결 참여 집계
+- votes.json            표결 의안 목록 (집계 포함)
+- votes/{bill_id}.json  의안별 표결 명단
+- members/{mona_cd}.json 의원별 표결 이력
+"""
 import json
 import os
+import sqlite3
 import sys
+from collections import Counter, defaultdict
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
 from db import get_all_bills  # noqa: E402
 
-OUT = os.path.join(BASE, "web", "data", "bills.json")
-
+DATA_DIR = os.path.join(BASE, "web", "data")
 REQUIRED = ("bill_id", "bill_name", "proposer", "propose_date", "one_line_summary")
+RESULTS = ("찬성", "반대", "기권", "불참")
+
+
+def _dump(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+        f.write("\n")
+
+
+def export_bills():
+    bills = get_all_bills(os.path.join(BASE, "bills.db"))
+    valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
+    _dump(os.path.join(DATA_DIR, "bills.json"), valid)
+    print(f"exported {len(valid)} bills")
+    return len(bills) - len(valid)
+
+
+def export_members_and_votes():
+    conn = sqlite3.connect(os.path.join(BASE, "bills.db"))
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+
+    members = [dict(r) for r in cur.execute("SELECT * FROM members ORDER BY hg_nm")]
+    votes = [dict(r) for r in cur.execute("SELECT * FROM votes ORDER BY proc_dt DESC, bill_name")]
+    if not members or not votes:
+        print("no member/vote data — run fetch_votes.py first")
+        return
+
+    # 의원별 표결 집계
+    tally = defaultdict(Counter)
+    for r in cur.execute("SELECT mona_cd, result_vote, COUNT(*) AS n FROM member_votes GROUP BY 1, 2"):
+        tally[r["mona_cd"]][r["result_vote"]] = r["n"]
+
+    vote_meta = {v["bill_id"]: v for v in votes}
+    history = defaultdict(list)
+    for r in cur.execute("SELECT * FROM member_votes"):
+        v = vote_meta.get(r["bill_id"])
+        if not v:
+            continue
+        history[r["mona_cd"]].append({
+            "bill_id": r["bill_id"],
+            "bill_name": v["bill_name"],
+            "proc_dt": v["proc_dt"],
+            "proc_result": v["proc_result"],
+            "result_vote": r["result_vote"],
+        })
+
+    member_index = []
+    for m in members:
+        counts = {k: tally[m["mona_cd"]].get(k, 0) for k in RESULTS}
+        summary = {**m, "vote_counts": counts, "vote_total": sum(counts.values())}
+        member_index.append(summary)
+        hist = sorted(history[m["mona_cd"]], key=lambda x: x["proc_dt"] or "", reverse=True)
+        _dump(os.path.join(DATA_DIR, "members", f"{m['mona_cd']}.json"), {
+            "member": summary,
+            "votes": hist,
+        })
+    _dump(os.path.join(DATA_DIR, "members.json"), member_index)
+    print(f"exported {len(member_index)} members (+ per-member history)")
+
+    for v in votes:
+        roster = [
+            {"mona_cd": r["mona_cd"], "hg_nm": r["hg_nm"], "poly_nm": r["poly_nm"], "result_vote": r["result_vote"]}
+            for r in cur.execute(
+                "SELECT mona_cd, hg_nm, poly_nm, result_vote FROM member_votes WHERE bill_id = ? ORDER BY hg_nm",
+                (v["bill_id"],),
+            )
+        ]
+        _dump(os.path.join(DATA_DIR, "votes", f"{v['bill_id']}.json"), {"vote": v, "roster": roster})
+    _dump(os.path.join(DATA_DIR, "votes.json"), votes)
+    print(f"exported {len(votes)} votes (+ per-vote roster)")
+    conn.close()
 
 
 def main() -> int:
-    bills = get_all_bills(os.path.join(BASE, "bills.db"))
-    valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
-    skipped = len(bills) - len(valid)
-
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(valid, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-
-    print(f"exported {len(valid)} bills -> {OUT}")
+    skipped = export_bills()
+    export_members_and_votes()
     if skipped:
-        print(f"skipped {skipped} incomplete rows")
+        print(f"skipped {skipped} incomplete bill rows")
     return 0
 
 
