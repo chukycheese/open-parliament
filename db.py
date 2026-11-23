@@ -113,9 +113,17 @@ def init_vote_tables(db_path: str = DB_PATH):
             reele_gbn_nm TEXT,
             sex_gbn_nm TEXT,
             units TEXT,
+            photo_url TEXT,
+            profile_url TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    # 기존 DB 마이그레이션
+    for col in ("photo_url", "profile_url"):
+        try:
+            cur.execute(f"ALTER TABLE members ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError:
+            pass  # 이미 존재
     cur.execute("""
         CREATE TABLE IF NOT EXISTS votes (
             bill_id TEXT PRIMARY KEY,
@@ -184,12 +192,12 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
     cur.executemany("""
         INSERT OR REPLACE INTO members (
             mona_cd, hg_nm, poly_nm, orig_nm, elect_gbn_nm,
-            cmits, reele_gbn_nm, sex_gbn_nm, units, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            cmits, reele_gbn_nm, sex_gbn_nm, units, photo_url, profile_url, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     """, [
         (m["mona_cd"], m.get("hg_nm"), m.get("poly_nm"), m.get("orig_nm"),
          m.get("elect_gbn_nm"), m.get("cmits"), m.get("reele_gbn_nm"),
-         m.get("sex_gbn_nm"), m.get("units"))
+         m.get("sex_gbn_nm"), m.get("units"), m.get("photo_url"), m.get("profile_url"))
         for m in members
     ])
     conn.commit()

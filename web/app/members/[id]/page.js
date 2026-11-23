@@ -4,6 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers, getMember } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { partyColor } from "@/lib/parties";
 
 export const dynamicParams = false;
 
@@ -41,14 +42,32 @@ export default async function MemberPage({ params }) {
         </Link>
 
         <article>
-          <header className="article-header">
-            <p className="eyebrow">국회의원</p>
-            <h1 className="article-title">{member.hg_nm}</h1>
-            <div className="badges">
-              <span className="badge">{member.poly_nm}</span>
-              <span className="badge">{member.orig_nm}</span>
-              <span className="badge">{member.reele_gbn_nm}</span>
-              <span className="badge">{member.units}</span>
+          <header className="article-header member-header">
+            {member.photo_url ? (
+              <img
+                src={member.photo_url}
+                alt={`${member.hg_nm} 의원 사진`}
+                className="member-photo"
+                style={{ borderColor: partyColor(member.poly_nm) }}
+              />
+            ) : null}
+            <div>
+              <p className="eyebrow">국회의원</p>
+              <h1 className="article-title">{member.hg_nm}</h1>
+              <div className="badges">
+                <span
+                  className="badge badge-party"
+                  style={{
+                    color: partyColor(member.poly_nm),
+                    borderColor: partyColor(member.poly_nm),
+                  }}
+                >
+                  {member.poly_nm}
+                </span>
+                <span className="badge">{member.orig_nm}</span>
+                <span className="badge">{member.reele_gbn_nm}</span>
+                <span className="badge">{member.units}</span>
+              </div>
             </div>
           </header>
 
@@ -109,7 +128,10 @@ export default async function MemberPage({ params }) {
 
             <div>
               <a
-                href="https://open.assembly.go.kr/portal/assm/search/memberSchPage.do"
+                href={
+                  member.profile_url ||
+                  "https://open.assembly.go.kr/portal/assm/search/memberSchPage.do"
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="source-link"

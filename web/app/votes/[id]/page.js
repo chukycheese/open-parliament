@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllVotes, getVote } from "@/lib/data";
+import { getAllMembers, getAllVotes, getVote } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { partyColor } from "@/lib/parties";
 
 export const dynamicParams = false;
 
@@ -52,6 +53,9 @@ export default async function VotePage({ params }) {
   if (!data) notFound();
   const { vote, roster } = data;
   const matrix = buildPartyMatrix(roster);
+  const photos = Object.fromEntries(
+    getAllMembers().map((m) => [m.mona_cd, m.photo_url]),
+  );
   const byResult = Object.fromEntries(
     RESULTS.map((k) => [k, roster.filter((r) => r.result_vote === k)]),
   );
@@ -102,7 +106,14 @@ export default async function VotePage({ params }) {
                 <tbody>
                   {matrix.map(([party, p]) => (
                     <tr key={party}>
-                      <td>{party}</td>
+                      <td>
+                        <span
+                          className="party-dot"
+                          style={{ background: partyColor(party) }}
+                          aria-hidden="true"
+                        />
+                        {party}
+                      </td>
                       <td>{p["찬성"]}</td>
                       <td>{p["반대"]}</td>
                       <td>{p["기권"]}</td>
@@ -126,13 +137,24 @@ export default async function VotePage({ params }) {
                   {byResult[result].map((m) => (
                     <Link
                       href={`/members/${m.mona_cd}`}
-                      className="member-chip"
+                      className="member-chip member-chip-photo"
                       key={m.mona_cd}
+                      style={{ borderLeftColor: partyColor(m.poly_nm) }}
                     >
-                      <strong>{m.hg_nm}</strong>
-                      <span className="subtle">
-                        {m.poly_nm}
-                        {m.differs ? " · 정당 다수와 다른 표결" : ""}
+                      {photos[m.mona_cd] ? (
+                        <img
+                          src={photos[m.mona_cd]}
+                          alt=""
+                          className="member-thumb"
+                          loading="lazy"
+                        />
+                      ) : null}
+                      <span className="member-chip-text">
+                        <strong>{m.hg_nm}</strong>
+                        <span className="subtle" style={{ color: partyColor(m.poly_nm) }}>
+                          {m.poly_nm}
+                          {m.differs ? " · 다수와 다른 표결" : ""}
+                        </span>
                       </span>
                     </Link>
                   ))}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
+import { partyColor } from "@/lib/parties";
 
 export const metadata = {
   title: "국회의원",
@@ -34,6 +35,11 @@ export default function MembersPage() {
         {parties.map((party) => (
           <section className="section" key={party}>
             <h2>
+              <span
+                className="party-dot"
+                style={{ background: partyColor(party) }}
+                aria-hidden="true"
+              />
               {party} ({members.filter((m) => m.poly_nm === party).length})
             </h2>
             <div className="member-grid">
@@ -42,11 +48,22 @@ export default function MembersPage() {
                 .map((m) => (
                   <Link
                     href={`/members/${m.mona_cd}`}
-                    className="member-chip"
+                    className="member-chip member-chip-photo"
                     key={m.mona_cd}
+                    style={{ borderLeftColor: partyColor(m.poly_nm) }}
                   >
-                    <strong>{m.hg_nm}</strong>
-                    <span className="subtle">{m.orig_nm}</span>
+                    {m.photo_url ? (
+                      <img
+                        src={m.photo_url}
+                        alt=""
+                        className="member-thumb"
+                        loading="lazy"
+                      />
+                    ) : null}
+                    <span className="member-chip-text">
+                      <strong>{m.hg_nm}</strong>
+                      <span className="subtle">{m.orig_nm}</span>
+                    </span>
                   </Link>
                 ))}
             </div>

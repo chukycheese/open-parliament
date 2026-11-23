@@ -43,9 +43,33 @@ def _get_rows(service: str, params: Dict[str, Any], api_key: Optional[str] = Non
     return data[service][1].get("row", [])
 
 
+def get_member_extras() -> Dict[str, Dict[str, str]]:
+    """국회 의원검색 포털에서 의원 사진·프로필 URL을 가져온다. (Open API에 없는 정보)"""
+    try:
+        response = httpx.post(
+            "https://open.assembly.go.kr/portal/assm/search/searchAssmMemberSch.do",
+            data={"page": 1, "rows": 400},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return {
+            r["monaCd"]: {
+                "photo_url": r.get("deptImgUrl") or "",
+                "profile_url": r.get("linkUrl") or "",
+            }
+            for r in response.json().get("data", [])
+            if r.get("monaCd")
+        }
+    except Exception as exc:
+        print(f"⚠️ 의원 사진 정보 조회 실패 (사진 없이 진행): {exc}")
+        return {}
+
+
 def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
-    """현역 국회의원 목록을 조회합니다. (22대 기준 299명)"""
+    """현역 국회의원 목록을 조회합니다. (22대 기준 299명, 사진·프로필 링크 포함)"""
     rows = _get_rows(MEMBERS_SERVICE, {"pIndex": 1, "pSize": page_size}, api_key)
+    extras = get_member_extras()
     return [
         {
             "mona_cd": r["MONA_CD"],
@@ -57,6 +81,8 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
             "reele_gbn_nm": r.get("REELE_GBN_NM"),
             "sex_gbn_nm": r.get("SEX_GBN_NM"),
             "units": r.get("UNITS"),
+            "photo_url": extras.get(r["MONA_CD"], {}).get("photo_url", ""),
+            "profile_url": extras.get(r["MONA_CD"], {}).get("profile_url", ""),
         }
         for r in rows
         if r.get("MONA_CD")
