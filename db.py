@@ -11,6 +11,13 @@ DB_PATH = "bills.db"
 def init_db(db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
+    # 기존 DB 마이그레이션 (CKCZ-66 상태 필드)
+    for col in ("proc_result", "proc_dt", "committee", "cmt_proc_result",
+                "cmt_proc_dt", "committee_dt", "law_proc_dt"):
+        try:
+            cur.execute(f"ALTER TABLE analyzed_bills ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError:
+            pass
     cur.execute("""
         CREATE TABLE IF NOT EXISTS analyzed_bills (
             bill_id TEXT PRIMARY KEY,
@@ -19,6 +26,13 @@ def init_db(db_path: str = DB_PATH):
             proposer TEXT,
             propose_date TEXT,
             detail_link TEXT,
+            proc_result TEXT,
+            proc_dt TEXT,
+            committee TEXT,
+            cmt_proc_result TEXT,
+            cmt_proc_dt TEXT,
+            committee_dt TEXT,
+            law_proc_dt TEXT,
             one_line_summary TEXT,
             key_points TEXT,       -- JSON list
             stakeholder_citizens TEXT,
@@ -37,9 +51,11 @@ def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: 
     cur.execute("""
         INSERT OR REPLACE INTO analyzed_bills (
             bill_id, bill_no, bill_name, proposer, propose_date, detail_link,
+            proc_result, proc_dt, committee, cmt_proc_result, cmt_proc_dt,
+            committee_dt, law_proc_dt,
             one_line_summary, key_points, stakeholder_citizens, stakeholder_industry,
             issues_and_debates, tags
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         bill_meta["bill_id"],
         bill_meta.get("bill_no", ""),
@@ -47,6 +63,13 @@ def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: 
         bill_meta.get("proposer", ""),
         bill_meta.get("propose_date", ""),
         bill_meta.get("detail_link", ""),
+        bill_meta.get("proc_result"),
+        bill_meta.get("proc_dt"),
+        bill_meta.get("committee"),
+        bill_meta.get("cmt_proc_result"),
+        bill_meta.get("cmt_proc_dt"),
+        bill_meta.get("committee_dt"),
+        bill_meta.get("law_proc_dt"),
         summary_data.get("one_line_summary", ""),
         json.dumps(summary_data.get("key_points", []), ensure_ascii=False),
         summary_data.get("stakeholder_impact", {}).get("citizens", ""),
@@ -72,6 +95,13 @@ def get_all_bills(db_path: str = DB_PATH) -> List[Dict[str, Any]]:
             "proposer": r["proposer"],
             "propose_date": r["propose_date"],
             "detail_link": r["detail_link"],
+            "proc_result": r["proc_result"],
+            "proc_dt": r["proc_dt"],
+            "committee": r["committee"],
+            "cmt_proc_result": r["cmt_proc_result"],
+            "cmt_proc_dt": r["cmt_proc_dt"],
+            "committee_dt": r["committee_dt"],
+            "law_proc_dt": r["law_proc_dt"],
             "one_line_summary": r["one_line_summary"],
             "key_points": json.loads(r["key_points"]) if r["key_points"] else [],
             "stakeholder_citizens": r["stakeholder_citizens"],

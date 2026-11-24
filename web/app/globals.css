@@ -680,3 +680,8 @@ summary:focus-visible {
   color: var(--text-faint);
   border-style: dashed;
 }
+
+.badge.vote-badge {
+  background: transparent;
+  font-weight: 600;
+}

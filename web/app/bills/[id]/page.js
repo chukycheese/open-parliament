@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllBills, getBill } from "@/lib/data";
+import { getAllBills, getBill, getVote } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
 export const dynamicParams = false;
@@ -25,6 +25,17 @@ export default async function BillPage({ params }) {
   const { id } = await params;
   const bill = getBill(id);
   if (!bill) notFound();
+  const vote = getVote(id);
+
+  const statusTone =
+    bill.proc_result?.includes("가결")
+      ? "vote-yes"
+      : bill.proc_result?.includes("부결")
+        ? "vote-no"
+        : bill.proc_result
+          ? "vote-abstain"
+          : "vote-absent";
+  const statusLabel = bill.proc_result || "계류 (위원회·본회의 심사 전)";
 
   return (
     <>
@@ -40,10 +51,19 @@ export default async function BillPage({ params }) {
             <p className="eyebrow">법안 브리프</p>
             <h1 className="article-title">{bill.bill_name}</h1>
             <div className="badges">
+              <span className={`badge vote-badge ${statusTone}`}>
+                {statusLabel}
+                {bill.proc_result && bill.proc_dt
+                  ? ` · ${formatDate(bill.proc_dt)}`
+                  : ""}
+              </span>
               <span className="badge">{formatDate(bill.propose_date)} 발의</span>
               <span className="badge">{bill.proposer}</span>
               {bill.bill_no ? (
                 <span className="badge">의안번호 {bill.bill_no}</span>
+              ) : null}
+              {bill.committee ? (
+                <span className="badge">소관 {bill.committee}</span>
               ) : null}
             </div>
           </header>

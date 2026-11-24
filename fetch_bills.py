@@ -1,15 +1,22 @@
 """
 대한민국 국회 의안정보 API 및 원문 텍스트 추출 클라이언트
+
+원문 ZIP 안에는 .hwp / .hwpx / .pdf 가 섞여 들어옵니다.
+형식별 추출기를 모두 시도하고, 실패하면 사유를 logs/parse_failures.jsonl 에 남깁니다.
 """
 import html
 import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import zipfile
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,6 +28,36 @@ load_dotenv()
 BASE_URL = "https://open.assembly.go.kr/portal/openapi"
 DOWNLOAD_URL = "https://likms.assembly.go.kr/bill/bi/bill/detail/downloadDtlZip.do"
 
+LOG_DIR = Path(__file__).resolve().parent / "logs"
+FAILURE_LOG = LOG_DIR / "parse_failures.jsonl"
+
+# 원문으로 인정할 최소 길이. 이보다 짧으면 파싱 실패로 본다.
+MIN_TEXT_CHARS = 50
+
+# hwp5txt / pdftotext 가 남기는 서식 잔여물
+_ARTIFACT_RE = re.compile(r"Clickhere:set:\d+:")
+_SEPARATOR_LINE_RE = re.compile(r"^(?:[-–—_=]\s*){2,}$")
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+@dataclass
+class ExtractResult:
+    """원문 추출 결과와 진단 정보."""
+
+    text: str = ""
+    source: str = ""                 # hwp | hwpx | pdf
+    error: str = ""
+    tried: List[str] = field(default_factory=list)
+    errors: List[str] = field(default_factory=list)
+    entries: List[str] = field(default_factory=list)
+    http_status: Optional[int] = None
+    content_type: str = ""
+    byte_size: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return len(self.text) >= MIN_TEXT_CHARS
+
 
 def _find_tool(name: str) -> Optional[str]:
     """PATH 또는 현재 가상환경 bin 에서 실행 파일을 찾는다."""
@@ -31,37 +68,265 @@ def _find_tool(name: str) -> Optional[str]:
     return str(candidate) if candidate.exists() else None
 
 
-def _extract_hwpx_text(data: bytes, max_chars: int) -> str:
-    """hwpx(OWPML) 압축 안의 section XML 에서 텍스트 노드를 추출한다."""
+def normalize_text(text: str) -> str:
+    """인코딩·줄바꿈·공백을 정규화하고 파서 잔여물을 제거한다."""
+    text = unicodedata.normalize("NFC", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _CONTROL_RE.sub("", text)
+    text = text.replace("\u00a0", " ").replace("\u3000", " ")
+    text = _ARTIFACT_RE.sub("", text)
+
+    lines: List[str] = []
+    for raw in text.split("\n"):
+        line = re.sub(r"[ \t]+", " ", raw).strip()
+        if _SEPARATOR_LINE_RE.match(line):
+            continue
+        if line in {"<표>", "</표>"}:
+            continue
+        lines.append(line)
+
+    cleaned = "\n".join(lines)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
+
+
+def _hwpx_paragraphs(xml: str) -> List[str]:
+    """hwpx(OWPML) section XML 에서 문단 단위 텍스트를 뽑는다."""
+    xml = re.sub(r"<hp:(?:tab|lineBreak)\s*/>", " ", xml)
+    paragraphs = re.findall(r"<hp:p\b[^>]*>(.*?)</hp:p>", xml, re.S)
+    if not paragraphs:
+        paragraphs = [xml]
+
+    out: List[str] = []
+    for body in paragraphs:
+        chunks = re.findall(r"<hp:t\b[^>]*>(.*?)</hp:t>", body, re.S)
+        line = " ".join(
+            html.unescape(re.sub(r"<[^>]+>", "", chunk)).strip() for chunk in chunks
+        )
+        line = re.sub(r"\s+", " ", line).strip()
+        if line:
+            out.append(line)
+    return out
+
+
+def _extract_hwpx_text(data: bytes) -> tuple[str, str]:
+    """hwpx 압축 안의 section XML 을 직접 읽는다(외부 바이너리 불필요)."""
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            sections = sorted(
+                name for name in zf.namelist()
+                if re.match(r"Contents/section\d+\.xml$", name)
+            )
+            if not sections:
+                return "", "hwpx 안에 Contents/sectionN.xml 이 없습니다"
             parts: List[str] = []
-            for name in sorted(zf.namelist()):
-                if re.match(r"Contents/section\d+\.xml$", name):
-                    xml = zf.read(name).decode("utf-8", errors="ignore")
-                    for match in re.finditer(r"<hp:t[^>]*>(.*?)</hp:t>", xml, re.S):
-                        text = html.unescape(re.sub(r"<[^>]+>", "", match.group(1))).strip()
-                        if text:
-                            parts.append(text)
-            return "\n".join(parts)[:max_chars]
+            for name in sections:
+                xml = zf.read(name).decode("utf-8", errors="ignore")
+                parts.extend(_hwpx_paragraphs(xml))
+            if not parts:
+                return "", "hwpx section 에서 텍스트 노드를 찾지 못했습니다"
+            return "\n".join(parts), ""
     except Exception as exc:
-        print(f"hwpx 텍스트 추출 중 오류: {exc}")
-        return ""
+        return "", f"hwpx 해석 실패: {exc}"
 
 
-def _extract_pdf_text(path: str, max_chars: int) -> str:
+def _extract_pdf_text(path: str) -> tuple[str, str]:
+    """pdftotext(poppler) 우선, 없으면 pypdf 로 대체한다."""
+    notes: List[str] = []
+
     tool = _find_tool("pdftotext")
-    if not tool:
-        return ""
+    if tool:
+        try:
+            res = subprocess.run(
+                [tool, "-layout", "-enc", "UTF-8", path, "-"],
+                capture_output=True, text=True, timeout=60,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                return res.stdout, ""
+            stderr = (res.stderr or "").strip().splitlines()
+            notes.append(f"pdftotext 실패({res.returncode})"
+                         + (f": {stderr[-1][:200]}" if stderr else ""))
+        except Exception as exc:
+            notes.append(f"pdftotext 실행 실패: {exc}")
+    else:
+        notes.append("pdftotext 미설치")
+
     try:
-        res = subprocess.run(
-            [tool, "-layout", path, "-"], capture_output=True, text=True, timeout=60
-        )
-        if res.returncode == 0 and res.stdout.strip():
-            return res.stdout.strip()[:max_chars]
+        from pypdf import PdfReader  # type: ignore
+    except ImportError:
+        notes.append("pypdf 미설치")
+        return "", " / ".join(notes)
+
+    try:
+        reader = PdfReader(path)
+        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        if text.strip():
+            return text, ""
+        notes.append(f"pypdf 텍스트 없음({len(reader.pages)}쪽)")
     except Exception as exc:
-        print(f"pdf 텍스트 추출 중 오류: {exc}")
-    return ""
+        notes.append(f"pypdf 오류: {exc}")
+    return "", " / ".join(notes)
+
+
+def _extract_hwp_text(path: str) -> tuple[str, str]:
+    """hwp5txt(pyhwp) 로 바이너리 HWP 를 파싱한다."""
+    tool = _find_tool("hwp5txt")
+    if not tool:
+        return "", "hwp5txt 미설치 (pyhwp: `uv sync` 또는 `pip install pyhwp`)"
+    try:
+        res = subprocess.run([tool, path], capture_output=True, text=True, timeout=60)
+    except Exception as exc:
+        return "", f"hwp5txt 실행 실패: {exc}"
+
+    if res.returncode == 0 and res.stdout.strip():
+        return res.stdout, ""
+
+    stderr = (res.stderr or "").strip().splitlines()
+    return "", "hwp5txt 실패" + (
+        f": {stderr[-1][:200]}" if stderr else f" (종료 코드 {res.returncode})"
+    )
+
+
+def _log_failure(bill_id: str, result: ExtractResult) -> None:
+    """파싱 실패를 JSONL 로 남긴다. 실패율 집계에 쓴다."""
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        record = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "bill_id": bill_id,
+            "error": result.error,
+            "tried": result.tried,
+            "errors": result.errors,
+            "http_status": result.http_status,
+            "content_type": result.content_type,
+            "bytes": result.byte_size,
+            "entries": result.entries,
+        }
+        with FAILURE_LOG.open("a", encoding="utf-8") as fp:
+            fp.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        print(f"[{bill_id}] 실패 로그 기록 중 오류: {exc}")
+
+
+def _candidates_from_zip(content: bytes, result: ExtractResult) -> List[tuple[str, bytes]]:
+    """ZIP 안에서 지원 형식을 우선순위(hwp > hwpx > pdf)대로 모은다."""
+    priority = {"hwp": 0, "hwpx": 1, "pdf": 2}
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            result.entries = zf.namelist()
+            picked: List[tuple[int, str, bytes]] = []
+            for name in result.entries:
+                low = name.lower()
+                ext = low.rsplit(".", 1)[-1] if "." in low else ""
+                if ext in priority:
+                    picked.append((priority[ext], name, zf.read(name)))
+            picked.sort(key=lambda item: (item[0], item[1]))
+            return [(ext_of(name), data) for _, name, data in picked]
+    except Exception as exc:
+        result.error = f"ZIP 해석 실패: {exc}"
+        return []
+
+
+def ext_of(name: str) -> str:
+    low = name.lower()
+    return low.rsplit(".", 1)[-1] if "." in low else ""
+
+
+def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
+    """
+    국회 LIKMS 에서 의안 원문 ZIP 을 받아 텍스트를 추출한다.
+
+    지원 형식: .hwp(hwp5txt) / .hwpx(내장 XML) / .pdf(pdftotext 또는 pypdf)
+    실패 시 result.error 에 사유가, logs/parse_failures.jsonl 에 진단 정보가 남는다.
+    """
+    result = ExtractResult()
+
+    try:
+        response = httpx.post(
+            DOWNLOAD_URL,
+            data={"billId": bill_id, "billCd": "BKC_0004"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=15.0,
+            follow_redirects=True,
+        )
+    except Exception as exc:
+        result.error = f"다운로드 실패: {exc}"
+        _log_failure(bill_id, result)
+        return result
+
+    result.http_status = response.status_code
+    result.content_type = response.headers.get("content-type", "")
+    result.byte_size = len(response.content)
+
+    if response.status_code != 200:
+        result.error = f"다운로드 HTTP {response.status_code}"
+        _log_failure(bill_id, result)
+        return result
+    if result.byte_size < 1000:
+        result.error = f"응답이 너무 작습니다 ({result.byte_size} bytes)"
+        _log_failure(bill_id, result)
+        return result
+
+    content = response.content
+    candidates: List[tuple[str, bytes]] = []
+
+    if content[:4] == b"%PDF":
+        candidates.append(("pdf", content))
+    elif content[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        candidates.append(("hwp", content))
+    elif content[:2] == b"PK":
+        candidates = _candidates_from_zip(content, result)
+        if not candidates and not result.error:
+            result.error = (
+                "ZIP 안에 지원 형식이 없습니다: "
+                + (", ".join(result.entries) or "항목 없음")
+            )
+    else:
+        result.error = f"알 수 없는 응답 형식 (content-type={result.content_type})"
+
+    if not candidates:
+        if not result.error:
+            result.error = "원문 파일을 찾지 못했습니다"
+        _log_failure(bill_id, result)
+        return result
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        for kind, payload in candidates:
+            if kind not in result.tried:
+                result.tried.append(kind)
+
+            if kind == "hwp":
+                path = os.path.join(tmpdir, "bill.hwp")
+                with open(path, "wb") as fp:
+                    fp.write(payload)
+                text, err = _extract_hwp_text(path)
+            elif kind == "hwpx":
+                text, err = _extract_hwpx_text(payload)
+            else:
+                path = os.path.join(tmpdir, "bill.pdf")
+                with open(path, "wb") as fp:
+                    fp.write(payload)
+                text, err = _extract_pdf_text(path)
+
+            normalized = normalize_text(text) if text else ""
+            if len(normalized) >= MIN_TEXT_CHARS:
+                result.text = normalized[:max_chars]
+                result.source = kind
+                return result
+
+            if err:
+                result.errors.append(f"{kind}: {err}")
+            elif text:
+                result.errors.append(f"{kind}: 텍스트가 너무 짧음({len(normalized)}자)")
+
+    result.error = " / ".join(result.errors) or "원문 텍스트를 추출하지 못했습니다"
+    _log_failure(bill_id, result)
+    return result
+
+
+def fetch_bill_text(bill_id: str, max_chars: int = 3500) -> str:
+    """기존 호출부 호환용. 실패하면 빈 문자열."""
+    return extract_bill_text(bill_id, max_chars=max_chars).text
 
 
 def get_recent_bills(
@@ -110,55 +375,63 @@ def get_recent_bills(
             "propose_date": r.get("PROPOSE_DT"),
             "committee": r.get("COMMITTEE"),
             "detail_link": r.get("DETAIL_LINK"),
+            "proc_result": r.get("PROC_RESULT"),
+            "proc_dt": r.get("PROC_DT"),
+            "cmt_proc_result": r.get("CMT_PROC_RESULT_CD"),
+            "cmt_proc_dt": r.get("CMT_PROC_DT"),
+            "committee_dt": r.get("COMMITTEE_DT"),
+            "law_proc_dt": r.get("LAW_PROC_DT"),
         })
     return bills
 
 
-def fetch_bill_text(bill_id: str, max_chars: int = 3500) -> str:
-    """
-    국회 LIKMS 시스템에서 의안 원문 파일(ZIP)을 내려받아 텍스트를 추출합니다.
-    지원 형식: .hwp (hwp5txt), .hwpx (내장 XML), .pdf (pdftotext)
-    """
-    try:
-        response = httpx.post(
-            DOWNLOAD_URL,
-            data={"billId": bill_id, "billCd": "BKC_0004"},
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=15.0,
-            follow_redirects=True
-        )
-        if response.status_code != 200 or len(response.content) < 1000:
-            return ""
+def update_bill_metadata(db_path: str = "bills.db") -> int:
+    """이미 분석된 법안의 처리결과·위원회 메타데이터를 API 목록으로 갱신한다.
 
-        zf = zipfile.ZipFile(io.BytesIO(response.content))
-        with tempfile.TemporaryDirectory() as tmpdir:
-            for name in zf.namelist():
-                lower = name.lower()
-                if lower.endswith(".hwp"):
-                    tool = _find_tool("hwp5txt")
-                    if not tool:
-                        print(f"[{bill_id}] hwp5txt 실행 파일을 찾지 못했습니다.")
-                        continue
-                    file_path = os.path.join(tmpdir, name)
-                    with open(file_path, "wb") as f:
-                        f.write(zf.read(name))
-                    res = subprocess.run([tool, file_path], capture_output=True, text=True)
-                    if res.returncode == 0 and res.stdout.strip():
-                        return res.stdout.strip()[:max_chars]
-                elif lower.endswith(".hwpx"):
-                    text = _extract_hwpx_text(zf.read(name), max_chars)
-                    if text:
-                        return text
-                elif lower.endswith(".pdf"):
-                    file_path = os.path.join(tmpdir, name)
-                    with open(file_path, "wb") as f:
-                        f.write(zf.read(name))
-                    text = _extract_pdf_text(file_path, max_chars)
-                    if text:
-                        return text
-    except Exception as e:
-        print(f"[{bill_id}] 텍스트 추출 중 오류: {e}")
-    return ""
+    요약은 그대로 두고 상태 필드만 채운다 (CKCZ-66). 멱등 — 몇 번 돌아도 무해.
+    """
+    import sqlite3
+
+    known = {}
+    page = 1
+    with httpx.Client(timeout=30.0) as client:
+        while True:
+            try:
+                page_bills = get_recent_bills(page_index=page, page_size=100)
+            except Exception as exc:
+                print(f"목록 {page}페이지 조회 실패: {exc}")
+                break
+            if not page_bills:
+                break
+            for b in page_bills:
+                known[b["bill_id"]] = b
+            if len(page_bills) < 100:
+                break
+            page += 1
+
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    updated = 0
+    for (bill_id,) in cur.execute("SELECT bill_id FROM analyzed_bills").fetchall():
+        meta = known.get(bill_id)
+        if not meta:
+            continue
+        cur.execute(
+            """UPDATE analyzed_bills SET proc_result=?, proc_dt=?, committee=?,
+               cmt_proc_result=?, cmt_proc_dt=?, committee_dt=?, law_proc_dt=?
+               WHERE bill_id=?""",
+            (
+                meta.get("proc_result"), meta.get("proc_dt"), meta.get("committee"),
+                meta.get("cmt_proc_result"), meta.get("cmt_proc_dt"),
+                meta.get("committee_dt"), meta.get("law_proc_dt"),
+                bill_id,
+            ),
+        )
+        updated += 1
+    conn.commit()
+    conn.close()
+    print(f"메타데이터 갱신: {updated}건")
+    return updated
 
 
 if __name__ == "__main__":
@@ -168,8 +441,11 @@ if __name__ == "__main__":
         for b in sample_bills:
             print(f"- {b['bill_name']} ({b['proposer']}, {b['propose_date']})")
             print("  원문 다운로드 및 텍스트 파싱 중...")
-            text = fetch_bill_text(b["bill_id"])
-            print(f"  추출된 텍스트 길이: {len(text)}자")
-            print("  미리보기:", text[:200].replace("\n", " ") + "...\n")
+            res = extract_bill_text(b["bill_id"])
+            if res.ok:
+                print(f"  {res.source} 추출 성공: {len(res.text)}자")
+                print("  미리보기:", res.text[:200].replace("\n", " ") + "...\n")
+            else:
+                print(f"  실패: {res.error}\n")
     except Exception as e:
         print(f"오류: {e}")

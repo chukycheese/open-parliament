@@ -4,6 +4,14 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
 
+function statusOf(bill) {
+  const result = bill.proc_result || "";
+  if (result.includes("가결")) return { label: result, tone: "vote-yes" };
+  if (result.includes("부결")) return { label: result, tone: "vote-no" };
+  if (result) return { label: result, tone: "vote-abstain" };
+  return { label: "계류", tone: "vote-absent" };
+}
+
 export default function BillExplorer({ bills }) {
   const [query, setQuery] = useState("");
   const [proposer, setProposer] = useState("전체");
@@ -80,6 +88,17 @@ export default function BillExplorer({ bills }) {
               </h2>
 
               <div className="badges">
+                {(() => {
+                  const status = statusOf(bill);
+                  return (
+                    <span className={`badge vote-badge ${status.tone}`}>
+                      {status.label}
+                      {bill.proc_result && bill.proc_dt
+                        ? ` · ${formatDate(bill.proc_dt)}`
+                        : ""}
+                    </span>
+                  );
+                })()}
                 <span className="badge">{formatDate(bill.propose_date)} 발의</span>
                 <span className="badge">{bill.proposer}</span>
                 {bill.bill_no ? (
