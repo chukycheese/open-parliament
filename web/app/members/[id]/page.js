@@ -28,9 +28,10 @@ export default async function MemberPage({ params }) {
   const { id } = await params;
   const data = getMember(id);
   if (!data) notFound();
-  const { member, votes } = data;
+  const { member, votes, proposals = [] } = data;
   const counts = member.vote_counts;
   const recent = votes.slice(0, RECENT_LIMIT);
+  const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
 
   return (
     <>
@@ -65,7 +66,9 @@ export default async function MemberPage({ params }) {
                   {member.poly_nm}
                 </span>
                 <span className="badge">{member.orig_nm}</span>
-                <span className="badge">{member.reele_gbn_nm}</span>
+                {member.reele_gbn_nm ? (
+                  <span className="badge">{member.reele_gbn_nm}</span>
+                ) : null}
                 <span className="badge">{member.units}</span>
                 {member.status === "이탈" ? (
                   <span className="badge badge-muted">
@@ -83,6 +86,48 @@ export default async function MemberPage({ params }) {
               <p className="subtle">
                 위원회·정당 정보는 수집 시점 기준이며, 임기 중 변동될 수 있습니다.
               </p>
+            </section>
+
+            <section className="section">
+              <h2>발의 현황</h2>
+              <div className="vote-tally">
+                <span className="vote-chip">
+                  대표발의 {proposeCounts["대표발의"] ?? 0}건
+                </span>
+                <span className="vote-chip">
+                  공동발의 {proposeCounts["공동발의"] ?? 0}건
+                </span>
+              </div>
+              {proposals.length ? (
+                <>
+                  <h3 className="block-title">최근 대표발의</h3>
+                  <ul className="bullets">
+                    {proposals.map((p, i) => (
+                      <li key={`${p.bill_name}-${i}`}>
+                        {p.bill_name}
+                        <span className="subtle">
+                          {" "}
+                          · {formatDate(p.propose_dt)}
+                          {p.proc_result ? ` · ${p.proc_result}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="subtle">
+                    제22대 전체 발의법률안 기준 최근 8건입니다. 전체 목록은{" "}
+                    <a
+                      href={`https://likms.assembly.go.kr/bill/main.do`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      국회 의안정보시스템
+                    </a>
+                    에서 확인하세요.
+                  </p>
+                </>
+              ) : (
+                <p className="subtle">수집된 대표발의 기록이 없습니다.</p>
+              )}
             </section>
 
             <section className="section">

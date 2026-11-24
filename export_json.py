@@ -17,7 +17,7 @@ from collections import Counter, defaultdict
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from db import get_all_bills  # noqa: E402
+from db import get_all_bills, init_vote_tables  # noqa: E402
 
 DATA_DIR = os.path.join(BASE, "web", "data")
 REQUIRED = ("bill_id", "bill_name", "proposer", "propose_date", "one_line_summary")
@@ -63,6 +63,26 @@ def export_members_and_votes():
     for r in cur.execute("SELECT mona_cd, result_vote, COUNT(*) AS n FROM member_votes GROUP BY 1, 2"):
         tally[r["mona_cd"]][r["result_vote"]] = r["n"]
 
+    # 의원별 발의 집계 (CKCZ-68)
+    proposer_tally = defaultdict(Counter)
+    for r in cur.execute("SELECT mona_cd, role, COUNT(*) AS n FROM bill_proposers GROUP BY 1, 2"):
+        proposer_tally[r["mona_cd"]][r["role"]] = r["n"]
+
+    recent_proposals = defaultdict(list)  # mona_cd -> 최근 대표발의 목록
+    for r in cur.execute("""
+        SELECT p.mona_cd AS mona_cd, b.bill_name AS bill_name, b.propose_dt AS propose_dt,
+               b.proc_result AS proc_result
+        FROM bill_proposers p JOIN assembly_bills b ON b.bill_id = p.bill_id
+        WHERE p.role = '대표발의'
+        ORDER BY b.propose_dt DESC
+    """):
+        if len(recent_proposals[r["mona_cd"]]) < 8:
+            recent_proposals[r["mona_cd"]].append({
+                "bill_name": r["bill_name"],
+                "propose_dt": r["propose_dt"],
+                "proc_result": r["proc_result"],
+            })
+
     vote_meta = {v["bill_id"]: v for v in votes}
     history = defaultdict(list)
     for r in cur.execute("SELECT * FROM member_votes"):
@@ -80,12 +100,22 @@ def export_members_and_votes():
     member_index = []
     for m in members:
         counts = {k: tally[m["mona_cd"]].get(k, 0) for k in RESULTS}
-        summary = {**m, "vote_counts": counts, "vote_total": sum(counts.values())}
+        propose_counts = {
+            "대표발의": proposer_tally[m["mona_cd"]].get("대표발의", 0),
+            "공동발의": proposer_tally[m["mona_cd"]].get("공동발의", 0),
+        }
+        summary = {
+            **m,
+            "vote_counts": counts,
+            "vote_total": sum(counts.values()),
+            "propose_counts": propose_counts,
+        }
         member_index.append(summary)
         hist = sorted(history[m["mona_cd"]], key=lambda x: x["proc_dt"] or "", reverse=True)
         _dump(os.path.join(DATA_DIR, "members", f"{m['mona_cd']}.json"), {
             "member": summary,
             "votes": hist,
+            "proposals": recent_proposals.get(m["mona_cd"], []),
         })
     _dump(os.path.join(DATA_DIR, "members.json"), member_index)
     print(f"exported {len(member_index)} members (+ per-member history)")
@@ -105,6 +135,7 @@ def export_members_and_votes():
 
 
 def main() -> int:
+    init_vote_tables()
     skipped = export_bills()
     export_members_and_votes()
     if skipped:

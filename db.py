@@ -195,8 +195,73 @@ def init_vote_tables(db_path: str = DB_PATH):
             detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS assembly_bills (
+            bill_id TEXT PRIMARY KEY,
+            bill_name TEXT,
+            bill_no TEXT,
+            age TEXT,
+            propose_dt TEXT,
+            proc_result TEXT,
+            proc_dt TEXT,
+            committee TEXT,
+            detail_link TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    # 기존 DB 마이그레이션 (CKCZ-67 처리일)
+    for col in ("proc_dt", "committee"):
+        try:
+            cur.execute(f"ALTER TABLE assembly_bills ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError:
+            pass  # 이미 존재
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS bill_proposers (
+            bill_id TEXT NOT NULL,
+            mona_cd TEXT NOT NULL,
+            hg_nm TEXT,
+            role TEXT NOT NULL,        -- 대표발의 / 공동발의
+            PRIMARY KEY (bill_id, mona_cd, role)
+        )
+    """)
     conn.commit()
     conn.close()
+
+
+def save_assembly_bills(bills: List[Dict[str, Any]], db_path: str = DB_PATH) -> int:
+    """22대 전체 의안 레지스트리를 저장한다 (멱등)."""
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.executemany("""
+        INSERT OR REPLACE INTO assembly_bills (
+            bill_id, bill_name, bill_no, age, propose_dt, proc_result, proc_dt,
+            committee, detail_link, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    """, [
+        (b["bill_id"], b.get("bill_name"), b.get("bill_no"), b.get("age"),
+         b.get("propose_dt"), b.get("proc_result"), b.get("proc_dt"),
+         b.get("committee"), b.get("detail_link"))
+        for b in bills if b.get("bill_id")
+    ])
+    conn.commit()
+    conn.close()
+    return len(bills)
+
+
+def save_bill_proposers(rows: List[Dict[str, Any]], db_path: str = DB_PATH) -> int:
+    """의안별 발의자 매핑을 저장한다. rows: {bill_id, mona_cd, hg_nm, role} (멱등)."""
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    cur.executemany("""
+        INSERT OR REPLACE INTO bill_proposers (bill_id, mona_cd, hg_nm, role)
+        VALUES (?, ?, ?, ?)
+    """, [
+        (r["bill_id"], r["mona_cd"], r.get("hg_nm"), r["role"])
+        for r in rows if r.get("bill_id") and r.get("mona_cd") and r.get("role")
+    ])
+    conn.commit()
+    conn.close()
+    return len(rows)
 
 
 def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH, status: str = "재직"):
