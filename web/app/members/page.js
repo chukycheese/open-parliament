@@ -103,6 +103,14 @@ export default function MembersPage() {
                   key={m.mona_cd}
                   style={{ borderLeftColor: partyColor(m.poly_nm) }}
                 >
+                  {m.photo_url ? (
+                    <img
+                      src={m.photo_url}
+                      alt=""
+                      className="member-thumb"
+                      loading="lazy"
+                    />
+                  ) : null}
                   <span className="member-chip-text">
                     <strong>{m.hg_nm}</strong>
                     <span className="subtle">

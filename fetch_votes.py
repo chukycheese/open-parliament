@@ -92,6 +92,7 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
 
 
 FORMER_SERVICE = "nfzegpkvaclgtscxt"  # 역대 국회의원 의원이력 (재직자 미포함)
+DEPARTED_INFO_API = "npffdutiapkzbfyvr"  # 역대 국회의원 인적사항 (ENG_NM 포함)
 UNIT_CD_22 = "100022"  # 제22대 경력대수코드
 
 
@@ -135,6 +136,47 @@ def get_former_members(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
             "active_period": r.get("FRTO_DATE"),
         })
     return former
+
+
+def get_departed_photo_extras(api_key: Optional[str] = None) -> Dict[str, Dict[str, str]]:
+    """이탈 의원의 공식 사진·프로필 URL을 확보한다 (CKCZ-71).
+
+    포털 의원검색(searchAssmMemberSch.do)은 현역만 제공하므로:
+    1. 역대 인적사항 API(DEPARTED_INFO_API)의 ENG_NM으로 국회 홈 프로필
+       경로(www.assembly.go.kr/members/22nd/{ENG_NM})를 만든다.
+    2. 이탈 의원 사진은 MONA_CD 기반 고정 경로
+       (/static/portal/img/openassm/{MONA_CD}.jpg)로 제공되므로,
+       실제 이미지로 응답하는 경우에만 photo_url을 채운다.
+    """
+    extras: Dict[str, Dict[str, str]] = {}
+    eng_nms: Dict[str, str] = {}
+    page = 1
+    while True:
+        rows = _get_rows(
+            DEPARTED_INFO_API,
+            {"pIndex": page, "pSize": 100, "UNIT_CD": UNIT_CD_22},
+            api_key,
+        )
+        eng_nms.update({r["MONA_CD"]: (r.get("ENG_NM") or "") for r in rows if r.get("MONA_CD")})
+        if len(rows) < 100:
+            break
+        page += 1
+
+    with httpx.Client(timeout=30.0, headers={"User-Agent": "Mozilla/5.0"}, follow_redirects=True) as client:
+        for mona_cd, eng_nm in eng_nms.items():
+            item: Dict[str, str] = {}
+            if eng_nm:
+                item["profile_url"] = f"https://www.assembly.go.kr/members/22nd/{eng_nm.replace(' ', '')}"
+            photo_url = f"https://www.assembly.go.kr/static/portal/img/openassm/{mona_cd}.jpg"
+            try:
+                response = client.get(photo_url)
+                if response.status_code == 200 and response.headers.get("content-type", "").startswith("image"):
+                    item["photo_url"] = photo_url
+            except Exception as exc:
+                print(f"⚠️ 이탈 의원 사진 확인 실패 ({mona_cd}): {exc}")
+            if item:
+                extras[mona_cd] = item
+    return extras
 
 
 def get_recent_passed_bills(limit: int = 5, age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -236,8 +278,12 @@ if __name__ == "__main__":
 
     if full:
         former = get_former_members()
+        departed_extras = get_departed_photo_extras()
+        for m in former:
+            m.update(departed_extras.get(m["mona_cd"], {}))
         save_members(former, status="이탈")
-        print(f"임기 중 이탈 의원 {len(former)}명 저장", flush=True)
+        photos = sum(1 for m in former if m.get("photo_url"))
+        print(f"임기 중 이탈 의원 {len(former)}명 저장 (사진 {photos}명 확보)", flush=True)
 
     bills = get_all_passed_bills() if full else get_recent_passed_bills(limit=5)
     collected = get_collected_vote_ids()
