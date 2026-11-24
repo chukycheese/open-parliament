@@ -89,6 +89,52 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
     ]
 
 
+FORMER_SERVICE = "nfzegpkvaclgtscxt"  # 역대 국회의원 의원이력 (재직자 미포함)
+UNIT_CD_22 = "100022"  # 제22대 경력대수코드
+
+
+def get_former_members(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    """22대에서 이탈한 의원(사퇴·제명·상실·승계 후보 등)의 이력을 조회합니다.
+
+    '역대 국회의원 의원이력' API는 재직자를 제외하고 반환하므로, 현역 목록과 합치면
+    22대에서 한 번이라도 의원이었던 사람 전원이 됩니다.
+    """
+    rows_all: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        rows = _get_rows(
+            FORMER_SERVICE,
+            {"pIndex": page, "pSize": 100, "PROFILE_UNIT_CD": UNIT_CD_22},
+            api_key,
+        )
+        rows_all += rows
+        if len(rows) < 100:
+            break
+        page += 1
+
+    # PROFILE_SJ 예: "제22대 더불어민주당 충남 아산시을" → 정당·지역구 추출
+    PARTY_KEYWORDS = (
+        "더불어민주당", "더불어민주연합", "국민의힘", "국민의미래", "조국혁신당",
+        "개혁신당", "진보당", "기본소득당", "사회민주당", "무소속",
+    )
+    former = []
+    for r in rows_all:
+        sj = r.get("PROFILE_SJ") or ""
+        poly = next((p for p in PARTY_KEYWORDS if p in sj), "무소속")
+        region = sj.replace("제22대", "").replace(poly, "").strip() or "비례대표"
+        former.append({
+            "mona_cd": r["MONA_CD"],
+            "hg_nm": r.get("HG_NM"),
+            "poly_nm": poly,
+            "orig_nm": region,
+            "elect_gbn_nm": "비례대표" if "비례대표" in sj else "지역구",
+            "units": r.get("PROFILE_UNIT_NM") or "제22대",
+            "status": "이탈",
+            "active_period": r.get("FRTO_DATE"),
+        })
+    return former
+
+
 def get_recent_passed_bills(limit: int = 5, age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """본회의를 통과한 최근 의안을 처리일 역순으로 조회합니다."""
     found = get_all_passed_bills(age=age, api_key=api_key)
@@ -158,6 +204,11 @@ if __name__ == "__main__":
     members = get_members()
     save_members(members if full else members[:10])
     print(f"의원 {len(members)}명 조회 -> {len(members) if full else 10}명 저장", flush=True)
+
+    if full:
+        former = get_former_members()
+        save_members(former, status="이탈")
+        print(f"임기 중 이탈 의원 {len(former)}명 저장", flush=True)
 
     bills = get_all_passed_bills() if full else get_recent_passed_bills(limit=5)
     collected = get_collected_vote_ids()

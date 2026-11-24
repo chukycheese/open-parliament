@@ -67,6 +67,11 @@ export default async function MemberPage({ params }) {
                 <span className="badge">{member.orig_nm}</span>
                 <span className="badge">{member.reele_gbn_nm}</span>
                 <span className="badge">{member.units}</span>
+                {member.status === "이탈" ? (
+                  <span className="badge badge-muted">
+                    이탈 · {member.active_period}
+                  </span>
+                ) : null}
               </div>
             </div>
           </header>

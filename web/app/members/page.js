@@ -10,7 +10,11 @@ export const metadata = {
 };
 
 export default function MembersPage() {
-  const members = getAllMembers();
+  const all = getAllMembers();
+  const members = all.filter((m) => !m.status || m.status === "재직");
+  const departed = all
+    .filter((m) => m.status === "이탈")
+    .sort((a, b) => (a.hg_nm || "").localeCompare(b.hg_nm || "", "ko"));
 
   // 정당별 그룹 → 의원 수 내림차순, 의원은 이름순
   const byParty = new Map();
@@ -38,7 +42,12 @@ export default function MembersPage() {
 
         <div className="meta-line">
           <span>
-            의원 <strong>{members.length}명</strong>
+            재직 의원 <strong>{members.length}명</strong>
+            {departed.length ? (
+              <>
+                {" "}· 임기 중 이탈 <strong>{departed.length}명</strong>
+              </>
+            ) : null}
           </span>
           <span>출처 국회 열린국회정보</span>
         </div>
@@ -78,6 +87,33 @@ export default function MembersPage() {
             </div>
           </section>
         ))}
+
+        {departed.length ? (
+          <section className="section">
+            <h2>임기 중 이탈한 의원 ({departed.length})</h2>
+            <p className="subtle">
+              사퇴·제명·의원직 상실 등으로 재직이 끝난 22대 의원입니다.
+              표결 기록은 재직 당시 기준으로 남아 있습니다.
+            </p>
+            <div className="member-grid">
+              {departed.map((m) => (
+                <Link
+                  href={`/members/${m.mona_cd}`}
+                  className="member-chip member-chip-photo"
+                  key={m.mona_cd}
+                  style={{ borderLeftColor: partyColor(m.poly_nm) }}
+                >
+                  <span className="member-chip-text">
+                    <strong>{m.hg_nm}</strong>
+                    <span className="subtle">
+                      {m.poly_nm} · {m.active_period}
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </main>
 
       <SiteFooter />

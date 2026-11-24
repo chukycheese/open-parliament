@@ -115,11 +115,13 @@ def init_vote_tables(db_path: str = DB_PATH):
             units TEXT,
             photo_url TEXT,
             profile_url TEXT,
+            status TEXT DEFAULT '재직',
+            active_period TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     # 기존 DB 마이그레이션
-    for col in ("photo_url", "profile_url"):
+    for col in ("photo_url", "profile_url", "status", "active_period"):
         try:
             cur.execute(f"ALTER TABLE members ADD COLUMN {col} TEXT")
         except sqlite3.OperationalError:
@@ -167,7 +169,7 @@ def init_vote_tables(db_path: str = DB_PATH):
     conn.close()
 
 
-def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
+def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH, status: str = "재직"):
     """의원을 저장하되, 위원회·정당 등 변동은 member_history에 이력으로 남긴다."""
     tracked = ("poly_nm", "orig_nm", "cmits", "reele_gbn_nm", "units")
     conn = sqlite3.connect(db_path)
@@ -192,12 +194,14 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH):
     cur.executemany("""
         INSERT OR REPLACE INTO members (
             mona_cd, hg_nm, poly_nm, orig_nm, elect_gbn_nm,
-            cmits, reele_gbn_nm, sex_gbn_nm, units, photo_url, profile_url, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            cmits, reele_gbn_nm, sex_gbn_nm, units, photo_url, profile_url,
+            status, active_period, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     """, [
         (m["mona_cd"], m.get("hg_nm"), m.get("poly_nm"), m.get("orig_nm"),
          m.get("elect_gbn_nm"), m.get("cmits"), m.get("reele_gbn_nm"),
-         m.get("sex_gbn_nm"), m.get("units"), m.get("photo_url"), m.get("profile_url"))
+         m.get("sex_gbn_nm"), m.get("units"), m.get("photo_url"), m.get("profile_url"),
+         m.get("status", status), m.get("active_period"))
         for m in members
     ])
     conn.commit()

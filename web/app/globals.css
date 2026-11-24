@@ -675,3 +675,8 @@ summary:focus-visible {
 .badge-party {
   font-weight: 600;
 }
+
+.badge-muted {
+  color: var(--text-faint);
+  border-style: dashed;
+}
