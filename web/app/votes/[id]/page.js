@@ -87,6 +87,12 @@ export default async function VotePage({ params }) {
               <span className="vote-chip vote-abstain">기권 {vote.abstain_cnt}</span>
               <span className="vote-chip vote-absent">불참 {vote.absent_cnt}</span>
             </div>
+            {vote.alt_bill_id ? (
+              <p className="subtle">
+                이 의안의 본회의 표결 원기록은 의안ID {vote.alt_bill_id}로
+                등록되어 있습니다.
+              </p>
+            ) : null}
           </header>
 
           <div className="article-body">

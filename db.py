@@ -171,9 +171,15 @@ def init_vote_tables(db_path: str = DB_PATH):
             absent_cnt INTEGER,
             total_cnt INTEGER,
             detail_link TEXT,
+            alt_bill_id TEXT,      -- 본회의 표결 원기록의 의안ID (원안과 표결 시스템 ID가 다른 경우, CKCZ-67)
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    # 기존 DB 마이그레이션 (CKCZ-67 대안 의안ID 연결)
+    try:
+        cur.execute("ALTER TABLE votes ADD COLUMN alt_bill_id TEXT")
+    except sqlite3.OperationalError:
+        pass  # 이미 존재
     cur.execute("""
         CREATE TABLE IF NOT EXISTS member_votes (
             bill_id TEXT NOT NULL,
@@ -321,23 +327,152 @@ def save_vote(bill: Dict[str, Any], member_votes: List[Dict[str, Any]], db_path:
     cur.execute("""
         INSERT OR REPLACE INTO votes (
             bill_id, bill_no, bill_name, age, proc_result, proc_dt, vote_date,
-            yes_cnt, no_cnt, abstain_cnt, absent_cnt, total_cnt, detail_link, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            yes_cnt, no_cnt, abstain_cnt, absent_cnt, total_cnt, detail_link,
+            alt_bill_id, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     """, (
         bill["bill_id"], bill.get("bill_no"), bill.get("bill_name"), bill.get("age"),
         bill.get("proc_result"), bill.get("proc_dt"), vote_date,
         cnt.get("찬성", 0), cnt.get("반대", 0), cnt.get("기권", 0), cnt.get("불참", 0),
-        len(member_votes), bill.get("detail_link"),
+        len(member_votes), bill.get("detail_link"), bill.get("alt_bill_id"),
     ))
     cur.executemany("""
         INSERT OR REPLACE INTO member_votes (
             bill_id, mona_cd, hg_nm, poly_nm, result_vote, vote_date
         ) VALUES (?, ?, ?, ?, ?, ?)
     """, [
-        (v["bill_id"], v.get("mona_cd"), v.get("hg_nm"), v.get("poly_nm"),
+        # 명단 API가 대안 의안ID로 반환하는 경우에도 votes 행 키(레지스트리 의안ID)로 정규화해
+        # votes ↔ member_votes 조인이 유지되도록 한다 (CKCZ-67)
+        (bill["bill_id"], v.get("mona_cd"), v.get("hg_nm"), v.get("poly_nm"),
          v.get("result_vote"), v.get("vote_date"))
         for v in member_votes
         if v.get("mona_cd")
     ])
     conn.commit()
     conn.close()
+
+
+# ──────────────────────────────────────────────────────────────
+# 22대 전체 백필 큐 (CKCZ-77)
+# - bill_backlog : 수집한 전체 법안 메타데이터 + 요약 진행 상태
+#   pending → summarized | failed
+# - analyzed_bills 는 요약 완료본만 보관한다(기존 스키마 유지).
+# ──────────────────────────────────────────────────────────────
+
+def init_backlog_table(db_path: str = DB_PATH):
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS bill_backlog (
+            bill_id TEXT PRIMARY KEY,
+            bill_no TEXT,
+            bill_name TEXT,
+            proposer TEXT,
+            propose_date TEXT,
+            committee TEXT,
+            detail_link TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            error TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_bill_backlog_status ON bill_backlog(status)")
+    conn.commit()
+    conn.close()
+
+
+def upsert_backlog(bills: List[Dict[str, Any]], db_path: str = DB_PATH) -> int:
+    """목록 메타데이터를 저장한다. 기존 진행 상태(status/attempts)는 건드리지 않는다."""
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.executemany("""
+        INSERT INTO bill_backlog (
+            bill_id, bill_no, bill_name, proposer, propose_date, committee, detail_link
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(bill_id) DO UPDATE SET
+            bill_no = excluded.bill_no,
+            bill_name = excluded.bill_name,
+            proposer = excluded.proposer,
+            propose_date = excluded.propose_date,
+            committee = excluded.committee,
+            detail_link = excluded.detail_link
+    """, [
+        (b["bill_id"], b.get("bill_no"), b.get("bill_name"), b.get("proposer"),
+         b.get("propose_date"), b.get("committee"), b.get("detail_link"))
+        for b in bills if b.get("bill_id")
+    ])
+    conn.commit()
+    conn.close()
+    return len(bills)
+
+
+def sync_analyzed_backlog(db_path: str = DB_PATH) -> int:
+    """이미 analyzed_bills에 있는 건은 backlog 상태를 summarized로 맞춘다."""
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.execute("""
+        UPDATE bill_backlog
+        SET status = 'summarized', error = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE status != 'summarized'
+          AND bill_id IN (SELECT bill_id FROM analyzed_bills)
+    """)
+    changed = cur.rowcount
+    conn.commit()
+    conn.close()
+    return changed
+
+
+def backlog_stats(db_path: str = DB_PATH) -> Dict[str, int]:
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.execute("SELECT status, COUNT(*) FROM bill_backlog GROUP BY status")
+    stats = {status: count for status, count in cur.fetchall()}
+    cur.execute("SELECT COUNT(*) FROM bill_backlog")
+    stats["total"] = cur.fetchone()[0]
+    conn.close()
+    return stats
+
+
+def get_backlog_batch(status: str = "pending", limit: int = 100,
+                      db_path: str = DB_PATH) -> List[Dict[str, Any]]:
+    conn = sqlite3.connect(db_path, timeout=30)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT * FROM bill_backlog
+        WHERE status = ?
+        ORDER BY propose_date DESC, bill_no DESC
+        LIMIT ?
+    """, (status, limit))
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
+
+def mark_backlog(bill_id: str, status: str, error: Optional[str] = None,
+                 db_path: str = DB_PATH):
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.execute("""
+        UPDATE bill_backlog
+        SET status = ?, attempts = attempts + 1, error = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE bill_id = ?
+    """, (status, error, bill_id))
+    conn.commit()
+    conn.close()
+
+
+def reset_failed_backlog(db_path: str = DB_PATH) -> int:
+    conn = sqlite3.connect(db_path, timeout=30)
+    cur = conn.cursor()
+    cur.execute("""
+        UPDATE bill_backlog
+        SET status = 'pending', error = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE status = 'failed'
+    """)
+    changed = cur.rowcount
+    conn.commit()
+    conn.close()
+    return changed

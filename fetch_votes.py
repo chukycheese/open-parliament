@@ -5,6 +5,7 @@
 - nwvrqwxyaytdsfvhu : 국회의원 정보 (현역 의원 전체)
 - nzmimeepazxkubdpn : 국회의원 발의법률안 (PROC_RESULT 필터로 가결 의안 조회)
 - nojepdqqaweusdfbi : 국회의원 본회의 표결정보 (BILL_ID + AGE 필수)
+- ncocpgfiaoituanbr : 의안별 표결현황 (본회의 표결 원기록, 의안번호 검색 가능)
 
 표결 결과 구분(RESULT_VOTE_MOD): 찬성 / 반대 / 기권 / 불참
 - 매 표결마다 현역 의원 전원이 행으로 반환되므로, '불참'은 API가 직접 제공합니다.
@@ -22,6 +23,7 @@ BASE_URL = "https://open.assembly.go.kr/portal/openapi"
 MEMBERS_SERVICE = "nwvrqwxyaytdsfvhu"
 BILLS_SERVICE = "nzmimeepazxkubdpn"
 VOTES_SERVICE = "nojepdqqaweusdfbi"
+VOTE_BILLS_SERVICE = "ncocpgfiaoituanbr"  # 의안별 표결현황 (본회의 표결 원기록)
 
 
 def _get_rows(service: str, params: Dict[str, Any], api_key: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -192,6 +194,33 @@ def get_bill_votes(bill_id: str, age: int = 22, api_key: Optional[str] = None) -
     ]
 
 
+def resolve_vote_bill_id(bill_no: str, proc_dt: str = "", age: int = 22,
+                         api_key: Optional[str] = None) -> Optional[str]:
+    """본회의 표결 원기록에 등록된 의안ID를 의안번호로 조회한다 (CKCZ-67).
+
+    발의법률안 API의 의안ID로 표결 명단이 조회되지 않는 의안(수정가결로 의결된
+    원안 등)은 본회의 표결 시스템에 별도 의안ID로 등록되어 있다. 의안별
+    표결현황 API에서 같은 의안번호의 의안ID를 찾아 돌려준다.
+    """
+    if not bill_no:
+        return None
+    rows = _get_rows(
+        VOTE_BILLS_SERVICE,
+        {"pIndex": 1, "pSize": 50, "AGE": age, "BILL_NO": bill_no},
+        api_key,
+    )
+    if not rows:
+        return None
+    if len(rows) == 1:
+        return rows[0]["BILL_ID"]
+    # 여러 건이면 처리일이 일치하는 것을 우선한다
+    target = (proc_dt or "").replace("-", "")
+    for r in rows:
+        if (r.get("PROC_DT") or "").replace("-", "") == target:
+            return r["BILL_ID"]
+    return rows[0]["BILL_ID"]
+
+
 if __name__ == "__main__":
     import sys
     from collections import Counter
@@ -219,6 +248,13 @@ if __name__ == "__main__":
             continue
         try:
             votes = get_bill_votes(bill["bill_id"])
+            if not votes:
+                # 원안 의안ID로 명단이 없으면 본회의 표결 원기록(대안) 의안ID로 재시도 (CKCZ-67)
+                alt_id = resolve_vote_bill_id(bill.get("bill_no") or "", bill.get("proc_dt") or "")
+                if alt_id and alt_id != bill["bill_id"]:
+                    votes = get_bill_votes(alt_id)
+                    if votes:
+                        bill["alt_bill_id"] = alt_id
             if not votes:
                 failed += 1
                 print(f"[{i}/{len(bills)}] ⚠️ 표결 데이터 없음: {bill['bill_name'][:40]}", flush=True)
