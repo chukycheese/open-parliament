@@ -45,6 +45,14 @@ def export_members_and_votes():
     cur = conn.cursor()
 
     members = [dict(r) for r in cur.execute("SELECT * FROM members ORDER BY hg_nm")]
+    public_dir = os.path.join(DATA_DIR, "..", "public", "members")
+    for m in members:
+        url = m.get("photo_url") or ""
+        if url:
+            ext = os.path.splitext(url)[1].lower() or ".jpg"
+            local = os.path.join(public_dir, f"{m['mona_cd']}{ext}")
+            if os.path.exists(local):
+                m["photo_url"] = f"/members/{m['mona_cd']}{ext}"  # 로컬 에셋 우선
     votes = [dict(r) for r in cur.execute("SELECT * FROM votes ORDER BY proc_dt DESC, bill_name")]
     if not members or not votes:
         print("no member/vote data — run fetch_votes.py first")

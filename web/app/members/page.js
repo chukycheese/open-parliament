@@ -11,7 +11,18 @@ export const metadata = {
 
 export default function MembersPage() {
   const members = getAllMembers();
-  const parties = [...new Set(members.map((m) => m.poly_nm))];
+
+  // 정당별 그룹 → 의원 수 내림차순, 의원은 이름순
+  const byParty = new Map();
+  for (const m of members) {
+    if (!byParty.has(m.poly_nm)) byParty.set(m.poly_nm, []);
+    byParty.get(m.poly_nm).push(m);
+  }
+  const parties = [...byParty.entries()]
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  for (const [, list] of parties) {
+    list.sort((a, b) => (a.hg_nm || "").localeCompare(b.hg_nm || "", "ko"));
+  }
 
   return (
     <>
@@ -32,7 +43,7 @@ export default function MembersPage() {
           <span>출처 국회 열린국회정보</span>
         </div>
 
-        {parties.map((party) => (
+        {parties.map(([party, list]) => (
           <section className="section" key={party}>
             <h2>
               <span
@@ -40,12 +51,10 @@ export default function MembersPage() {
                 style={{ background: partyColor(party) }}
                 aria-hidden="true"
               />
-              {party} ({members.filter((m) => m.poly_nm === party).length})
+              {party} ({list.length})
             </h2>
             <div className="member-grid">
-              {members
-                .filter((m) => m.poly_nm === party)
-                .map((m) => (
+              {list.map((m) => (
                   <Link
                     href={`/members/${m.mona_cd}`}
                     className="member-chip member-chip-photo"
