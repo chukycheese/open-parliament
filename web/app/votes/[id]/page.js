@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllMembers, getAllVotes, getVote } from "@/lib/data";
+import { getAllVotes, getVote } from "@/lib/data";
+import VoteRoster from "@/components/VoteRoster";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 
@@ -32,18 +32,7 @@ function buildPartyMatrix(roster) {
     if (RESULTS.includes(r.result_vote)) p[r.result_vote] += 1;
     p.members.push(r);
   }
-  for (const p of Object.values(parties)) {
-    // 당론 = 해당 정당 투표 참여자(불참 제외)의 최다 표결. 동수면 없음.
-    const participating = ["찬성", "반대", "기권"].map((k) => [k, p[k]]);
-    participating.sort((a, b) => b[1] - a[1]);
-    const [top, topN] = participating[0];
-    const tie = participating[1][1] === topN;
-    p.majority = topN > 0 && !tie ? top : null;
-    for (const m of p.members) {
-      m.differs =
-        p.majority !== null && m.result_vote !== "불참" && m.result_vote !== p.majority;
-    }
-  }
+  // majority/differs는 VoteRoster 클라이언트 컴포넌트에서 computeMajority로 계산
   return Object.entries(parties).sort((a, b) => b[1].members.length - a[1].members.length);
 }
 
@@ -53,21 +42,18 @@ export default async function VotePage({ params }) {
   if (!data) notFound();
   const { vote, roster } = data;
   const matrix = buildPartyMatrix(roster);
-  const photos = Object.fromEntries(
-    getAllMembers().map((m) => [m.mona_cd, m.photo_url]),
-  );
-  const byResult = Object.fromEntries(
-    RESULTS.map((k) => [k, roster.filter((r) => r.result_vote === k)]),
-  );
+  // photos는 roster JSON에 photo_url로 포함 (VoteRoster에서 m.photo_url 사용)
 
   return (
     <>
       <SiteHeader />
 
       <main className="shell page">
-        <Link href="/votes" className="breadcrumb">
+        {/* RSC .txt 제거(CKCZ-78)로 인해 클라이언트 네비게이션이 404를 유발하므로
+            일반 <a>로 전환 — 전체 리로드가 발생하지만 정적 사이트에서 안전한 선택 */}
+        <a href="/votes" className="breadcrumb">
           ← 표결 목록으로
-        </Link>
+        </a>
 
         <article>
           <header className="article-header">
@@ -134,39 +120,7 @@ export default async function VotePage({ params }) {
               </p>
             </section>
 
-            {RESULTS.map((result) => (
-              <section className="section" key={result}>
-                <h2>
-                  {result} ({byResult[result].length}명)
-                </h2>
-                <div className="member-grid">
-                  {byResult[result].map((m) => (
-                    <Link
-                      href={`/members/${m.mona_cd}`}
-                      className="member-chip member-chip-photo"
-                      key={m.mona_cd}
-                      style={{ borderLeftColor: partyColor(m.poly_nm) }}
-                    >
-                      {photos[m.mona_cd] ? (
-                        <img
-                          src={photos[m.mona_cd]}
-                          alt=""
-                          className="member-thumb"
-                          loading="lazy"
-                        />
-                      ) : null}
-                      <span className="member-chip-text">
-                        <strong>{m.hg_nm}</strong>
-                        <span className="subtle" style={{ color: partyColor(m.poly_nm) }}>
-                          {m.poly_nm}
-                          {m.differs ? " · 다수와 다른 표결" : ""}
-                        </span>
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            ))}
+            <VoteRoster billId={id} />
 
             {vote.detail_link ? (
               <div>

@@ -44,5 +44,6 @@ export function getAllVotes() {
 }
 
 export function getVote(id) {
-  return readJson(path.join("votes", `${id}.json`));
+  // lazy-load roster: public/data/votes/ (빌드 입력 겸 정적 서빙)
+  return readJson(path.join("..", "public", "data", "votes", `${id}.json`));
 }

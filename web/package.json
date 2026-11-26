@@ -4,14 +4,20 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/clean-rsc.mjs",
     "start": "next start",
+    "deploy": "npm run build && wrangler deploy",
+    "preview": "wrangler dev",
+    "clean:rsc": "node scripts/clean-rsc.mjs",
     "export:data": "python3 ../export_json.py"
   },
   "dependencies": {
+    "lucide-react": "0.554.0",
     "next": "16.4.6",
     "react": "19.2.0",
-    "react-dom": "19.2.0",
-    "lucide-react": "0.554.0"
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.167.0"
   }
 }

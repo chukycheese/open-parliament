@@ -17,7 +17,8 @@ from collections import Counter, defaultdict
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from db import get_all_bills, init_vote_tables  # noqa: E402
+from db import init_vote_tables  # noqa: E402
+from db_duckdb import get_all_bills as get_all_bills_duck  # noqa: E402
 
 DATA_DIR = os.path.join(BASE, "web", "data")
 REQUIRED = ("bill_id", "bill_name", "proposer", "propose_date", "one_line_summary")
@@ -32,8 +33,20 @@ def _dump(path, obj):
 
 
 def export_bills():
-    bills = get_all_bills(os.path.join(BASE, "bills.db"))
+    bills = get_all_bills_duck(os.path.join(BASE, "bills_dlt.duckdb"))
     valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
+    # 위원회 심사 회의 기록 (CKCZ-69 타임라인) — DuckDB에서 읽기
+    import duckdb
+    con = duckdb.connect(os.path.join(BASE, "bills_dlt.duckdb"), read_only=True)
+    meetings_by_bill = defaultdict(list)
+    for r in con.execute(
+        "SELECT bill_id, conf_nm, conf_dt, conf_rslt FROM committee_meetings ORDER BY bill_id, ord"
+    ).fetchall():
+        meetings_by_bill[r[0]].append({"nm": r[1], "dt": r[2], "rslt": r[3]})
+    con.close()
+    for b in valid:
+        if b["bill_id"] in meetings_by_bill:
+            b["committee_meetings"] = meetings_by_bill[b["bill_id"]]
     _dump(os.path.join(DATA_DIR, "bills.json"), valid)
     print(f"exported {len(valid)} bills")
     return len(bills) - len(valid)
@@ -118,17 +131,23 @@ def export_members_and_votes():
             "proposals": recent_proposals.get(m["mona_cd"], []),
         })
     _dump(os.path.join(DATA_DIR, "members.json"), member_index)
+    # 공유 사진 맵 (lazy load용, 한 번만 fetch)
+    photos = {m["mona_cd"]: m.get("photo_url") for m in members if m.get("photo_url")}
+    _dump(os.path.join(BASE, "web", "public", "data", "photos.json"), photos)
     print(f"exported {len(member_index)} members (+ per-member history)")
 
     for v in votes:
         roster = [
-            {"mona_cd": r["mona_cd"], "hg_nm": r["hg_nm"], "poly_nm": r["poly_nm"], "result_vote": r["result_vote"]}
+            {"mona_cd": r["mona_cd"], "hg_nm": r["hg_nm"], "poly_nm": r["poly_nm"],
+             "result_vote": r["result_vote"]}
             for r in cur.execute(
-                "SELECT mona_cd, hg_nm, poly_nm, result_vote FROM member_votes WHERE bill_id = ? ORDER BY hg_nm",
+                "SELECT mv.mona_cd, mv.hg_nm, mv.poly_nm, mv.result_vote "
+                "FROM member_votes mv WHERE mv.bill_id = ? ORDER BY mv.hg_nm",
                 (v["bill_id"],),
             )
         ]
-        _dump(os.path.join(DATA_DIR, "votes", f"{v['bill_id']}.json"), {"vote": v, "roster": roster})
+        # 정적 서빙용 (lazy load) — public/data/votes/에만 저장 (드리프트 방지)
+        _dump(os.path.join(BASE, "web", "public", "data", "votes", f"{v['bill_id']}.json"), {"vote": v, "roster": roster})
     _dump(os.path.join(DATA_DIR, "votes.json"), votes)
     print(f"exported {len(votes)} votes (+ per-vote roster)")
     conn.close()

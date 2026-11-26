@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 bills.db
+logs/
 
 # web
 web/node_modules/
@@ -13,3 +14,11 @@ web/data/members.json
 web/data/votes.json
 web/data/members/
 web/data/votes/
+
+# generated DuckDB / backups
+bills_dlt.duckdb
+bills.db.bak-*
+# web generated (rebuilt by export_json.py)
+web/public/data/
+web/public/members/
+web/.wrangler/
