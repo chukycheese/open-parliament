@@ -1,13 +1,20 @@
 import { notFound } from "next/navigation";
+import BookmarkButton from "@/components/BookmarkButton";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllBills, getBill, getVote } from "@/lib/data";
+import { getAllBills, getAllVotes, getBill, getVote } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getAllBills().map((bill) => ({ id: bill.bill_id }));
+  // 하이브리드 (CKCZ-76): 표결 있는 법안 + 최근 200건만 정적 생성 (SEO 노출)
+  // 나머지는 /bills/view/?id=... 클라이언트 렌더링
+  const votes = getAllVotes();
+  const votedIds = new Set(votes.map((v) => v.bill_id));
+  const recent = getAllBills().slice(0, 200).map((b) => b.bill_id);
+  const ids = new Set([...votedIds, ...recent]);
+  return Array.from(ids).map((id) => ({ id }));
 }
 
 function buildTimeline(bill) {
@@ -88,7 +95,10 @@ export default async function BillPage({ params }) {
         <article>
           <header className="article-header">
             <p className="eyebrow">법안 브리프</p>
-            <h1 className="article-title">{bill.bill_name}</h1>
+            <div className="article-title-row">
+              <h1 className="article-title">{bill.bill_name}</h1>
+              <BookmarkButton billId={bill.bill_id} />
+            </div>
             <div className="badges">
               <span className={`badge vote-badge ${statusTone}`}>
                 {statusLabel}

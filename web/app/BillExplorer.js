@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import BookmarkButton from "@/components/BookmarkButton";
 import { formatDate } from "@/lib/format";
 
 function statusOf(bill) {
@@ -94,9 +95,14 @@ export default function BillExplorer({ bills }) {
         <ul className="bill-list">
           {filtered.map((bill) => (
             <li key={bill.bill_id} className="card">
-              <h2 className="card-title">
-                <a href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</a>
-              </h2>
+              <div className="card-head">
+                <h2 className="card-title">
+                  <a href={bill.has_summary ? `/bills/${bill.bill_id}/` : `/bills/view/?id=${bill.bill_id}`}>
+                  {bill.bill_name}
+                </a>
+                </h2>
+                <BookmarkButton billId={bill.bill_id} />
+              </div>
 
               <div className="badges">
                 {(() => {

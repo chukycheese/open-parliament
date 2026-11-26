@@ -33,6 +33,7 @@ export default function SiteHeader() {
           <a href="/">법안</a>
           <a href="/votes">표결</a>
           <a href="/members">의원</a>
+          <a href="/bookmarks">북마크</a>
         </nav>
         <button
           type="button"
