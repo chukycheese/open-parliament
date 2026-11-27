@@ -1,0 +1,356 @@
+"""
+22대 전체 법안 백필 (CKCZ-77)
+
+사용:
+    python backfill.py collect [--max-pages N]   # 22대 법안 목록 전체 수집
+    python backfill.py estimate [--sample 20]    # 표본 처리 후 비용·시간 추정
+    python backfill.py run [--limit N] [--workers 2]
+    python backfill.py status
+    python backfill.py retry-failed
+
+진행 상태는 bills.db 의 bill_backlog 테이블에 남습니다.
+요약 완료본은 기존 analyzed_bills 에 저장됩니다.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from db import (
+    backlog_stats,
+    get_backlog_batch,
+    init_backlog_table,
+    init_db,
+    is_bill_analyzed,
+    mark_backlog,
+    reset_failed_backlog,
+    save_bill,
+    sync_analyzed_backlog,
+    upsert_backlog,
+)
+from fetch_bills import extract_bill_text, get_recent_bills
+from summarize_bill import get_nim_client, summarize_bill
+
+load_dotenv()
+
+PAGE_SIZE = 1000
+LOG_DIR = Path(__file__).resolve().parent / "logs"
+RUN_LOG = LOG_DIR / "backfill_runs.jsonl"
+
+
+def log_run(payload: dict) -> None:
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        payload["ts"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        with RUN_LOG.open("a", encoding="utf-8") as fp:
+            fp.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        print(f"  실행 로그 기록 실패: {exc}")
+
+
+def fmt_duration(seconds: float) -> str:
+    seconds = int(seconds)
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    if h:
+        return f"{h}시간 {m}분"
+    if m:
+        return f"{m}분 {s}초"
+    return f"{s}초"
+
+
+def collect(max_pages: int = 0) -> int:
+    init_backlog_table()
+    page = 1
+    collected = 0
+    while True:
+        if max_pages and page > max_pages:
+            break
+        try:
+            bills = get_recent_bills(page_index=page, page_size=PAGE_SIZE)
+        except Exception as exc:
+            print(f"  page {page}: 오류 — {exc}")
+            return 1
+        if not bills:
+            break
+        upsert_backlog(bills)
+        collected += len(bills)
+        print(f"  page {page:2d}: {len(bills):4d}건 (누적 {collected:,}건)")
+        if len(bills) < PAGE_SIZE:
+            break
+        page += 1
+
+    synced = sync_analyzed_backlog()
+    stats = backlog_stats()
+    print(f"\n수집 완료: {collected:,}건 / 기존 요약 반영 {synced}건")
+    print(f"상태: {json.dumps(stats, ensure_ascii=False)}")
+    log_run({"command": "collect", "collected": collected, "synced": synced, "stats": stats})
+    return 0
+
+
+def process_one(bill: dict, client) -> dict:
+    """법안 1건 처리. 파싱 실패/요약 실패를 구분해 돌려준다."""
+    started = time.monotonic()
+    bill_id = bill["bill_id"]
+
+    if is_bill_analyzed(bill_id):
+        return {"ok": True, "stage": "already", "seconds": 0.0, "usage": []}
+
+    extracted = extract_bill_text(bill_id)
+    if not extracted.ok:
+        return {
+            "ok": False,
+            "stage": "parse",
+            "error": extracted.error,
+            "seconds": time.monotonic() - started,
+            "usage": [],
+        }
+
+    usage: list = []
+    try:
+        summary = summarize_bill(
+            bill_name=bill["bill_name"],
+            raw_text=extracted.text,
+            client=client,
+            usage_sink=usage,
+        )
+    except Exception as exc:
+        return {
+            "ok": False,
+            "stage": "summary",
+            "error": str(exc),
+            "seconds": time.monotonic() - started,
+            "usage": usage,
+        }
+
+    save_bill(bill, summary.model_dump())
+    return {
+        "ok": True,
+        "stage": "saved",
+        "seconds": time.monotonic() - started,
+        "chars": len(extracted.text),
+        "source": extracted.source,
+        "usage": usage,
+    }
+
+
+def summarize_usage(results: list) -> dict:
+    prompt = completion = total = 0
+    for res in results:
+        for u in res.get("usage", []):
+            prompt += u.get("prompt_tokens", 0)
+            completion += u.get("completion_tokens", 0)
+            total += u.get("total_tokens", 0)
+    return {"prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": total}
+
+
+def estimate(sample: int, workers: int) -> int:
+    init_db()
+    init_backlog_table()
+    sync_analyzed_backlog()
+
+    stats = backlog_stats()
+    pending = stats.get("pending", 0)
+    if pending == 0:
+        print("처리할 pending 법안이 없습니다.")
+        return 0
+
+    batch = get_backlog_batch("pending", limit=sample)
+    print(f"표본 {len(batch)}건 처리 (전체 pending {pending:,}건)\n")
+
+    client = get_nim_client()
+    results = []
+    started = time.monotonic()
+    for i, bill in enumerate(batch, 1):
+        res = process_one(bill, client)
+        results.append(res)
+        mark_backlog(bill["bill_id"], "summarized" if res["ok"] else "failed",
+                     None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500])
+        status = "✅" if res["ok"] else "❌"
+        print(f"  [{i}/{len(batch)}] {status} {bill['bill_name'][:32]:32} {res['seconds']:.1f}s"
+              + ("" if res["ok"] else f" — {res['stage']}: {res['error'][:60]}"))
+
+    elapsed = time.monotonic() - started
+    ok = [r for r in results if r["ok"] and r["stage"] != "already"]
+    failed = [r for r in results if not r["ok"]]
+    usage = summarize_usage(results)
+
+    avg_seconds = elapsed / max(len(batch), 1)
+    remaining = max(pending - len(batch), 0)
+    sequential = avg_seconds * remaining
+    parallel = sequential / max(workers, 1)
+    avg_tokens = usage["total_tokens"] / max(len(ok), 1)
+
+    print("\n" + "─" * 60)
+    print(f"표본 결과   : 성공 {len(ok)}건 / 실패 {len(failed)}건 / 소요 {fmt_duration(elapsed)}")
+    print(f"건당 평균   : {avg_seconds:.1f}초, {avg_tokens:,.0f} tokens")
+    print(f"토큰 합계   : 입력 {usage['prompt_tokens']:,} / 출력 {usage['completion_tokens']:,} / 전체 {usage['total_tokens']:,}")
+    print(f"남은 {remaining:,}건 예상: 순차 {fmt_duration(sequential)} / workers={workers} {fmt_duration(parallel)}")
+    print(f"전체 토큰 추정: 약 {avg_tokens * (remaining + len(ok)):,.0f} tokens")
+    print("─" * 60)
+
+    log_run({
+        "command": "estimate",
+        "sample": len(batch),
+        "ok": len(ok),
+        "failed": len(failed),
+        "elapsed_seconds": round(elapsed, 1),
+        "avg_seconds": round(avg_seconds, 2),
+        "usage": usage,
+        "remaining": remaining,
+        "workers": workers,
+        "eta_seconds": round(parallel, 0),
+    })
+    return 0
+
+
+def run(limit: int, workers: int) -> int:
+    init_db()
+    init_backlog_table()
+    sync_analyzed_backlog()
+
+    client = get_nim_client()
+    stats = backlog_stats()
+    pending = stats.get("pending", 0)
+    if pending == 0:
+        print("처리할 pending 법안이 없습니다.")
+        return 0
+
+    target = min(limit, pending) if limit else pending
+    print(f"백필 시작: 대상 {target:,}건 / pending {pending:,}건 / workers={workers}\n")
+
+    processed = saved = failed = 0
+    all_results: list = []
+    started = time.monotonic()
+    consecutive_rate_limit = 0
+    rate_limit_abort = int(os.getenv("NVIDIA_RATE_LIMIT_ABORT", "15"))
+
+    while processed < target:
+        batch_size = min(workers * 4, target - processed)
+        batch = get_backlog_batch("pending", limit=batch_size)
+        if not batch:
+            break
+
+        aborted = False
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(process_one, bill, client): bill for bill in batch}
+            for future in as_completed(futures):
+                bill = futures[future]
+                try:
+                    res = future.result()
+                except Exception as exc:
+                    res = {"ok": False, "stage": "unknown", "error": str(exc),
+                           "seconds": 0.0, "usage": []}
+                all_results.append(res)
+                mark_backlog(
+                    bill["bill_id"],
+                    "summarized" if res["ok"] else "failed",
+                    None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500],
+                )
+                processed += 1
+                if res["ok"]:
+                    saved += 1
+                    consecutive_rate_limit = 0
+                else:
+                    failed += 1
+                    if "429" in (res.get("error") or ""):
+                        consecutive_rate_limit += 1
+                    else:
+                        consecutive_rate_limit = 0
+
+                if consecutive_rate_limit >= rate_limit_abort:
+                    aborted = True
+                    print(f"\n🛑 429가 {consecutive_rate_limit}건 연속 발생 — 실행 중단")
+                    print(f"   쿼터 회복 후 다시 실행하면 pending부터 이어집니다.")
+                    for pending_future in futures:
+                        pending_future.cancel()
+                    break
+
+                if processed % 10 == 0 or processed == target:
+                    elapsed = time.monotonic() - started
+                    rate = processed / max(elapsed, 1)
+                    eta = (target - processed) / max(rate, 1e-9)
+                    print(f"  {processed:,}/{target:,} — 저장 {saved:,} / 실패 {failed} "
+                          f"| {rate:.2f}건/초 | 남은 {fmt_duration(eta)}")
+
+        if aborted:
+            break
+
+    elapsed = time.monotonic() - started
+    usage = summarize_usage(all_results)
+    print("\n" + "─" * 60)
+    print(f"완료: 저장 {saved:,}건 / 실패 {failed}건 / 소요 {fmt_duration(elapsed)}")
+    print(f"토큰: 입력 {usage['prompt_tokens']:,} / 출력 {usage['completion_tokens']:,}")
+    print(f"현재 상태: {json.dumps(backlog_stats(), ensure_ascii=False)}")
+    print("─" * 60)
+
+    log_run({
+        "command": "run",
+        "target": target,
+        "saved": saved,
+        "failed": failed,
+        "elapsed_seconds": round(elapsed, 1),
+        "usage": usage,
+        "workers": workers,
+        "stats": backlog_stats(),
+    })
+    return 0 if failed == 0 else 1
+
+
+def status() -> int:
+    init_backlog_table()
+    stats = backlog_stats()
+    print(json.dumps(stats, ensure_ascii=False, indent=2))
+
+    failed = get_backlog_batch("failed", limit=5)
+    if failed:
+        print("\n최근 실패 예시:")
+        for row in failed:
+            print(f"  - {row['bill_no']} {row['bill_name'][:36]}: {row['error'][:80]}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="22대 법안 전체 백필")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_collect = sub.add_parser("collect", help="22대 법안 목록 전체 수집")
+    p_collect.add_argument("--max-pages", type=int, default=0)
+
+    p_est = sub.add_parser("estimate", help="표본 처리 후 비용·시간 추정")
+    p_est.add_argument("--sample", type=int, default=20)
+    p_est.add_argument("--workers", type=int, default=2)
+
+    p_run = sub.add_parser("run", help="백필 실행")
+    p_run.add_argument("--limit", type=int, default=0)
+    p_run.add_argument("--workers", type=int, default=2)
+
+    sub.add_parser("status", help="진행 상태")
+    sub.add_parser("retry-failed", help="실패 건을 pending으로 되돌림")
+
+    args = parser.parse_args()
+
+    if args.command == "collect":
+        return collect(args.max_pages)
+    if args.command == "estimate":
+        return estimate(args.sample, args.workers)
+    if args.command == "run":
+        return run(args.limit, args.workers)
+    if args.command == "status":
+        return status()
+    if args.command == "retry-failed":
+        init_backlog_table()
+        changed = reset_failed_backlog()
+        print(f"실패 {changed}건을 pending으로 되돌렸습니다.")
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

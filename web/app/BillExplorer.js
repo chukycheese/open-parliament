@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
 
@@ -74,17 +73,29 @@ export default function BillExplorer({ bills }) {
       </p>
 
       {filtered.length === 0 ? (
-        <div className="empty">
+        <div className="empty" role="status" aria-live="polite">
           조건에 맞는 법안이 없습니다.
           <br />
           검색어를 바꾸거나 발의자 필터를 초기화해 보세요.
+          {(query || proposer !== "전체") && (
+            <button
+              type="button"
+              className="empty-reset"
+              onClick={() => {
+                setQuery("");
+                setProposer("전체");
+              }}
+            >
+              필터 초기화
+            </button>
+          )}
         </div>
       ) : (
         <ul className="bill-list">
           {filtered.map((bill) => (
             <li key={bill.bill_id} className="card">
               <h2 className="card-title">
-                <Link href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</Link>
+                <a href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</a>
               </h2>
 
               <div className="badges">
@@ -153,7 +164,7 @@ export default function BillExplorer({ bills }) {
               </details>
 
               <div className="card-footer">
-                <Link href={`/bills/${bill.bill_id}/`}>상세 보기 →</Link>
+                <a href={`/bills/${bill.bill_id}/`}>상세 보기 →</a>
                 {bill.detail_link ? (
                   <a
                     href={bill.detail_link}

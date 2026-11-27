@@ -1,4 +1,3 @@
-import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllVotes } from "@/lib/data";
@@ -35,7 +34,7 @@ export default function VotesPage() {
           {votes.map((v) => (
             <div className="card" key={v.bill_id}>
               <h3 className="card-title">
-                <Link href={`/votes/${v.bill_id}`}>{v.bill_name}</Link>
+                <a href={`/votes/${v.bill_id}/`}>{v.bill_name}</a>
               </h3>
               <div className="badges">
                 <span className="badge">{formatDate(v.proc_dt)} 의결</span>

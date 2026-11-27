@@ -1,0 +1,77 @@
+name: Daily Pipeline
+
+on:
+  schedule:
+    # 매일 02:00 KST = 17:00 UTC (전날)
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "백필 처리 건수 (0=전체, 권장 1000)"
+        required: false
+        default: "1000"
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
+      NVIDIA_RPM: ${{ secrets.NVIDIA_RPM }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python (uv)
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python deps
+        run: uv pip install .
+
+      - name: Download DB from R2 (if exists)
+        run: |
+          npx wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" bills_dlt.duckdb --remote 2>/dev/null || echo "No existing DuckDB, starting fresh"
+          npx wrangler r2 object get "$R2_BUCKET/bills.db" bills.db --remote 2>/dev/null || echo "No existing SQLite, starting fresh"
+
+      - name: Collect (dlt -> DuckDB)
+        run: uv run python dlt_collect.py
+
+      - name: Sync DuckDB -> SQLite
+        run: uv run python sync_duckdb_to_sqlite.py
+
+      - name: Backfill (summarize pending)
+        run: |
+          LIMIT="${{ github.event.inputs.limit || '1000' }}"
+          uv run python backfill.py run --limit "$LIMIT" --workers 8
+
+      - name: Retry failed
+        run: uv run python backfill.py retry-failed
+
+      - name: Migrate SQLite -> DuckDB
+        run: uv run python migrate_to_duckdb.py
+
+      - name: Export JSON
+        run: uv run python export_json.py
+
+      - name: Build web
+        run: cd web && npm ci && npm run build
+
+      - name: Deploy to Cloudflare
+        run: cd web && npx wrangler deploy
+
+      - name: Upload DB to R2
+        run: |
+          npx wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote
+          npx wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote

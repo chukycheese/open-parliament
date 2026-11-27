@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
@@ -11,13 +10,52 @@ export function generateStaticParams() {
   return getAllBills().map((bill) => ({ id: bill.bill_id }));
 }
 
+function buildTimeline(bill) {
+  // 발의 → 위원회 심사 → 본회의 진행 경과 (국회 API 원기록 기준, CKCZ-69)
+  const events = [
+    bill.propose_date
+      ? { date: bill.propose_date, label: "발의", detail: bill.proposer || "" }
+      : null,
+    bill.committee_dt
+      ? { date: bill.committee_dt, label: "소관위원회 회부", detail: bill.committee || "" }
+      : null,
+    ...(bill.committee_meetings ?? []).map((m) => ({
+      date: m.dt,
+      label: m.nm || "위원회 회의",
+      detail: m.rslt || "",
+    })),
+    bill.cmt_proc_dt
+      ? { date: bill.cmt_proc_dt, label: "소관위원회 처리", detail: bill.cmt_proc_result || "" }
+      : null,
+    bill.law_proc_dt
+      ? { date: bill.law_proc_dt, label: "법사위 처리", detail: bill.law_proc_result || "" }
+      : null,
+    bill.proc_dt
+      ? { date: bill.proc_dt, label: "본회의 의결", detail: bill.proc_result || "" }
+      : null,
+  ].filter(Boolean);
+  // 안정 정렬: 같은 날짜는 위 논리 순서 유지
+  return events.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+}
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const bill = getBill(id);
   if (!bill) return {};
   return {
-    title: bill.bill_name,
+    title: `${bill.bill_name} — 국회 법안 브리프`,
     description: bill.one_line_summary,
+    openGraph: {
+      title: bill.bill_name,
+      description: bill.one_line_summary,
+      type: "article",
+      url: `https://open-parliament.inkstone.workers.dev/bills/${id}/`,
+    },
+    twitter: {
+      card: "summary",
+      title: bill.bill_name,
+      description: bill.one_line_summary,
+    },
   };
 }
 
@@ -36,15 +74,16 @@ export default async function BillPage({ params }) {
           ? "vote-abstain"
           : "vote-absent";
   const statusLabel = bill.proc_result || "계류 (위원회·본회의 심사 전)";
+  const timeline = buildTimeline(bill);
 
   return (
     <>
       <SiteHeader />
 
       <main className="shell page">
-        <Link href="/" className="breadcrumb">
+        <a href="/" className="breadcrumb">
           ← 목록으로
-        </Link>
+        </a>
 
         <article>
           <header className="article-header">
@@ -69,6 +108,26 @@ export default async function BillPage({ params }) {
           </header>
 
           <div className="article-body">
+            {timeline.length > 1 ? (
+              <section className="section">
+                <h2>심사 경과</h2>
+                <ol className="timeline">
+                  {timeline.map((event, index) => (
+                    <li
+                      key={`${event.date}-${event.label}`}
+                      className={index === timeline.length - 1 ? "timeline-current" : ""}
+                    >
+                      <span className="timeline-date">{formatDate(event.date)}</span>
+                      <span className="timeline-label">{event.label}</span>
+                      {event.detail ? (
+                        <span className="timeline-detail">{event.detail}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+
             <section className="section">
               <h2>핵심</h2>
               <p className="lead-summary">{bill.one_line_summary}</p>

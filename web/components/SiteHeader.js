@@ -1,20 +1,47 @@
-import Link from "next/link";
+"use client";
+
+import { useEffect, useState } from "react";
 
 export default function SiteHeader() {
+  const [theme, setTheme] = useState("light");
+
+  useEffect(() => {
+    const stored = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const initial = stored || (prefersDark ? "dark" : "light");
+    setTheme(initial);
+    document.documentElement.setAttribute("data-theme", initial);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("theme", next);
+  }
+
   return (
     <header className="site-header">
       <div className="shell">
-        <Link href="/" className="brand">
+        <a href="/" className="brand">
           <span className="brand-mark" aria-hidden="true">
             ◱
           </span>
           <span>국회 법안 브리프</span>
-        </Link>
+        </a>
         <nav className="site-nav" aria-label="주요 메뉴">
-          <Link href="/">법안</Link>
-          <Link href="/votes">표결</Link>
-          <Link href="/members">의원</Link>
+          <a href="/">법안</a>
+          <a href="/votes">표결</a>
+          <a href="/members">의원</a>
         </nav>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+        >
+          {theme === "dark" ? "☀️" : "🌙"}
+        </button>
         <span className="brand-sub">22대 국회</span>
       </div>
     </header>

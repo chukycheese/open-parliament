@@ -13,6 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unicodedata
 import zipfile
 from dataclasses import dataclass, field
@@ -353,7 +355,7 @@ def get_recent_bills(
         "AGE": age,
     }
 
-    response = httpx.get(endpoint, params=params, timeout=10.0)
+    response = httpx.get(endpoint, params=params, timeout=30.0)
     response.raise_for_status()
     data = response.json()
 
@@ -381,6 +383,7 @@ def get_recent_bills(
             "cmt_proc_dt": r.get("CMT_PROC_DT"),
             "committee_dt": r.get("COMMITTEE_DT"),
             "law_proc_dt": r.get("LAW_PROC_DT"),
+            "law_proc_result": r.get("LAW_PROC_RESULT_CD"),
         })
     return bills
 
@@ -418,12 +421,14 @@ def update_bill_metadata(db_path: str = "bills.db") -> int:
             continue
         cur.execute(
             """UPDATE analyzed_bills SET proc_result=?, proc_dt=?, committee=?,
-               cmt_proc_result=?, cmt_proc_dt=?, committee_dt=?, law_proc_dt=?
+               cmt_proc_result=?, cmt_proc_dt=?, committee_dt=?, law_proc_dt=?,
+               law_proc_result=?
                WHERE bill_id=?""",
             (
                 meta.get("proc_result"), meta.get("proc_dt"), meta.get("committee"),
                 meta.get("cmt_proc_result"), meta.get("cmt_proc_dt"),
                 meta.get("committee_dt"), meta.get("law_proc_dt"),
+                meta.get("law_proc_result"),
                 bill_id,
             ),
         )
@@ -434,7 +439,85 @@ def update_bill_metadata(db_path: str = "bills.db") -> int:
     return updated
 
 
+BILLJUDGECONF_SERVICE = "BILLJUDGECONF"  # 의안 위원회심사 회의정보 조회
+
+
+def get_committee_meetings(bill_id: str, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    """법안 1건의 위원회 심사 회의 기록을 조회한다 (CKCZ-69).
+
+    소위·법안심사소위 회의명, 회의일, 회의 결과(상정/의결 등).
+    기록이 없는 법안(계류 초반 등)은 INFO-200 → 빈 목록.
+    """
+    key = api_key or os.getenv("ASSEMBLY_API_KEY")
+    if not key or key == "your_assembly_api_key_here":
+        raise ValueError("ASSEMBLY_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.")
+
+    response = httpx.get(
+        f"{BASE_URL}/{BILLJUDGECONF_SERVICE}",
+        params={
+            "KEY": key, "Type": "json", "pIndex": 1, "pSize": 100,
+            "BILL_ID": bill_id,
+        },
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if BILLJUDGECONF_SERVICE not in data:
+        return []
+    rows = data[BILLJUDGECONF_SERVICE][1].get("row", []) or []
+    meetings = []
+    for r in rows:
+        meetings.append({
+            "conf_nm": (r.get("JRCMIT_CONF_NM") or "").strip(),
+            "conf_dt": r.get("JRCMIT_CONF_DT") or "",
+            "conf_rslt": (r.get("JRCMIT_CONF_RSLT") or "").strip(),
+        })
+    return meetings
+
+
+def update_committee_meetings(db_path: str = "bills.db", workers: int = 4) -> int:
+    """분석된 법안 전체의 위원회 심사 회의 기록을 수집·저장한다 (CKCZ-69). 멱등."""
+    import sqlite3
+    from concurrent.futures import ThreadPoolExecutor
+
+    from db import init_vote_tables, save_committee_meetings
+
+    init_vote_tables(db_path)
+    conn = sqlite3.connect(db_path, timeout=60.0)
+    bill_ids = [r[0] for r in conn.execute("SELECT bill_id FROM analyzed_bills").fetchall()]
+    conn.close()
+
+    stats = {"with": 0, "fail": 0}
+    lock = threading.Lock()
+
+    def worker(bill_id: str) -> None:
+        try:
+            meetings = get_committee_meetings(bill_id)
+            save_committee_meetings(bill_id, meetings, db_path)
+            with lock:
+                if meetings:
+                    stats["with"] += 1
+        except Exception as exc:
+            with lock:
+                stats["fail"] += 1
+            print(f"⚠️ 회의정보 조회 실패 {bill_id}: {exc}", flush=True)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for i, _ in enumerate(pool.map(worker, bill_ids), 1):
+            if i % 100 == 0:
+                print(f"  {i}/{len(bill_ids)} 처리 (회의기록 {stats['with']}건, 실패 {stats['fail']}건)", flush=True)
+    print(f"위원회 심사 회의정보: {len(bill_ids)}건 중 회의기록 {stats['with']}건 저장")
+    return stats["with"]
+
+
 if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "metadata":
+        update_bill_metadata()
+        sys.exit(0)
+    if command == "meetings":
+        update_committee_meetings()
+        sys.exit(0)
     try:
         sample_bills = get_recent_bills(page_size=2)
         print(f"최신 법안 {len(sample_bills)}건 조회 완료:")

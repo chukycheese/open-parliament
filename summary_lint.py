@@ -4,8 +4,11 @@
 규칙:
 - empty_field        (hard)    필수 서술 필드가 비어 있음
 - enumeration_only   (hard)    영향 필드가 문장이 아닌 대상 나열
-- run_on             (hard)    한 줄 요약이 200자를 넘는 만연체
+- run_on             (hard)    한 줄 요약이 150자를 넘는 만연체
 - meta_commentary    (hard)    법안 내용이 아닌 작성 지침에 대한 메타 발언
+- key_points_count   (hard)    주요 내용이 정확히 3개가 아님
+- too_long           (hard)    필드별 길이 상한 초과
+- tags_count         (warn)    태그가 3~5개를 벗어남
 - conversational     (autofix) "네/아니요," 등 대화체 접두어 제거
 - subjective         (warn)    평가성 수식어 (원칙: 평가·점수 없음)
 
@@ -22,9 +25,17 @@ META_COMMENTARY = re.compile(
     r"(작성|기술|서술|제외|답변)(해야|하겠|이어야|하지)|문체|지침에 따라|프롬프트|질문에"
     r"|구조화(한|된) 데이터|제시된 법안|제안이유와 주요 내용을"
 )
-ONE_LINE_MAX = 200
+ONE_LINE_MAX = 150
+KEY_POINTS_EXPECTED = 3
+KEY_POINT_MAX = 100
+IMPACT_MAX = 120
+ISSUES_MAX = 200
+TAGS_MIN, TAGS_MAX = 3, 5
 
-HARD_CODES = {"empty_field", "enumeration_only", "run_on", "meta_commentary"}
+HARD_CODES = {
+    "empty_field", "enumeration_only", "run_on", "meta_commentary",
+    "key_points_count", "too_long",
+}
 
 
 @dataclass
@@ -75,6 +86,36 @@ def lint(summary) -> List[Issue]:
         issues.append(Issue("empty_field", "key_points", "주요 골자 없음"))
     if not summary.tags:
         issues.append(Issue("empty_field", "tags", "태그 없음"))
+
+    if len(summary.key_points or []) != KEY_POINTS_EXPECTED:
+        issues.append(Issue(
+            "key_points_count", "key_points",
+            f"주요 내용 {len(summary.key_points or [])}개 (정확히 {KEY_POINTS_EXPECTED}개 필요)",
+        ))
+
+    for index, point in enumerate(summary.key_points or [], 1):
+        if len(point or "") > KEY_POINT_MAX:
+            issues.append(Issue(
+                "too_long", f"key_points[{index}]",
+                f"{len(point)}자 > {KEY_POINT_MAX}자",
+            ))
+
+    for field in ("citizens", "industry"):
+        value = (getattr(summary.stakeholder_impact, field) or "").strip()
+        if len(value) > IMPACT_MAX:
+            issues.append(Issue("too_long", field, f"{len(value)}자 > {IMPACT_MAX}자"))
+
+    if len(summary.issues_and_debates or "") > ISSUES_MAX:
+        issues.append(Issue(
+            "too_long", "issues_and_debates",
+            f"{len(summary.issues_and_debates)}자 > {ISSUES_MAX}자",
+        ))
+
+    if not (TAGS_MIN <= len(summary.tags or []) <= TAGS_MAX):
+        issues.append(Issue(
+            "tags_count", "tags",
+            f"태그 {len(summary.tags or [])}개 (권장 {TAGS_MIN}~{TAGS_MAX}개)",
+        ))
 
     for field in ("citizens", "industry"):
         value = (getattr(summary.stakeholder_impact, field) or "").strip()

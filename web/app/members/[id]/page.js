@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
@@ -38,9 +37,9 @@ export default async function MemberPage({ params }) {
       <SiteHeader />
 
       <main className="shell page">
-        <Link href="/members" className="breadcrumb">
+        <a href="/members" className="breadcrumb">
           ← 의원 목록으로
-        </Link>
+        </a>
 
         <article>
           <header className="article-header member-header">
@@ -159,7 +158,7 @@ export default async function MemberPage({ params }) {
                     <tr key={v.bill_id}>
                       <td>{formatDate(v.proc_dt)}</td>
                       <td>
-                        <Link href={`/votes/${v.bill_id}`}>{v.bill_name}</Link>
+                        <a href={`/votes/${v.bill_id}/`}>{v.bill_name}</a>
                       </td>
                       <td>{v.proc_result}</td>
                       <td>

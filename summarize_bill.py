@@ -2,24 +2,98 @@
 NVIDIA NIM을 활용한 법률안 구조화 요약 모듈
 """
 import os
+import random
+import threading
+import time
 from typing import List, Optional
+
+import openai
 from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel, Field
 
 load_dotenv()
 
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+class RateLimiter:
+    """전역 요청 간격 제한.
+
+    NIM 무료 티어는 분당 요청 수를 넘기면 429를 돌려준다. workers를 늘려도
+    전체 호출 속도는 여기서 제한되므로, 동시성과 무관하게 안전한 RPM을 지킨다.
+    """
+
+    def __init__(self, rpm: float):
+        self.interval = 60.0 / rpm if rpm and rpm > 0 else 0.0
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def wait(self) -> None:
+        if self.interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            slot = max(now, self._next)
+            self._next = slot + self.interval
+            delay = slot - now
+        if delay > 0:
+            time.sleep(delay)
+
+
+# 총 요청 속도 상한 (환경변수 NVIDIA_RPM으로 조정)
+_LIMITER = RateLimiter(_env_float("NVIDIA_RPM", 40))
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    return isinstance(exc, openai.RateLimitError) or "429" in str(exc)
+
+
+def _parse_with_retry(client: OpenAI, **kwargs):
+    """레이트리밋·일시 오류를 지수 백오프로 재시도한다."""
+    attempts = max(1, int(_env_float("NVIDIA_API_ATTEMPTS", 6)))
+    max_backoff = _env_float("NVIDIA_RETRY_MAX", 60.0)
+
+    for attempt in range(1, attempts + 1):
+        _LIMITER.wait()
+        try:
+            return client.beta.chat.completions.parse(**kwargs)
+        except openai.RateLimitError as exc:
+            if attempt == attempts:
+                raise
+            delay = min(max_backoff, 5.0 * 2 ** (attempt - 1))
+            delay += random.uniform(0, delay * 0.25)
+            print(f"  ⏳ 429 레이트리밋 ({attempt}/{attempts - 1}) — {delay:.1f}s 대기")
+            time.sleep(delay)
+        except (openai.APIConnectionError, openai.InternalServerError) as exc:
+            if attempt == attempts:
+                raise
+            delay = min(30.0, 2.0 * 2 ** (attempt - 1)) + random.uniform(0, 1)
+            print(f"  ⏳ API 일시 오류 {type(exc).__name__} ({attempt}/{attempts - 1}) — {delay:.1f}s 대기")
+            time.sleep(delay)
+        except openai.APIStatusError as exc:
+            if exc.status_code not in (500, 502, 503, 504) or attempt == attempts:
+                raise
+            delay = min(30.0, 2.0 * 2 ** (attempt - 1)) + random.uniform(0, 1)
+            print(f"  ⏳ API {exc.status_code} 오류 ({attempt}/{attempts - 1}) — {delay:.1f}s 대기")
+            time.sleep(delay)
+
 class StakeholderImpact(BaseModel):
-    citizens: str = Field(description="일반 시민에게 적용되는 권리, 의무, 혜택 또는 영향")
-    industry: str = Field(description="관련 산업/기업에 적용되는 지원 요건 또는 규제 의무")
+    citizens: str = Field(description="일반 시민에게 적용되는 권리, 의무, 혜택 또는 영향 (1문장, 120자 이내)")
+    industry: str = Field(description="관련 산업/기업에 적용되는 지원 요건 또는 규제 의무 (1문장, 120자 이내)")
 
 class BillSummary(BaseModel):
     bill_name: str = Field(description="법안명")
-    one_line_summary: str = Field(description="법안의 핵심 취지와 목적을 설명하는 1문장 요약")
-    key_points: List[str] = Field(description="주요 변경/도입 사항 3가지")
+    one_line_summary: str = Field(description="법안의 핵심 취지와 목적을 설명하는 1문장 요약 (150자 이내)")
+    key_points: List[str] = Field(description="주요 변경/도입 사항. 정확히 3개, 각 항목 100자 이내")
     stakeholder_impact: StakeholderImpact
-    issues_and_debates: str = Field(description="법안 제정/개정에 따라 발생하는 주요 쟁점이나 찬반 논점")
-    tags: List[str] = Field(description="키워드 태그 목록 (예: #태그)")
+    issues_and_debates: str = Field(description="법안 제정/개정에 따라 발생하는 주요 쟁점이나 찬반 논점 (200자 이내)")
+    tags: List[str] = Field(description="키워드 태그 3~5개 (예: #태그)")
 
 INSTRUCTION = """
 제시된 대한민국 국회 법률안의 [제안이유] 및 [주요내용] 텍스트를 분석하여 구조화된 데이터로 추출하세요.
@@ -27,6 +101,12 @@ INSTRUCTION = """
 [지침]
 1. 과장이나 주관적 수식어를 배제하고, 원문에 근거하여 중립적이고 명확한 사실 위주로 작성하세요.
 2. 전문 법률 용어는 일상적인 표현으로 바꾸어 기술하세요.
+3. 분량을 반드시 지키세요.
+   - one_line_summary: 150자 이내 1문장
+   - key_points: 정확히 3개, 각 100자 이내
+   - stakeholder_impact.citizens / industry: 각 1문장, 120자 이내
+   - issues_and_debates: 200자 이내
+   - tags: 3~5개
 """
 
 def get_nim_client(api_key: Optional[str] = None) -> OpenAI:
@@ -37,9 +117,11 @@ def get_nim_client(api_key: Optional[str] = None) -> OpenAI:
     base_url = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
     return OpenAI(base_url=base_url, api_key=key)
 
-def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = None) -> BillSummary:
+def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = None,
+                   usage_sink: Optional[list] = None,
+                   model: Optional[str] = None) -> BillSummary:
     nim_client = client or get_nim_client()
-    model_name = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct")
+    model_name = model or os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
 
     prompt = f"[법안명] {bill_name}\n\n[내용]\n{raw_text}"
 
@@ -48,7 +130,8 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
     last_error = None
     for attempt in range(3):
         try:
-            completion = nim_client.beta.chat.completions.parse(
+            completion = _parse_with_retry(
+                nim_client,
                 model=model_name,
                 messages=[
                     {"role": "system", "content": INSTRUCTION},
@@ -58,6 +141,12 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
                 # 재시도마다 온도를 살짝 올려 같은 출력이 반복되는 것을 방지
                 temperature=0.2 + 0.15 * attempt,
             )
+            if usage_sink is not None and getattr(completion, "usage", None):
+                usage_sink.append({
+                    "prompt_tokens": completion.usage.prompt_tokens,
+                    "completion_tokens": completion.usage.completion_tokens,
+                    "total_tokens": completion.usage.total_tokens,
+                })
             summary = completion.choices[0].message.parsed
             if summary is None:
                 last_error = "파싱 실패"

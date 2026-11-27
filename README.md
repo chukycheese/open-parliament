@@ -7,11 +7,14 @@ Python 파이프라인이 데이터를 만들고, Next.js가 정적 페이지로
 
 ```
 open-parliament/
-├─ fetch_bills.py        국회 Open API 수집 + 의안 원문(HWP) 텍스트 추출
+├─ fetch_bills.py        국회 Open API 수집 + 의안 원문(HWP/HWPX/PDF) 텍스트 추출
 ├─ summarize_bill.py     NVIDIA NIM 구조화 요약
+├─ summary_lint.py       요약 품질·분량 린터
 ├─ db.py                 SQLite(bills.db) 저장/조회
 ├─ app.py                Streamlit 관리자 화면 (로컬 검수용)
-├─ main.py               CLI 파이프라인 (수집 → 요약 출력)
+├─ main.py               CLI 파이프라인 (수집 → 요약 → 저장)
+├─ backfill.py           22대 전체 백필 (수집·요약·재개)
+├─ bench_models.py       요약 모델 A/B 벤치마크
 ├─ export_json.py        bills.db → web/data/bills.json
 └─ web/                  Next.js 정적 사이트
    ├─ app/page.js        목록 + 검색
@@ -36,11 +39,44 @@ cd web && npm run dev
 cd web && npm run build
 ```
 
+## 배포 (CKCZ-55)
+
+Cloudflare Workers 정적 자산으로 배포합니다. 빌드 결과(`web/out`)를 그대로 올립니다.
+
+```bash
+cd web
+npx wrangler login   # 최초 1회
+npm run deploy       # next build && wrangler deploy
+```
+
+- 공개 URL: https://open-parliament.inkstone.workers.dev
+- 설정: `web/wrangler.jsonc` (`assets.directory = ./out`, `html_handling = auto-trailing-slash`, `not_found_handling = 404-page`)
+- 헤더: `web/public/_headers` → `_next/static`은 1년 immutable, HTML은 재검증, 보안 헤더 적용
+- `/bills/<id>`처럼 슬래시 없는 URL은 307로 `/bills/<id>/`에 리다이렉트됩니다.
+- 로컬 프리뷰: `npm run preview` (wrangler dev)
+
 ## 데이터 흐름
 
 ```
 국회 Open API → 원문 텍스트 → NIM 요약 → SQLite → bills.json → Next.js SSG
 ```
+
+## 원문 파서 (CKCZ-54)
+
+의안 원문 ZIP에는 `.hwp` / `.hwpx` / `.pdf`가 섞여 들어옵니다. `fetch_bills.py`는
+우선순위대로 시도하고, 성공한 형식을 `ExtractResult.source`로 돌려줍니다.
+
+| 형식 | 추출기 | 필요 환경 |
+| --- | --- | --- |
+| `.hwp` | `hwp5txt` (pyhwp) | `uv sync` (venv `bin`도 자동 탐색) |
+| `.hwpx` | 내장 XML 파서 (`Contents/sectionN.xml`) | 없음 |
+| `.pdf` | `pdftotext -layout` → 실패 시 `pypdf` | poppler(선택) / `pypdf` |
+
+- 텍스트는 NFC 정규화, 줄바꿈 통일, 제어문자·파서 잔여물(`Clickhere:set:…`, 구분선, `<표>`) 제거 후 저장합니다.
+- 50자 미만이면 파싱 실패로 간주합니다.
+- 실패 시 사유·시도 형식·HTTP 상태·ZIP 항목이 `logs/parse_failures.jsonl`에 남습니다.
+- 실행 1회 요약은 `logs/pipeline_runs.jsonl`에 저장되어 파싱 실패율을 추적할 수 있습니다.
+- `logs/`는 git에서 제외됩니다.
 
 ## 의원·표결 데이터 (CKCZ-53)
 
@@ -78,6 +114,56 @@ SQLite 스키마 (`db.py`의 `init_vote_tables`):
      현재 의원 수(299)와 과거 표결 행 수가 다른 것은 정상입니다.
    - 표결 기록이 없는 가결 의안 6건(INFO-200): 방문판매법·공정거래법·은행법 및 특검법 3건.
      특검법은 원안 대신 **대안(위원회안) 의안ID**로 표결이 기록된 것으로 추정 — 후속 확인 필요.
+
+## 요약 스키마 (확정)
+
+`summarize_bill.py`의 `BillSummary`와 `summary_lint.py`가 형식을 강제합니다.
+
+| 필드 | 내용 | 제약 |
+| --- | --- | --- |
+| `one_line_summary` | 핵심 취지 1문장 | 150자 이내 |
+| `key_points` | 주요 변경·도입 사항 | 정확히 3개, 각 100자 이내 |
+| `stakeholder_impact.citizens` | 시민의 권리·의무·혜택 | 1문장, 120자 이내 |
+| `stakeholder_impact.industry` | 산업·기업의 지원·규제 | 1문장, 120자 이내 |
+| `issues_and_debates` | 주요 쟁점·찬반 논점 | 200자 이내 |
+| `tags` | 키워드 태그 | 3~5개 |
+
+린터 hard 규칙: 빈 필드, 나열식 서술, 150자 초과 한 줄, 메타 발언, `key_points` 개수 불일치, 길이 초과.
+평가성 수식어는 warn, 대화체 접두어는 자동 수정합니다.
+
+### 모델
+
+| 모델 | 속도 | 토큰/건 | 비고 |
+| --- | --- | --- | --- |
+| `nvidia/nemotron-3.5-bolt-e4b` | **6.7초** | **2,016** | 백필 기본 모델 |
+| `nvidia/nemotron-3.5-lightning-30b-a3b` | 33.2초 | 7,805 | 기존 |
+| `google/gemma-4-31b-it` | 101.5초 | 2,019 | |
+| `minimaxai/minimax-m3.1-flash` | 91.6초 | 2,327 | |
+| `z-ai/glm-5.3-flash` | 165.4초 | 6,817 | |
+
+동일 3건·동일 프롬프트 기준입니다. `bench_models.py`로 재측정할 수 있습니다.
+
+### 백필
+
+```bash
+python backfill.py collect          # 22대 전체 목록 (21,138건)
+python backfill.py status           # 진행 상태
+python backfill.py run --workers 8  # pending 처리
+python backfill.py retry-failed     # 실패 건 재시도
+```
+
+진행 상태는 `bill_backlog`(pending/summarized/failed)에 남고, 완료본만 `analyzed_bills`에 저장됩니다.
+중단 후 다시 실행하면 pending부터 이어서 처리합니다.
+
+NIM 무료 티어는 분당 요청 수를 넘기면 429를 반환합니다. `summarize_bill.py`가
+전역 레이트리미터와 지수 백오프로 이를 흡수하고, 429가 연속되면 실행을 멈춥니다.
+
+| 환경변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `NVIDIA_RPM` | 40 | 전체 요청 속도 상한 (workers와 무관) |
+| `NVIDIA_API_ATTEMPTS` | 6 | 429·일시 오류 재시도 횟수 |
+| `NVIDIA_RETRY_MAX` | 60 | 429 백오프 상한(초) |
+| `NVIDIA_RATE_LIMIT_ABORT` | 15 | 429 연속 발생 시 중단 기준 |
 
 ## 원칙
 

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
@@ -64,8 +63,8 @@ export default function MembersPage() {
             </h2>
             <div className="member-grid">
               {list.map((m) => (
-                  <Link
-                    href={`/members/${m.mona_cd}`}
+                  <a
+                    href={`/members/${m.mona_cd}/`}
                     className="member-chip member-chip-photo"
                     key={m.mona_cd}
                     style={{ borderLeftColor: partyColor(m.poly_nm) }}
@@ -82,7 +81,7 @@ export default function MembersPage() {
                       <strong>{m.hg_nm}</strong>
                       <span className="subtle">{m.orig_nm}</span>
                     </span>
-                  </Link>
+                  </a>
                 ))}
             </div>
           </section>
@@ -97,8 +96,8 @@ export default function MembersPage() {
             </p>
             <div className="member-grid">
               {departed.map((m) => (
-                <Link
-                  href={`/members/${m.mona_cd}`}
+                <a
+                  href={`/members/${m.mona_cd}/`}
                   className="member-chip member-chip-photo"
                   key={m.mona_cd}
                   style={{ borderLeftColor: partyColor(m.poly_nm) }}
@@ -117,7 +116,7 @@ export default function MembersPage() {
                       {m.poly_nm} · {m.active_period}
                     </span>
                   </span>
-                </Link>
+                </a>
               ))}
             </div>
           </section>

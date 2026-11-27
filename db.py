@@ -11,9 +11,9 @@ DB_PATH = "bills.db"
 def init_db(db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
-    # 기존 DB 마이그레이션 (CKCZ-66 상태 필드)
+    # 기존 DB 마이그레이션 (CKCZ-66 상태 필드, CKCZ-69 법사위 처리결과)
     for col in ("proc_result", "proc_dt", "committee", "cmt_proc_result",
-                "cmt_proc_dt", "committee_dt", "law_proc_dt"):
+                "cmt_proc_dt", "committee_dt", "law_proc_dt", "law_proc_result"):
         try:
             cur.execute(f"ALTER TABLE analyzed_bills ADD COLUMN {col} TEXT")
         except sqlite3.OperationalError:
@@ -52,10 +52,10 @@ def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: 
         INSERT OR REPLACE INTO analyzed_bills (
             bill_id, bill_no, bill_name, proposer, propose_date, detail_link,
             proc_result, proc_dt, committee, cmt_proc_result, cmt_proc_dt,
-            committee_dt, law_proc_dt,
+            committee_dt, law_proc_dt, law_proc_result,
             one_line_summary, key_points, stakeholder_citizens, stakeholder_industry,
             issues_and_debates, tags
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         bill_meta["bill_id"],
         bill_meta.get("bill_no", ""),
@@ -70,6 +70,7 @@ def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: 
         bill_meta.get("cmt_proc_dt"),
         bill_meta.get("committee_dt"),
         bill_meta.get("law_proc_dt"),
+        bill_meta.get("law_proc_result"),
         summary_data.get("one_line_summary", ""),
         json.dumps(summary_data.get("key_points", []), ensure_ascii=False),
         summary_data.get("stakeholder_impact", {}).get("citizens", ""),
@@ -102,6 +103,7 @@ def get_all_bills(db_path: str = DB_PATH) -> List[Dict[str, Any]]:
             "cmt_proc_dt": r["cmt_proc_dt"],
             "committee_dt": r["committee_dt"],
             "law_proc_dt": r["law_proc_dt"],
+            "law_proc_result": r["law_proc_result"] if "law_proc_result" in r.keys() else None,
             "one_line_summary": r["one_line_summary"],
             "key_points": json.loads(r["key_points"]) if r["key_points"] else [],
             "stakeholder_citizens": r["stakeholder_citizens"],
@@ -230,8 +232,66 @@ def init_vote_tables(db_path: str = DB_PATH):
             PRIMARY KEY (bill_id, mona_cd, role)
         )
     """)
+    # 위원회 심사 회의 기록 (CKCZ-69 타임라인)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS committee_meetings (
+            bill_id TEXT NOT NULL,
+            ord INTEGER,               -- API 원기록 순번 (같은 회의의 진행 순서 보존)
+            conf_nm TEXT,              -- 회의명 (예: 제439회 국회(정기회) 제7차 소위회의)
+            conf_dt TEXT,              -- 회의일
+            conf_rslt TEXT,            -- 회의 결과 (상정 / 제안설명 / 의결 등)
+            PRIMARY KEY (bill_id, ord)
+        )
+    """)
+    # 마이그레이션: PK에 ord가 없던 구판은 삭제 후 재수집
+    cols = [r[1] for r in cur.execute("PRAGMA table_info(committee_meetings)").fetchall()]
+    if cols and "ord" not in cols:
+        cur.execute("DROP TABLE committee_meetings")
+        cur.execute("""
+            CREATE TABLE committee_meetings (
+                bill_id TEXT NOT NULL,
+                ord INTEGER,
+                conf_nm TEXT,
+                conf_dt TEXT,
+                conf_rslt TEXT,
+                PRIMARY KEY (bill_id, ord)
+            )
+        """)
     conn.commit()
     conn.close()
+
+
+def save_committee_meetings(bill_id: str, meetings: List[Dict[str, Any]], db_path: str = DB_PATH):
+    """법안 1건의 위원회 심사 회의 기록을 저장한다. 기존 기록은 전체 교체 (멱등).
+
+    meetings는 API 원기록 순서를 유지한 채 전달되어 ord로 보존된다.
+    """
+    conn = sqlite3.connect(db_path, timeout=60.0)
+    cur = conn.cursor()
+    cur.execute("DELETE FROM committee_meetings WHERE bill_id = ?", (bill_id,))
+    cur.executemany(
+        "INSERT OR REPLACE INTO committee_meetings (bill_id, ord, conf_nm, conf_dt, conf_rslt) "
+        "VALUES (?, ?, ?, ?, ?)",
+        [
+            (bill_id, i, m.get("conf_nm", ""), m.get("conf_dt", ""), m.get("conf_rslt", ""))
+            for i, m in enumerate(meetings)
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_committee_meetings(bill_id: str, db_path: str = DB_PATH) -> List[Dict[str, Any]]:
+    """법안의 위원회 심사 회의 기록을 API 원기록 순서대로 돌려준다."""
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT conf_nm, conf_dt, conf_rslt FROM committee_meetings "
+        "WHERE bill_id = ? ORDER BY ord",
+        (bill_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 def save_assembly_bills(bills: List[Dict[str, Any]], db_path: str = DB_PATH) -> int:

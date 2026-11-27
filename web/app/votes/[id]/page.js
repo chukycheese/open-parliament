@@ -21,6 +21,11 @@ export async function generateMetadata({ params }) {
   return {
     title: `표결 · ${data.vote.bill_name}`,
     description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result} — 의원별 표결 명단`,
+    openGraph: {
+      title: `표결 · ${data.vote.bill_name}`,
+      description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result}`,
+      type: "article",
+    },
   };
 }
 
