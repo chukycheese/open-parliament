@@ -2,6 +2,24 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
 import { partyColor } from "@/lib/parties";
+import { getTrials } from "@/lib/trials";
+import { statusTone } from "@/lib/trialConstants";
+
+const TONE_PRIORITY = {
+  "의원직 상실": 0,
+  유죄확정: 1,
+  재판중: 2,
+  수사중: 3,
+  "무죄·불기소": 4,
+};
+
+function trialSummaryFor(trials) {
+  if (!trials?.length) return null;
+  const sorted = [...trials].sort(
+    (a, b) => (TONE_PRIORITY[a.status_group] ?? 9) - (TONE_PRIORITY[b.status_group] ?? 9),
+  );
+  return { count: trials.length, worst: sorted[0] };
+}
 
 export const metadata = {
   title: "국회의원",
@@ -10,6 +28,11 @@ export const metadata = {
 
 export default function MembersPage() {
   const all = getAllMembers();
+  const trialsByMember = new Map();
+  for (const trial of getTrials()) {
+    if (!trialsByMember.has(trial.member)) trialsByMember.set(trial.member, []);
+    trialsByMember.get(trial.member).push(trial);
+  }
   const members = all.filter((m) => !m.status || m.status === "재직");
   const departed = all
     .filter((m) => m.status === "이탈")
@@ -36,7 +59,9 @@ export default function MembersPage() {
         <h1 className="page-title">국회의원</h1>
         <p className="page-lead">
           22대 국회의원의 기본 정보와 본회의 표결 참여 기록을 확인하세요. 표결
-          기록은 국회 본회의 표결정보를 그대로 옮긴 것입니다.
+          기록은 국회 본회의 표결정보를 그대로 옮긴 것입니다. 수사·재판 중인
+          의원에게는 <a href="/trials">재판</a> 탭의 사건 상태 배지가 함께
+          표시됩니다.
         </p>
 
         <div className="meta-line">
@@ -80,6 +105,19 @@ export default function MembersPage() {
                     <span className="member-chip-text">
                       <strong>{m.hg_nm}</strong>
                       <span className="subtle">{m.orig_nm}</span>
+                      {(() => {
+                        const info = trialSummaryFor(trialsByMember.get(m.hg_nm));
+                        if (!info) return null;
+                        return (
+                          <span
+                            className={`member-trial-badge status-${statusTone(
+                              info.worst.status_group,
+                            )}`}
+                          >
+                            수사·재판 {info.count}건 · {info.worst.status_group}
+                          </span>
+                        );
+                      })()}
                     </span>
                   </a>
                 ))}
@@ -115,6 +153,19 @@ export default function MembersPage() {
                     <span className="subtle">
                       {m.poly_nm} · {m.active_period}
                     </span>
+                    {(() => {
+                      const info = trialSummaryFor(trialsByMember.get(m.hg_nm));
+                      if (!info) return null;
+                      return (
+                        <span
+                          className={`member-trial-badge status-${statusTone(
+                            info.worst.status_group,
+                          )}`}
+                        >
+                          수사·재판 {info.count}건 · {info.worst.status_group}
+                        </span>
+                      );
+                    })()}
                   </span>
                 </a>
               ))}

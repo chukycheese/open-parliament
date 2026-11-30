@@ -4,6 +4,8 @@ import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers, getMember } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
+import { getTrialsByMemberName } from "@/lib/trials";
+import { statusTone } from "@/lib/trialConstants";
 
 export const dynamicParams = false;
 
@@ -28,6 +30,7 @@ export default async function MemberPage({ params }) {
   const data = getMember(id);
   if (!data) notFound();
   const { member, votes, proposals = [] } = data;
+  const trials = getTrialsByMemberName(member.hg_nm);
   const counts = member.vote_counts;
   const recent = votes.slice(0, RECENT_LIMIT);
   const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
@@ -74,6 +77,16 @@ export default async function MemberPage({ params }) {
                     이탈 · {member.active_period}
                   </span>
                 ) : null}
+                {trials.map((trial) => (
+                  <span
+                    key={`badge-${trial.id}`}
+                    className={`badge status-badge status-${statusTone(
+                      trial.status_group,
+                    )}`}
+                  >
+                    {trial.status_group} · {trial.charges.split("(")[0].trim()}
+                  </span>
+                ))}
               </div>
             </div>
           </header>
@@ -86,6 +99,39 @@ export default async function MemberPage({ params }) {
                 위원회·정당 정보는 수집 시점 기준이며, 임기 중 변동될 수 있습니다.
               </p>
             </section>
+
+            {trials.length ? (
+              <section className="section" id="trials">
+                <h2>수사·재판 현황 ({trials.length}건)</h2>
+                <div className="member-trials">
+                  {trials.map((trial) => {
+                    return (
+                      <article className="member-trial-item" key={trial.id}>
+                        <div className="member-trial-meta">
+                          <span
+                            className={`badge status-badge status-${statusTone(
+                              trial.status_group,
+                            )}`}
+                          >
+                            {trial.status_group}
+                          </span>
+                          <span className="badge">{trial.status_detail}</span>
+                        </div>
+                        <h3>{trial.charges}</h3>
+                        <p>{trial.summary}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+                <p className="subtle">
+                  사건의 전체 경과와 출처는{" "}
+                  <a href={`/trials/#m-${encodeURIComponent(member.hg_nm)}`}>
+                    재판 탭의 {member.hg_nm} 의원 사건
+                  </a>
+                  에서 확인하세요. 기준일 2026-11-30.
+                </p>
+              </section>
+            ) : null}
 
             <section className="section">
               <h2>발의 현황</h2>
