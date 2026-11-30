@@ -15,10 +15,15 @@ const TONE_PRIORITY = {
 
 function trialSummaryFor(trials) {
   if (!trials?.length) return null;
-  const sorted = [...trials].sort(
-    (a, b) => (TONE_PRIORITY[a.status_group] ?? 9) - (TONE_PRIORITY[b.status_group] ?? 9),
+  // 의원직을 잃은 사건은 배지에서도 '의원직 상실'로 보여 준다.
+  const effective = trials.map((trial) => ({
+    ...trial,
+    effectiveGroup: trial.seat_lost ? "의원직 상실" : trial.status_group,
+  }));
+  effective.sort(
+    (a, b) => (TONE_PRIORITY[a.effectiveGroup] ?? 9) - (TONE_PRIORITY[b.effectiveGroup] ?? 9),
   );
-  return { count: trials.length, worst: sorted[0] };
+  return { count: trials.length, worst: effective[0] };
 }
 
 export const metadata = {
@@ -111,10 +116,10 @@ export default function MembersPage() {
                         return (
                           <span
                             className={`member-trial-badge status-${statusTone(
-                              info.worst.status_group,
+                              info.worst.effectiveGroup,
                             )}`}
                           >
-                            수사·재판 {info.count}건 · {info.worst.status_group}
+                            수사·재판 {info.count}건 · {info.worst.effectiveGroup}
                           </span>
                         );
                       })()}
@@ -159,10 +164,10 @@ export default function MembersPage() {
                       return (
                         <span
                           className={`member-trial-badge status-${statusTone(
-                            info.worst.status_group,
+                            info.worst.effectiveGroup,
                           )}`}
                         >
-                          수사·재판 {info.count}건 · {info.worst.status_group}
+                          수사·재판 {info.count}건 · {info.worst.effectiveGroup}
                         </span>
                       );
                     })()}
