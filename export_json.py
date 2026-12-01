@@ -7,6 +7,10 @@
 - votes.json            표결 의안 목록 (집계 포함)
 - votes/{bill_id}.json  의안별 표결 명단
 - members/{mona_cd}.json 의원별 표결 이력
+
+의원 비교(이슈 #1)용 정적 파일 (public/data — 브라우저가 직접 fetch):
+- public/data/members-index.json      비교 화면의 의원 선택 목록 (요약)
+- public/data/members/{mona_cd}.json  의원별 표결(찬성/반대/기권) + 공동발의 파트너 집계
 """
 import json
 import os
@@ -21,8 +25,12 @@ from db import init_vote_tables  # noqa: E402
 from db_duckdb import get_all_bills as get_all_bills_duck  # noqa: E402
 
 DATA_DIR = os.path.join(BASE, "web", "data")
+PUBLIC_DATA_DIR = os.path.join(BASE, "web", "public", "data")
 REQUIRED = ("bill_id", "bill_name", "proposer", "propose_date", "one_line_summary")
 RESULTS = ("찬성", "반대", "기권", "불참")
+# 표결 '의사 표시'로 집계하는 값 (불참은 참여로 보지 않는다)
+CAST_RESULTS = ("찬성", "반대", "기권")
+TOP_PARTNERS = 10  # 의원 상세에 노출할 공동발의 파트너 수(전체 상위·교차정당 상위 각각)
 
 
 def _dump(path, obj):
@@ -52,6 +60,105 @@ def export_bills():
     return len(bills) - len(valid)
 
 
+def build_partner_counts(conn):
+    """의원별 공동발의 파트너 집계.
+
+    같은 의안에 이름을 올린 의원 쌍을 세므로 대표발의·공동발의가 모두 반영되고,
+    같은 정당 의원(타당)도 그대로 포함된다.
+    반환값: ({mona_cd: Counter(partner -> 건수)}, {bill_id: set(mona_cd)}, {mona_cd: [bill_id]})
+    """
+    proposers_by_bill = defaultdict(set)
+    bills_by_member = defaultdict(list)
+    for r in conn.execute(
+        "SELECT bill_id, mona_cd FROM bill_proposers "
+        "WHERE mona_cd IS NOT NULL AND mona_cd != ''"
+    ):
+        proposers_by_bill[r["bill_id"]].add(r["mona_cd"])
+        bills_by_member[r["mona_cd"]].append(r["bill_id"])
+    counts = defaultdict(Counter)
+    for monas in proposers_by_bill.values():
+        if len(monas) < 2:
+            continue
+        for m in monas:
+            for other in monas:
+                if other != m:
+                    counts[m][other] += 1
+    return counts, proposers_by_bill, bills_by_member
+
+
+def pick_partners(counter, is_same_party, limit_overall=10, limit_cross=10):
+    """전체 상위 N + 교차정당 상위 N을 합쳐 파트너 후보를 고른다.
+
+    전체 상위만 쓰면 교차정당(타당) 발의가 목록에서 빠질 수 있어,
+    타당 전용 필터가 빈 화면이 되지 않도록 교차정당 상위를 따로 챙긴다.
+    """
+    overall = [p for p, _ in counter.most_common(limit_overall)]
+    cross = [p for p, _ in counter.most_common() if not is_same_party(p)]
+    picked = list(dict.fromkeys(overall + cross[:limit_cross]))
+    return picked
+
+
+def build_party_majority(conn):
+    """표결×정당별 다수 의견 계산 (찬성/반대/기권).
+
+    web/lib/voteMajority.js의 computeMajority와 같은 규칙을 쓴다:
+    최다 득표가 유일할 때만 다수로 인정하고, 동률이면 None.
+    반환값: {bill_id: {poly_nm: '찬성' | '반대' | '기권' | None}}
+    """
+    tally = defaultdict(lambda: defaultdict(Counter))
+    for r in conn.execute("SELECT bill_id, poly_nm, result_vote FROM member_votes"):
+        if r["result_vote"] in CAST_RESULTS:
+            tally[r["bill_id"]][r["poly_nm"]][r["result_vote"]] += 1
+    majority = {}
+    for bill_id, parties in tally.items():
+        row = {}
+        for party, counter in parties.items():
+            ranked = counter.most_common()
+            if not ranked:
+                continue
+            top, top_n = ranked[0]
+            tied = len(ranked) > 1 and ranked[1][1] == top_n
+            row[party] = None if tied else top
+        majority[bill_id] = row
+    return majority
+
+
+def build_party_line_stats(conn, majority):
+    """의원별 정당 일치율: 표를 던진 표결 중 소속 정당 다수와 같은 표의 비율.
+
+    반환값: {mona_cd: {"matched": int, "total": int, "rate": float | None}}
+    """
+    stats = defaultdict(lambda: {"matched": 0, "total": 0})
+    for r in conn.execute("SELECT bill_id, mona_cd, poly_nm, result_vote FROM member_votes"):
+        if r["result_vote"] not in CAST_RESULTS:
+            continue
+        decided = majority.get(r["bill_id"], {}).get(r["poly_nm"])
+        if not decided:
+            continue
+        entry = stats[r["mona_cd"]]
+        entry["total"] += 1
+        if r["result_vote"] == decided:
+            entry["matched"] += 1
+    for entry in stats.values():
+        entry["rate"] = (
+            round(entry["matched"] / entry["total"] * 100, 1) if entry["total"] else None
+        )
+    return stats
+
+
+def _clear_public_compare_data():
+    """의원 데이터가 없을 때 이전 실행이 남긴 비교용 정적 파일을 지운다 (드리프트 방지)."""
+    members_dir = os.path.join(PUBLIC_DATA_DIR, "members")
+    if os.path.isdir(members_dir):
+        for name in os.listdir(members_dir):
+            if name.endswith(".json"):
+                os.remove(os.path.join(members_dir, name))
+    for name in ("members-index.json", "vote-names.json"):
+        path = os.path.join(PUBLIC_DATA_DIR, name)
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def export_members_and_votes():
     conn = sqlite3.connect(os.path.join(BASE, "bills.db"))
     conn.row_factory = sqlite3.Row
@@ -69,6 +176,8 @@ def export_members_and_votes():
     votes = [dict(r) for r in cur.execute("SELECT * FROM votes ORDER BY proc_dt DESC, bill_name")]
     if not members or not votes:
         print("no member/vote data — run fetch_votes.py first")
+        _clear_public_compare_data()
+        conn.close()
         return
 
     # 의원별 표결 집계
@@ -96,6 +205,34 @@ def export_members_and_votes():
                 "proc_result": r["proc_result"],
             })
 
+    # 공동발의 파트너 집계 + 표결 성향 (이슈 #1: 의원 비교·공동발의 관계도)
+    partner_counts, proposers_by_bill, bills_by_member = build_partner_counts(conn)
+    party_majority = build_party_majority(conn)
+    party_line = build_party_line_stats(conn, party_majority)
+    member_basic = {
+        m["mona_cd"]: {
+            "hg_nm": m.get("hg_nm"),
+            "poly_nm": m.get("poly_nm"),
+            "orig_nm": m.get("orig_nm"),
+            "status": m.get("status"),
+        }
+        for m in members
+    }
+    # bill_proposers에만 남아 있는(지난 임기) 의원 이름 보완용
+    proposer_names = {
+        r["mona_cd"]: r["hg_nm"]
+        for r in cur.execute("SELECT mona_cd, hg_nm FROM bill_proposers WHERE hg_nm IS NOT NULL")
+    }
+    bill_meta = {
+        r["bill_id"]: {
+            "bill_id": r["bill_id"],
+            "bill_name": r["bill_name"],
+            "propose_dt": r["propose_dt"],
+            "detail_link": r["detail_link"],
+        }
+        for r in cur.execute("SELECT bill_id, bill_name, propose_dt, detail_link FROM assembly_bills")
+    }
+
     vote_meta = {v["bill_id"]: v for v in votes}
     history = defaultdict(list)
     for r in cur.execute("SELECT * FROM member_votes"):
@@ -111,25 +248,88 @@ def export_members_and_votes():
         })
 
     member_index = []
+    compare_index = []
     for m in members:
-        counts = {k: tally[m["mona_cd"]].get(k, 0) for k in RESULTS}
+        mona_cd = m["mona_cd"]
+        counts = {k: tally[mona_cd].get(k, 0) for k in RESULTS}
         propose_counts = {
-            "대표발의": proposer_tally[m["mona_cd"]].get("대표발의", 0),
-            "공동발의": proposer_tally[m["mona_cd"]].get("공동발의", 0),
+            "대표발의": proposer_tally[mona_cd].get("대표발의", 0),
+            "공동발의": proposer_tally[mona_cd].get("공동발의", 0),
         }
+        line = party_line.get(mona_cd) or {"matched": 0, "total": 0, "rate": None}
+
+        def party_of(other):
+            return (member_basic.get(other) or {}).get("poly_nm")
+
+        def is_same_party(other):
+            other_party = party_of(other)
+            return bool(other_party) and other_party == m.get("poly_nm")
+
+        partners = []
+        for other in pick_partners(partner_counts[mona_cd], is_same_party,
+                                   limit_overall=TOP_PARTNERS, limit_cross=TOP_PARTNERS):
+            shared = [
+                bill_meta[b]
+                for b in bills_by_member.get(mona_cd, [])
+                if b in bill_meta and other in proposers_by_bill.get(b, ())
+            ]
+            shared.sort(key=lambda x: x.get("propose_dt") or "", reverse=True)
+            partners.append({
+                "mona_cd": other,
+                "hg_nm": (member_basic.get(other) or {}).get("hg_nm")
+                or proposer_names.get(other, ""),
+                "poly_nm": party_of(other),
+                "orig_nm": (member_basic.get(other) or {}).get("orig_nm"),
+                "count": partner_counts[mona_cd][other],
+                "same_party": is_same_party(other),
+                "recent": shared[:2],
+            })
+        partners.sort(key=lambda p: (-p["count"], p["hg_nm"] or ""))
         summary = {
             **m,
             "vote_counts": counts,
             "vote_total": sum(counts.values()),
             "propose_counts": propose_counts,
+            "party_line": line,
+            "partner_total": len(partner_counts[mona_cd]),
         }
         member_index.append(summary)
-        hist = sorted(history[m["mona_cd"]], key=lambda x: x["proc_dt"] or "", reverse=True)
-        _dump(os.path.join(DATA_DIR, "members", f"{m['mona_cd']}.json"), {
+        hist = sorted(history[mona_cd], key=lambda x: x["proc_dt"] or "", reverse=True)
+        _dump(os.path.join(DATA_DIR, "members", f"{mona_cd}.json"), {
             "member": summary,
             "votes": hist,
-            "proposals": recent_proposals.get(m["mona_cd"], []),
+            "proposals": recent_proposals.get(mona_cd, []),
+            "partners": partners,
         })
+
+        # 비교 화면용 (브라우저가 직접 fetch) — 표를 던진 표결만 담는다.
+        compare_member = {
+            "id": mona_cd,
+            "name": m.get("hg_nm"),
+            "party": m.get("poly_nm"),
+            "district": m.get("orig_nm"),
+            "status": m.get("status"),
+            "photo": m.get("photo_url"),
+            "votes": counts,
+            "propose": propose_counts,
+            "party_line": line,
+        }
+        compare_index.append(compare_member)
+        _dump(os.path.join(PUBLIC_DATA_DIR, "members", f"{mona_cd}.json"), {
+            "member": compare_member,
+            # [bill_id, 결과] — 의안명·의결일은 vote-names.json에서 찾는다 (용량 절감)
+            "votes": [
+                [v["bill_id"], v["result_vote"]]
+                for v in hist
+                if v["result_vote"] in CAST_RESULTS
+            ],
+            "partners": [[other, n] for other, n in partner_counts[mona_cd].items()],
+        })
+    _dump(os.path.join(PUBLIC_DATA_DIR, "members-index.json"), compare_index)
+    _dump(
+        os.path.join(PUBLIC_DATA_DIR, "vote-names.json"),
+        {v["bill_id"]: [v["bill_name"], v["proc_dt"]] for v in votes},
+    )
     _dump(os.path.join(DATA_DIR, "members.json"), member_index)
     # 공유 사진 맵 (lazy load용, 한 번만 fetch)
     photos = {m["mona_cd"]: m.get("photo_url") for m in members if m.get("photo_url")}

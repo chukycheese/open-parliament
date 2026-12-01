@@ -1,7 +1,6 @@
-import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllVotes, getVote } from "@/lib/data";
+import { getAllVotes, getVote, staticParamsOrFallback } from "@/lib/data";
 import VoteRoster from "@/components/VoteRoster";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
@@ -9,9 +8,15 @@ import { partyColor } from "@/lib/parties";
 export const dynamicParams = false;
 
 const RESULTS = ["찬성", "반대", "기권", "불참"];
+const EMPTY_PARAM = { id: "_empty" };
 
 export function generateStaticParams() {
-  return getAllVotes().map((v) => ({ id: v.bill_id }));
+  // votes.json은 파이프라인 산출물이라 저장소에는 없다. 데이터가 없으면
+  // output: export가 빈 배열을 거부하므로 안내용 경로 1개를 만든다.
+  return staticParamsOrFallback(
+    getAllVotes().map((v) => ({ id: v.bill_id })),
+    EMPTY_PARAM,
+  );
 }
 
 export async function generateMetadata({ params }) {
@@ -44,7 +49,29 @@ function buildPartyMatrix(roster) {
 export default async function VotePage({ params }) {
   const { id } = await params;
   const data = getVote(id);
-  if (!data) notFound();
+  if (!data) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="shell page">
+          <a href="/votes" className="breadcrumb">
+            ← 표결 목록으로
+          </a>
+          <div className="empty">
+            <p>
+              표결 데이터가 아직 준비되지 않았습니다. 데이터 파이프라인이{" "}
+              <code>web/data/votes.json</code>을 내보낸 뒤 다시 빌드하면 표결
+              페이지가 생성됩니다.
+            </p>
+            <a className="empty-reset" href="/votes">
+              표결 목록으로
+            </a>
+          </div>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
   const { vote, roster } = data;
   const matrix = buildPartyMatrix(roster);
   // photos는 roster JSON에 photo_url로 포함 (VoteRoster에서 m.photo_url 사용)

@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllMembers, getMember } from "@/lib/data";
+import MemberPartners from "@/components/MemberPartners";
+import { getAllMembers, getMember, staticParamsOrFallback } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
@@ -10,15 +10,21 @@ import { statusTone } from "@/lib/trialConstants";
 export const dynamicParams = false;
 
 const RECENT_LIMIT = 30;
+const EMPTY_PARAM = { id: "_empty" };
 
 export function generateStaticParams() {
-  return getAllMembers().map((m) => ({ id: m.mona_cd }));
+  // members.json은 파이프라인 산출물이라 저장소에는 없다. 데이터가 없으면
+  // output: export가 빈 배열을 거부하므로 안내용 경로 1개를 만든다.
+  return staticParamsOrFallback(
+    getAllMembers().map((m) => ({ id: m.mona_cd })),
+    EMPTY_PARAM,
+  );
 }
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const data = getMember(id);
-  if (!data) return {};
+  if (!data) return { title: "의원 정보 없음" };
   return {
     title: `${data.member.hg_nm} 의원`,
     description: `${data.member.poly_nm} · ${data.member.orig_nm} · 표결 참여 현황`,
@@ -28,12 +34,35 @@ export async function generateMetadata({ params }) {
 export default async function MemberPage({ params }) {
   const { id } = await params;
   const data = getMember(id);
-  if (!data) notFound();
-  const { member, votes, proposals = [] } = data;
+  if (!data) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="shell page">
+          <a href="/members" className="breadcrumb">
+            ← 의원 목록으로
+          </a>
+          <div className="empty">
+            <p>
+              의원 데이터가 아직 준비되지 않았습니다. 데이터 파이프라인이{" "}
+              <code>web/data/members.json</code>을 내보낸 뒤 다시 빌드하면 의원
+              페이지가 생성됩니다.
+            </p>
+            <a className="empty-reset" href="/members">
+              의원 목록으로
+            </a>
+          </div>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+  const { member, votes, proposals = [], partners = [] } = data;
   const trials = getTrialsByMemberName(member.hg_nm);
   const counts = member.vote_counts;
   const recent = votes.slice(0, RECENT_LIMIT);
   const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
+  const partyLine = member.party_line ?? null;
 
   return (
     <>
@@ -87,6 +116,11 @@ export default async function MemberPage({ params }) {
                     {trial.status_group} · {trial.charges.split("(")[0].trim()}
                   </span>
                 ))}
+              </div>
+              <div className="member-compare-cta">
+                <a href={`/members/compare/?a=${member.mona_cd}`}>
+                  다른 의원과 비교하기 →
+                </a>
               </div>
             </div>
           </header>
@@ -175,8 +209,53 @@ export default async function MemberPage({ params }) {
               )}
             </section>
 
+            <section className="section" id="partners">
+              <h2>자주 함께 발의한 의원</h2>
+              {partners.length ? (
+                <MemberPartners
+                  partners={partners}
+                  selfId={member.mona_cd}
+                  selfParty={member.poly_nm}
+                  partnerTotal={member.partner_total ?? partners.length}
+                />
+              ) : (
+                <p className="subtle">
+                  공동발의 기록이 아직 없습니다. 발의자 명단을 수집하는
+                  파이프라인이 실행되면 이곳에 함께 발의한 의원이 표시됩니다.
+                </p>
+              )}
+              <p className="subtle">
+                대표발의·공동발의로 같은 의안에 이름을 올린 횟수입니다. 같은 정당
+                의원도 포함하며, 정당·지역구는 수집 시점 기준입니다.
+              </p>
+            </section>
+
             <section className="section">
               <h2>본회의 표결 참여 ({member.vote_total}건)</h2>
+              {partyLine && partyLine.rate != null ? (
+                <div className="party-line">
+                  <div className="party-line-summary">
+                    <span className="party-line-rate">
+                      {partyLine.rate}
+                      <span className="party-line-unit">%</span>
+                    </span>
+                    <span className="party-line-label">
+                      정당 일치율
+                      <span className="subtle">
+                        {" "}
+                        · 표를 던진 {partyLine.total}건 중 {partyLine.matched}건
+                      </span>
+                    </span>
+                  </div>
+                  <div className="rate-bar" aria-hidden="true">
+                    <span style={{ width: `${Math.min(partyLine.rate, 100)}%` }} />
+                  </div>
+                  <p className="subtle">
+                    소속 정당 다수 의견과 같은 표를 던진 비율입니다(찬성·반대·기권
+                    기준, 불참은 제외). 정당은 수집 시점 기준입니다.
+                  </p>
+                </div>
+              ) : null}
               <div className="vote-tally">
                 <span className="vote-chip vote-yes">찬성 {counts["찬성"]}</span>
                 <span className="vote-chip vote-no">반대 {counts["반대"]}</span>
@@ -190,30 +269,32 @@ export default async function MemberPage({ params }) {
 
             <section className="section">
               <h2>최근 표결 기록</h2>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>의결일</th>
-                    <th>의안</th>
-                    <th>결과</th>
-                    <th>표결</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((v) => (
-                    <tr key={v.bill_id}>
-                      <td>{formatDate(v.proc_dt)}</td>
-                      <td>
-                        <a href={`/votes/${v.bill_id}/`}>{v.bill_name}</a>
-                      </td>
-                      <td>{v.proc_result}</td>
-                      <td>
-                        <VoteMark value={v.result_vote} />
-                      </td>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>의결일</th>
+                      <th>의안</th>
+                      <th>결과</th>
+                      <th>표결</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {recent.map((v) => (
+                      <tr key={v.bill_id}>
+                        <td>{formatDate(v.proc_dt)}</td>
+                        <td>
+                          <a href={`/votes/${v.bill_id}/`}>{v.bill_name}</a>
+                        </td>
+                        <td>{v.proc_result}</td>
+                        <td>
+                          <VoteMark value={v.result_vote} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {votes.length > RECENT_LIMIT ? (
                 <p className="subtle">
                   최근 {RECENT_LIMIT}건만 표시합니다. (전체 {votes.length}건)

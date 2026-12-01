@@ -3,11 +3,17 @@ import path from "node:path";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
+let __billsCache = null; // 빌드 중에는 같은 JSON을 페이지마다 다시 파싱하지 않는다
+const CACHE_BILLS = process.env.NEXT_PHASE === "phase-production-build";
+
 export function getAllBills() {
+  if (CACHE_BILLS && __billsCache) return __billsCache;
   if (!fs.existsSync(DATA_FILE)) return [];
   const raw = fs.readFileSync(DATA_FILE, "utf8");
   const bills = JSON.parse(raw);
-  return bills.sort((a, b) => (b.propose_date || "").localeCompare(a.propose_date || ""));
+  const sorted = bills.sort((a, b) => (b.propose_date || "").localeCompare(a.propose_date || ""));
+  if (CACHE_BILLS) __billsCache = sorted;
+  return sorted;
 }
 
 export function getBill(id) {
@@ -41,6 +47,15 @@ export function getMember(id) {
 
 export function getAllVotes() {
   return readJson("votes.json") ?? [];
+}
+
+/**
+ * output: export는 generateStaticParams가 빈 배열을 돌려주면 빌드를 중단한다.
+ * members.json·votes.json은 파이프라인 산출물이라 저장소에 없는 상태로도
+ * 빌드가 돌아야 하므로, 비어 있으면 안내 페이지용 경로 하나를 돌려준다.
+ */
+export function staticParamsOrFallback(params, fallback) {
+  return params.length > 0 ? params : [fallback];
 }
 
 export function getVote(id) {

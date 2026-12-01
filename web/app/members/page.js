@@ -81,6 +81,15 @@ export default function MembersPage() {
           <span>출처 국회 열린국회정보</span>
         </div>
 
+        <div className="members-actions">
+          <a className="link-button" href="/members/compare/">
+            두 의원 비교하기 →
+          </a>
+          <span className="subtle">
+            정당·지역구·발의 건수·공동발의 겹침·표결 일치율을 나란히 봅니다.
+          </span>
+        </div>
+
         {parties.map(([party, list]) => (
           <section className="section" key={party}>
             <h2>
