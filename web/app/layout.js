@@ -1,12 +1,42 @@
 import "./globals.css";
+import {
+  OG_DEFAULTS,
+  OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+  SITE_URL,
+} from "@/lib/seo";
 
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "국회 법안 브리프",
+    default: SITE_TITLE,
     template: "%s · 국회 법안 브리프",
   },
-  description:
-    "22대 국회에 새로 발의된 법안을 원문 근거와 함께 요약해 보여주는 의정 모니터링 서비스입니다.",
+  description: SITE_DESCRIPTION,
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
+    ],
+  },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    ...OG_DEFAULTS,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
   alternates: {
     types: {
       "application/rss+xml": [

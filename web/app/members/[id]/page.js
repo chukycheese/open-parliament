@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
+import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -26,9 +27,23 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const data = getMember(id);
   if (!data) return { title: "의원 정보 없음" };
+  const description = `${data.member.poly_nm} · ${data.member.orig_nm} · 표결 참여 현황`;
   return {
     title: `${data.member.hg_nm} 의원`,
-    description: `${data.member.poly_nm} · ${data.member.orig_nm} · 표결 참여 현황`,
+    description,
+    openGraph: {
+      title: `${data.member.hg_nm} 의원`,
+      description,
+      type: "profile",
+      url: `${SITE_URL}/members/${id}/`,
+      ...OG_DEFAULTS,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${data.member.hg_nm} 의원`,
+      description,
+      images: [OG_IMAGE.url],
+    },
   };
 }
 

@@ -4,6 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import { getAllBills, getBill, getVote } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -44,18 +45,20 @@ export async function generateMetadata({ params }) {
   const bill = getBill(id);
   if (!bill) return {};
   return {
-    title: `${bill.bill_name} — 국회 법안 브리프`,
+    title: bill.bill_name,
     description: bill.one_line_summary,
     openGraph: {
       title: bill.bill_name,
       description: bill.one_line_summary,
       type: "article",
-      url: `https://open-parliament.inkstone.workers.dev/bills/${id}/`,
+      url: `${SITE_URL}/bills/${id}/`,
+      ...OG_DEFAULTS,
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title: bill.bill_name,
       description: bill.one_line_summary,
+      images: [OG_IMAGE.url],
     },
   };
 }

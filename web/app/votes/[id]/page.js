@@ -4,6 +4,7 @@ import { getAllVotes, getVote, staticParamsOrFallback } from "@/lib/data";
 import VoteRoster from "@/components/VoteRoster";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
+import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
 
@@ -30,6 +31,14 @@ export async function generateMetadata({ params }) {
       title: `표결 · ${data.vote.bill_name}`,
       description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result}`,
       type: "article",
+      url: `${SITE_URL}/votes/${id}/`,
+      ...OG_DEFAULTS,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `표결 · ${data.vote.bill_name}`,
+      description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result}`,
+      images: [OG_IMAGE.url],
     },
   };
 }
