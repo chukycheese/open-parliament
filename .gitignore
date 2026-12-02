@@ -10,6 +10,7 @@ web/.next/
 web/out/
 
 # generated data (rebuilt by export_json.py; bills.json stays tracked)
+web/data/stats.json
 web/data/members.json
 web/data/votes.json
 web/data/members/

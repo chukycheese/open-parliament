@@ -34,6 +34,7 @@ export default function SiteHeader() {
           <a href="/votes">표결</a>
           <a href="/members">의원</a>
           <a href="/trials">재판</a>
+          <a href="/stats">통계</a>
         </nav>
         <button
           type="button"

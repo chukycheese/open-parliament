@@ -142,6 +142,23 @@ SQLite 스키마 (`db.py`의 `init_vote_tables`):
 
 정당·지역구는 **수집 시점 기준**이므로, 과거 표결 당시의 정당과 다를 수 있습니다.
 
+## 의정 통계 (/stats) — 이슈 #2
+
+상임위별 처리율, 월별 발의·처리 추이, 표결별 당론 이탈표를 한 화면에 모았습니다.
+
+- **집계 시점**: `npm run build` 직전에 `web/scripts/build-stats.mjs`가 `web/data/stats.json`을 만듭니다
+  (prebuild). 브라우저는 집계를 다시 하지 않고 결과만 받습니다. `stats.json`은 파이프라인 산출물이라 git에 넣지 않습니다.
+- **입력**: `web/data/bills.json`, `web/data/votes.json`, `web/public/data/votes/{bill_id}.json`(의원 명단).
+  표결 산출물이 없어도 빌드는 통과하고, 해당 묶음은 “데이터 없음” 안내로 대체됩니다.
+- **처리결과 보강**: `export_json.py`가 `analyzed_bills`에 비어 있는 `proc_result`·`proc_dt`·`committee`·
+  `cmt_proc_result` 등을 의안 레지스트리(DuckDB `assembly.bill_backlog` 우선, SQLite `assembly_bills` 차선)에서
+  채워 `bills.json`에 내보냅니다. 대표발의자 정당도 `proposer_party`로 함께 내보냅니다.
+- **처리결과가 절반 미만이면** 처리율을 숫자 대신 “—”로 표시하고 “처리결과 미집계” 안내를 띄웁니다.
+  수집이 덜 된 상태를 0%로 오해하지 않게 하기 위한 것입니다.
+- **당론 이탈표**: 표결별로 정당 다수(찬성·반대·기권 중 최다, 동률 제외)를 구해 이탈 의원을 셉니다.
+  “여야 모두 이탈”은 10명 이상 정당 두 곳 이상에서 각각 2명 이상 이탈한 표결입니다. 정당은 수집 시점
+  `poly_nm`(현재 정당) 기준입니다.
+
 ## 요약 스키마 (확정)
 
 `summarize_bill.py`의 `BillSummary`와 `summary_lint.py`가 형식을 강제합니다.

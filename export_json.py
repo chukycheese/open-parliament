@@ -31,6 +31,11 @@ RESULTS = ("찬성", "반대", "기권", "불참")
 # 표결 '의사 표시'로 집계하는 값 (불참은 참여로 보지 않는다)
 CAST_RESULTS = ("찬성", "반대", "기권")
 TOP_PARTNERS = 10  # 의원 상세에 노출할 공동발의 파트너 수(전체 상위·교차정당 상위 각각)
+# analyzed_bills에 없거나 비어 있는 처리결과 메타데이터 (이슈 #2 — /stats 집계용)
+PROC_FIELDS = (
+    "proc_result", "proc_dt", "committee", "cmt_proc_result", "cmt_proc_dt",
+    "committee_dt", "law_proc_dt", "law_proc_result",
+)
 
 
 def _dump(path, obj):
@@ -40,9 +45,110 @@ def _dump(path, obj):
         f.write("\n")
 
 
+def _text(value):
+    """DuckDB/API에서 온 값을 JSON에 쓸 수 있는 문자열로 정규화한다."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        return value.strip() or None
+    if isinstance(value, float) and value != value:  # NaN
+        return None
+    iso = getattr(value, "isoformat", None)
+    if callable(iso):  # datetime.date / datetime
+        return iso()[:10]
+    return str(value)
+
+
+def _load_registry_meta():
+    """의안 레지스트리에서 처리결과 메타데이터를 모은다.
+
+    analyzed_bills(요약 완료본)는 요약 시점의 값만 갖고 있어 proc_result가
+    대부분 비어 있다. 매일 도는 dlt 수집본(assembly.bill_backlog)을 우선 쓰고,
+    없으면 fetch_proposers.py가 채우는 SQLite assembly_bills를 쓴다.
+    반환값: {bill_id: {field: value}} — 값이 있는 필드만 담는다.
+    """
+    meta = {}
+
+    def merge(bill_id, row):
+        if not bill_id:
+            return
+        entry = meta.setdefault(bill_id, {})
+        for field in PROC_FIELDS:
+            value = _text(row.get(field))
+            if value:
+                entry[field] = value
+
+    db_path = os.path.join(BASE, "bills.db")
+    if os.path.exists(db_path):
+        try:
+            conn = sqlite3.connect(db_path)
+            conn.row_factory = sqlite3.Row
+            # assembly_bills는 스키마가 좁다(처리결과·위원회만 있음) — 있는 열만 읽는다.
+            columns = {r[1] for r in conn.execute("PRAGMA table_info(assembly_bills)")}
+            fields = [f for f in PROC_FIELDS if f in columns]
+            if "bill_id" in columns and fields:
+                for r in conn.execute(
+                    "SELECT bill_id, " + ", ".join(fields) + " FROM assembly_bills"
+                ):
+                    merge(r["bill_id"], {f: r[f] for f in fields})
+            conn.close()
+        except sqlite3.Error as exc:
+            print(f"registry(SQLite assembly_bills) 건너뜀: {exc}")
+
+    duck_path = os.path.join(BASE, "bills_dlt.duckdb")
+    if os.path.exists(duck_path):
+        try:
+            import duckdb
+            conn = duckdb.connect(duck_path, read_only=True)
+            rows = conn.execute(
+                "SELECT bill_id, " + ", ".join(PROC_FIELDS) + " FROM assembly.bill_backlog"
+            ).fetchall()
+            conn.close()
+            for r in rows:
+                merge(r[0], dict(zip(PROC_FIELDS, r[1:])))
+        except Exception as exc:  # 테이블 없음·DuckDB 미설치 등
+            print(f"registry(DuckDB bill_backlog) 건너뜀: {exc}")
+    return meta
+
+
+def _proposer_party_by_bill():
+    """대표발의자 정당(현재 정당 기준). members·bill_proposers가 없으면 빈 dict."""
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        return {}
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        parties = {}
+        for r in conn.execute(
+            "SELECT p.bill_id, m.poly_nm FROM bill_proposers p "
+            "JOIN members m ON m.mona_cd = p.mona_cd "
+            "WHERE p.role = '대표발의'"
+        ):
+            party = _text(r["poly_nm"])
+            if party:
+                parties[r["bill_id"]] = party
+        conn.close()
+        return parties
+    except sqlite3.Error as exc:
+        print(f"대표발의자 정당 건너뜀: {exc}")
+        return {}
+
+
 def export_bills():
     bills = get_all_bills_duck(os.path.join(BASE, "bills_dlt.duckdb"))
     valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
+    registry = _load_registry_meta()
+    proposer_parties = _proposer_party_by_bill()
+    result_filled = 0
+    for b in valid:
+        reg = registry.get(b["bill_id"]) or {}
+        for field in PROC_FIELDS:
+            if not b.get(field) and reg.get(field):
+                b[field] = reg[field]
+                if field == "proc_result":
+                    result_filled += 1
+        b["proposer_party"] = proposer_parties.get(b["bill_id"])
     # 위원회 심사 회의 기록 (CKCZ-69 타임라인) — DuckDB에서 읽기
     import duckdb
     con = duckdb.connect(os.path.join(BASE, "bills_dlt.duckdb"), read_only=True)
@@ -56,7 +162,10 @@ def export_bills():
         if b["bill_id"] in meetings_by_bill:
             b["committee_meetings"] = meetings_by_bill[b["bill_id"]]
     _dump(os.path.join(DATA_DIR, "bills.json"), valid)
-    print(f"exported {len(valid)} bills")
+    print(
+        f"exported {len(valid)} bills "
+        f"(처리결과 보강 {result_filled}건, 대표발의자 정당 {len(proposer_parties)}건)"
+    )
     return len(bills) - len(valid)
 
 

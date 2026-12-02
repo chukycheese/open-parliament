@@ -1670,3 +1670,609 @@ summary:focus-visible {
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+/* ── 의정 통계(/stats) ── */
+:root {
+  --seg-passed: #15803d;
+  --seg-discarded: #b45309;
+  --seg-pending: #e7e5e4;
+  --chart-proposed: #bfdbfe;
+  --chart-processed: #1d4ed8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --seg-passed: #4ade80;
+    --seg-discarded: #fbbf24;
+    --seg-pending: #44403c;
+    --chart-proposed: #1e3a5f;
+    --chart-processed: #93c5fd;
+  }
+}
+
+html[data-theme="dark"] {
+  --seg-passed: #4ade80;
+  --seg-discarded: #fbbf24;
+  --seg-pending: #44403c;
+  --chart-proposed: #1e3a5f;
+  --chart-processed: #93c5fd;
+}
+
+.stats-section {
+  margin-top: 44px;
+}
+
+.stats-section h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.section-lead {
+  margin: 0 0 12px;
+  max-width: 68ch;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.section-lead code,
+.notice code,
+.stats-note code {
+  font-size: 0.9em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+
+.stats-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.notice {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 14px 0 18px;
+  background: var(--surface-muted);
+}
+
+.notice-warn {
+  background: var(--tone-probe-soft);
+  border-color: var(--tone-probe-border);
+}
+
+.notice > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+/* 상임위 표 */
+.stats-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 14px 0 4px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.stats-legend-note {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.stack-passed {
+  background: var(--seg-passed);
+}
+
+.stack-discarded {
+  background: var(--seg-discarded);
+}
+
+.stack-pending {
+  background: var(--seg-pending);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 6px;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.stats-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.stats-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sort-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: var(--accent);
+}
+
+.stats-name {
+  width: 36%;
+  font-weight: 600;
+}
+
+.stats-name-label {
+  display: block;
+  margin-bottom: 5px;
+  word-break: keep-all;
+}
+
+.stack-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+
+.stack-seg {
+  display: block;
+  height: 100%;
+}
+
+.stats-rate {
+  font-weight: 700;
+}
+
+.muted-dash {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.stats-table tfoot th,
+.stats-table tfoot td {
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: 700;
+  padding-top: 11px;
+}
+
+.stats-table tbody tr.is-unassigned .stats-name-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* 월별 추이 */
+.chart-block {
+  margin-top: 14px;
+}
+
+.chart-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.chart-summary strong {
+  color: var(--text);
+}
+
+.chart-wrap {
+  position: relative;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+
+.chart-max {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 180px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.chart-col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.chart-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.chart-bar-proposed {
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  background: var(--chart-proposed);
+  border-radius: 2px 2px 0 0;
+}
+
+.chart-bar-processed {
+  position: absolute;
+  bottom: 0;
+  left: 18%;
+  width: 64%;
+  min-height: 0;
+  background: var(--chart-processed);
+  border-radius: 2px 2px 0 0;
+}
+
+.chart-axis {
+  display: flex;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.chart-tick {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--text-faint);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.chart-swatch-proposed {
+  background: var(--chart-proposed);
+}
+
+.chart-swatch-processed {
+  background: var(--chart-processed);
+}
+
+.chart-data {
+  margin-top: 12px;
+}
+
+.chart-data .data-table {
+  font-size: 13px;
+}
+
+/* 당론 이탈표 */
+.defect-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 14px 0 12px;
+}
+
+.defect-list {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.defect-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.defect-card.is-both {
+  border-left: 4px solid var(--accent);
+}
+
+.defect-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.defect-rank {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.defect-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.defect-title h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.defect-title h3 a:hover {
+  color: var(--accent);
+}
+
+.defect-title p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.defect-total {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.defect-total strong {
+  font-size: 18px;
+  color: var(--danger);
+}
+
+.defect-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 2px;
+  padding-left: 34px;
+}
+
+.defect-parties {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 0 0 34px;
+}
+
+.defect-party-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12.5px;
+}
+
+.defect-party-name {
+  font-weight: 700;
+}
+
+.defect-party-tally {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.defect-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.defector-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.defector-chip em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.defector-no {
+  background: var(--danger-soft);
+  border-color: var(--border);
+  color: var(--danger);
+}
+
+.defector-abstain {
+  background: var(--tone-probe-soft);
+  border-color: var(--tone-probe-border);
+  color: var(--tone-probe);
+}
+
+.defector-yes {
+  background: var(--success-soft);
+  border-color: var(--border);
+  color: var(--success);
+}
+
+.defect-others {
+  margin: 10px 0 0 34px;
+}
+
+.defect-others > summary {
+  font-size: 12.5px;
+}
+
+@media (max-width: 720px) {
+  .stats-section {
+    margin-top: 36px;
+  }
+
+  .stats-table thead {
+    display: none;
+  }
+
+  .stats-table,
+  .stats-table tbody,
+  .stats-table tfoot {
+    display: block;
+  }
+
+  .stats-table tbody tr,
+  .stats-table tfoot tr {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px 6px;
+    margin: 0 0 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .stats-table tfoot tr {
+    border-top: 2px solid var(--border-strong);
+  }
+
+  .stats-table th,
+  .stats-table td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .stats-table th.stats-name,
+  .stats-table tfoot th[scope="row"] {
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
+  }
+
+  .stats-table .num {
+    text-align: left;
+    font-size: 13px;
+  }
+
+  .stats-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-faint);
+  }
+
+  .stats-name-label {
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+
+  .chart {
+    height: 150px;
+  }
+
+  .chart-tick {
+    font-size: 9.5px;
+  }
+
+  .chart-max {
+    font-size: 10.5px;
+  }
+
+  .defect-card {
+    padding: 12px 13px;
+  }
+
+  .defect-split,
+  .defect-parties {
+    padding-left: 0;
+  }
+
+  .defect-others {
+    margin-left: 0;
+  }
+
+  .defect-total strong {
+    font-size: 16px;
+  }
+}

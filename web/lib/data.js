@@ -49,6 +49,11 @@ export function getAllVotes() {
   return readJson("votes.json") ?? [];
 }
 
+/** /stats 사전 집계 결과 (scripts/build-stats.mjs가 빌드 직전에 만든다). */
+export function getStats() {
+  return readJson("stats.json");
+}
+
 /**
  * output: export는 generateStaticParams가 빈 배열을 돌려주면 빌드를 중단한다.
  * members.json·votes.json은 파이프라인 산출물이라 저장소에 없는 상태로도

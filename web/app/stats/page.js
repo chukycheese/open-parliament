@@ -1,0 +1,162 @@
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
+import StatsCommitteeTable from "@/components/StatsCommitteeTable";
+import StatsMonthlyChart from "@/components/StatsMonthlyChart";
+import StatsPartyLine from "@/components/StatsPartyLine";
+import { getStats } from "@/lib/data";
+
+export const metadata = {
+  title: "의정 통계",
+  description:
+    "22대 국회 법안의 상임위별 처리율, 월별 발의·처리 추이, 표결별 당론 이탈표를 집계해 보여줍니다.",
+};
+
+const number = (value) => Number(value ?? 0).toLocaleString("ko-KR");
+
+export default function StatsPage() {
+  const stats = getStats();
+
+  if (!stats) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="shell page">
+          <p className="eyebrow">의정 모니터링</p>
+          <h1 className="page-title">의정 통계</h1>
+          <div className="empty">
+            <p>
+              통계 데이터가 아직 만들어지지 않았습니다. 빌드 직전에{" "}
+              <code>scripts/build-stats.mjs</code>가 집계를 만들며, 데이터가 없으면
+              이 페이지가 비어 있습니다.
+            </p>
+            <a className="empty-reset" href="/">
+              법안 목록으로
+            </a>
+          </div>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
+  const { committees, monthly, party_line: partyLine, bills, low_coverage: lowCoverage } = stats;
+  const { totals } = committees;
+  const committeeCount = committees.rows.filter((row) => !row.unassigned).length;
+
+  const cards = [
+    { label: "전체 법안", value: bills.total, unit: "건" },
+    { label: "가결", value: totals.passed, unit: "건" },
+    { label: "폐기", value: totals.discarded, unit: "건" },
+    { label: "계류", value: totals.pending, unit: "건" },
+    { label: "상임위", value: committeeCount, unit: "개" },
+    {
+      label: "본회의 표결",
+      value: partyLine.voteTotal,
+      unit: "건",
+      note: partyLine.rosterTotal ? `명단 ${number(partyLine.rosterTotal)}건` : "명단 미수집",
+    },
+  ];
+
+  return (
+    <>
+      <SiteHeader />
+
+      <main className="shell page">
+        <p className="eyebrow">의정 모니터링</p>
+        <h1 className="page-title">의정 통계</h1>
+        <p className="page-lead">
+          22대 국회에 발의된 법안이 어느 상임위에 몰려 있고, 얼마나 처리되고
+          있는지, 그리고 본회의 표결에서 당론과 다르게 투표한 의원이 얼마나
+          있었는지 한 화면에 모았습니다. 모든 집계는 빌드 시점에 끝내고 결과만
+          전달합니다.
+        </p>
+
+        <div className="meta-line">
+          <span>
+            법안 <strong>{number(bills.total)}건</strong>
+          </span>
+          <span>
+            처리결과 있음 <strong>{number(bills.with_result)}건</strong> (
+            {bills.result_coverage}%)
+          </span>
+          <span>출처 국회 열린국회정보</span>
+        </div>
+
+        <div className="stat-grid">
+          {cards.map((card) => (
+            <div className="stat-card" key={card.label}>
+              <span className="stat-label">{card.label}</span>
+              <span className="stat-value">
+                {number(card.value)}
+                <span className="stat-unit">{card.unit}</span>
+              </span>
+              {card.note ? <span className="stat-note">{card.note}</span> : null}
+            </div>
+          ))}
+        </div>
+
+        <section className="section stats-section" aria-labelledby="stats-committees">
+          <h2 id="stats-committees">상임위별 처리율</h2>
+          <p className="section-lead">
+            소관 상임위별 발의 건수와 처리 결과입니다. 처리율은 해당 상임위로
+            회부된 법안 중 가결·폐기로 결과가 난 비율이며, 회부 전(소관 미정)은{" "}
+            <strong>미회부</strong>로 따로 묶었습니다.
+          </p>
+
+          {lowCoverage ? (
+            <div className="notice notice-warn" role="note">
+              <strong>처리결과 미집계</strong>
+              <p>
+                전체 {number(bills.total)}건 중 처리결과(<code>proc_result</code>)가
+                있는 법안은 {number(bills.with_result)}건({bills.result_coverage}%)
+                뿐입니다. 아직 수집되지 않은 법안이 대부분이라 처리율은 실제보다
+                낮게 보입니다. 처리율은 <strong>—</strong>로 표시하고, 다음
+                파이프라인 실행으로 처리결과가 채워지면 숫자로 바뀝니다.
+              </p>
+            </div>
+          ) : null}
+
+          <StatsCommitteeTable
+            rows={committees.rows}
+            totals={totals}
+            lowCoverage={lowCoverage}
+          />
+        </section>
+
+        <section className="section stats-section" aria-labelledby="stats-monthly">
+          <h2 id="stats-monthly">월별 발의 추이</h2>
+          <p className="section-lead">
+            2024년 6월부터 지금까지 월별 발의 건수(옅은 막대)와 처리 완료
+            건수(진한 막대)입니다. 처리 완료는 처리일(<code>proc_dt</code>) 기준이라
+            &ldquo;쌓이는 속도&rdquo;와 &ldquo;처리 속도&rdquo;를 나란히 볼 수
+            있습니다.
+          </p>
+
+          <StatsMonthlyChart
+            months={monthly.months}
+            overall={monthly.overall}
+            parties={monthly.parties}
+            hasParty={monthly.hasParty}
+          />
+        </section>
+
+        <section className="section stats-section" aria-labelledby="stats-defections">
+          <h2 id="stats-defections">당론 이탈표 랭킹</h2>
+          <p className="section-lead">
+            표결마다 정당의 다수 의견(찬성·반대·기권 중 최다, 동률이면 제외)을
+            구하고, 거기서 벗어난 의원 수를 많은 순으로 정렬했습니다. 여야 모두
+            이탈이 큰 표결은 따로 표시합니다.
+          </p>
+          <p className="stats-note">
+            정당은 표결 수집 시점의 <code>poly_nm</code>(현재 정당) 기준입니다.
+            과거 표결 당시의 정당과 다를 수 있습니다.
+          </p>
+
+          <StatsPartyLine partyLine={partyLine} />
+        </section>
+      </main>
+
+      <SiteFooter />
+    </>
+  );
+}
