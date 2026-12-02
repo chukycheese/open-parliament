@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import TagBookmarkList from "@/components/TagBookmarkList";
 import { getAllBills, getBill, getVote } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
@@ -168,13 +169,8 @@ export default async function BillPage({ params }) {
             {bill.tags?.length ? (
               <section className="section">
                 <h2>태그</h2>
-                <div className="tags">
-                  {bill.tags.map((tag) => (
-                    <span key={tag} className="tag">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+                <p className="subtle">태그를 누르면 키워드로 저장되어 북마크에서 모아 볼 수 있습니다.</p>
+                <TagBookmarkList tags={bill.tags} />
               </section>
             ) : null}
 

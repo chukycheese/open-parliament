@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "predev": "node scripts/build-stats.mjs",
-    "build": "next build && node scripts/clean-rsc.mjs",
+    "build": "next build && node scripts/build-feed.mjs && node scripts/clean-rsc.mjs",
     "prebuild": "node scripts/build-stats.mjs",
     "stats": "node scripts/build-stats.mjs",
     "start": "next start",

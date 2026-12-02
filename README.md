@@ -159,6 +159,27 @@ SQLite 스키마 (`db.py`의 `init_vote_tables`):
   “여야 모두 이탈”은 10명 이상 정당 두 곳 이상에서 각각 2명 이상 이탈한 표결입니다. 정당은 수집 시점
   `poly_nm`(현재 정당) 기준입니다.
 
+## RSS 피드·북마크 — 이슈 #4
+
+새 법안·표결을 구독하고, 관심 의원·키워드를 브라우저에 저장해 모아 봅니다.
+
+- **`/feed.xml`**: `npm run build`가 `next build` 뒤에 `web/scripts/build-feed.mjs`를 실행해
+  `web/out/feed.xml`을 만듭니다. route handler 대신 post-build 스크립트라 `output: "export"`에서도
+  파일 생성이 보장됩니다.
+  - 입력: `web/data/bills.json`(필수) + `web/data/votes.json`(없으면 법안만으로 폴백).
+  - 최근 50건, 날짜 내림차순. 법안은 `[법안] {bill_name}`·`/bills/{bill_id}/`·`propose_date`·`committee`,
+    표결은 `[표결] {bill_name}`·`/votes/{bill_id}/`·`찬성 N · 반대 N · 기권 N · 불참 N`·`proc_dt`.
+  - 채널 `lastBuildDate`는 `bills.json`의 최신 `created_at`(KST). XML 특수문자(`& < > " '`)는 모두 이스케이프합니다.
+  - 모든 페이지 `<head>`에 `<link rel="alternate" type="application/rss+xml">`가 들어가고,
+    푸터에 RSS 링크가 있습니다.
+- **Content-Type**: `web/public/_headers`가 `/feed.xml`을 `application/rss+xml; charset=utf-8`로 서빙합니다
+  (Workers가 `out/_headers`를 읽음).
+- **북마크**(`/bookmarks`): 서버·로그인 없이 `localStorage` 키 `op.bookmarks.v1`만 씁니다.
+  - 저장: 의원 상세의 “관심 의원”, 법안 목록의 “이 검색어 저장”, 법안 목록·상세의 태그(키워드).
+  - 정적 export라 첫 렌더에는 `localStorage`를 읽지 않고(빈 상태), `useEffect` 뒤에 읽습니다.
+    변경은 커스텀 이벤트(`op:bookmarks-changed`)와 `storage` 이벤트로 헤더 배지까지 즉시 전파됩니다.
+  - 키워드 목록은 태그·제목·한 줄 요약 부분 일치로 최신 법안을 걸러 냅니다(최대 50건 표시).
+
 ## 요약 스키마 (확정)
 
 `summarize_bill.py`의 `BillSummary`와 `summary_lint.py`가 형식을 강제합니다.
