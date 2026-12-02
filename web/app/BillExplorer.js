@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import { formatDate } from "@/lib/format";
+import { billsToCsv, buildCsvFilename, downloadCsv } from "@/lib/csv";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
@@ -55,6 +57,12 @@ export default function BillExplorer({ bills }) {
     });
   }, [bills, query, proposer]);
 
+  function handleExportCsv() {
+    if (filtered.length === 0) return;
+    downloadCsv(billsToCsv(filtered), buildCsvFilename());
+    setAnnounce(`필터된 법안 ${filtered.length}건을 CSV 파일로 다운로드했습니다.`);
+  }
+
   return (
     <>
       <div className="toolbar">
@@ -103,9 +111,21 @@ export default function BillExplorer({ bills }) {
         </div>
       </div>
 
-      <p className="result-count" role="status" aria-live="polite">
-        {filtered.length}건
-      </p>
+      <div className="bills-result-bar">
+        <p className="result-count" role="status" aria-live="polite">
+          {filtered.length}건
+        </p>
+        <button
+          type="button"
+          className="csv-download-btn"
+          onClick={handleExportCsv}
+          disabled={filtered.length === 0}
+          aria-label={`필터된 법안 ${filtered.length}건 CSV 다운로드`}
+        >
+          <Download size={14} aria-hidden="true" />
+          CSV 다운로드 ({filtered.length}건)
+        </button>
+      </div>
       <span className="sr-only" role="status" aria-live="polite">
         {announce}
       </span>
