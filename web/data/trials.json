@@ -18,6 +18,13 @@
       "court": "1심 대구지법 김천지원 → 2심 대구고법 → 대법원",
       "status": "유죄확정",
       "status_detail": "벌금 80만 원 확정(2025-11)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "벌금 80만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 800000,
+      "appeal_status": "확정",
+      "seat_loss_note": "벌금 100만 원 미만이라 의원직 유지",
       "events": [
         {
           "date": "2024-10-10",
@@ -69,6 +76,13 @@
       "court": "1심 광주지법 순천지원 → 2심 광주고법 형사1부 → 대법원 2부",
       "status": "유죄확정",
       "status_detail": "벌금 90만 원 확정(2025-09-04)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "벌금 90만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 900000,
+      "appeal_status": "확정",
+      "seat_loss_note": "벌금 100만 원 미만이라 의원직 유지",
       "events": [
         {
           "date": "2025-01-09",
@@ -114,6 +128,12 @@
       "court": "서울중앙지검 공공수사2부",
       "status": "불기소",
       "status_detail": "2024-09 하순 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-09-하순",
@@ -142,6 +162,12 @@
       "court": "수원지검 성남지청 형사1부",
       "status": "기소유예",
       "status_detail": "2024-10-07 기소유예",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-10-07",
@@ -168,6 +194,12 @@
       "court": "서울경찰청 광역수사단 공공범죄수사대 → 서울중앙지방공소청",
       "status": "수사중",
       "status_detail": "2026-11-27 공소청 송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2026-03-31",
@@ -209,6 +241,12 @@
       "court": "대전지검",
       "status": "불기소",
       "status_detail": "2024-10-10 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-10-10",
@@ -235,6 +273,12 @@
       "court": "수원지검 평택지청 형사2부",
       "status": "불기소",
       "status_detail": "2024-10-08 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-09-22",
@@ -267,6 +311,13 @@
       "court": "1심 대구지법 안동지원 형사2부 → 2심 대구고법 형사1부 / 대구지검 안동지청",
       "status": "재판중",
       "status_detail": "관계자 2심 유지 · 상고 여부 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
+      "seat_loss_note": "재판은 캠프 관계자 사건이고, 의원 본인의 기소·불기소 처분은 확인되지 않음",
       "events": [
         {
           "date": "2025-06-05",
@@ -301,6 +352,12 @@
       "court": "광주지검 / 1심 광주지법 제12형사부",
       "status": "불기소",
       "status_detail": "본인 불기소(2024-10-10)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-09-24",
@@ -341,6 +398,12 @@
       "court": "대전지검",
       "status": "불기소",
       "status_detail": "2024-10-10 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-08-13",
@@ -373,6 +436,12 @@
       "court": "서울 영등포경찰서",
       "status": "불기소",
       "status_detail": "2024-09-27 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-09-27",
@@ -399,6 +468,12 @@
       "court": "창원지검 통영지청",
       "status": "불기소",
       "status_detail": "2024-10-10 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-08-19",
@@ -431,6 +506,12 @@
       "court": "1심 수원지법 형사13부 → 2심 수원고법 형사3부 → 대법원 3부",
       "status": "무죄확정",
       "status_detail": "무죄 확정(2026-06-24)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "무죄",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "확정",
       "events": [
         {
           "date": "2025-03-20",
@@ -488,6 +569,13 @@
       "court": "1심 창원지법 형사4부 → 2심 부산고법 창원재판부 형사2부 / 창원지검",
       "status": "수사중",
       "status_detail": "관계자 2심 유지 · 본인 처분 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
+      "seat_loss_note": "재판은 캠프 관계자 사건이고, 의원 본인에 대한 처분은 확인되지 않음",
       "events": [
         {
           "date": "2024-10-08",
@@ -535,6 +623,13 @@
       "court": "1심 전주지법 군산지원 → 2심 광주고법 전주재판부 / 대법원 1부",
       "status": "의원직상실",
       "status_detail": "의원직 상실(2026-01-08, 선거사무장 실형 확정)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": "2심",
+      "sentence": "벌금 50만 원(본인) · 선거사무장 징역 1년·집행유예 2년",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 500000,
+      "appeal_status": "확정",
+      "seat_loss_note": "본인 벌금은 기준 미만이나, 선거사무장의 징역형이 확정(2026-01-08)돼 당선무효·의원직 상실",
       "seat_lost": true,
       "seat_lost_date": "2026-01-08",
       "events": [
@@ -587,6 +682,13 @@
       "court": "1심 광주지법 제12형사부 → 2심 광주고법 제2형사부",
       "status": "재판중",
       "status_detail": "2심 벌금 90만 원 · 상고 여부 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "벌금 90만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 900000,
+      "appeal_status": "미확인",
+      "seat_loss_note": "벌금 100만 원 미만이라 확정돼도 의원직은 유지",
       "events": [
         {
           "date": "2024-10-08",
@@ -640,6 +742,12 @@
       "court": "1심 광주지법 형사12부 → 2심 광주고법 제2형사부",
       "status": "재판중",
       "status_detail": "2심 무죄 · 상고 여부 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "무죄",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "미확인",
       "events": [
         {
           "date": "2024-10-03",
@@ -699,6 +807,12 @@
       "court": "전북경찰청",
       "status": "불기소",
       "status_detail": "2024-08-28 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-08-28",
@@ -725,6 +839,13 @@
       "court": "1심 수원지법 안산지원 제2형사부 → 2심 수원고법 형사3부 → 대법원 3부",
       "status": "파기환송",
       "status_detail": "공선법 부분 파기환송(2026-03-12)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": "2심",
+      "sentence": "벌금 150만 원(공선법) · 사기 징역 1년 6개월·집행유예 3년",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 1500000,
+      "appeal_status": "파기환송",
+      "seat_loss_note": "공선법 부분은 파기환송됐고, 사기죄 확정(2026-03-12)으로 의원직 상실",
       "seat_lost": true,
       "seat_lost_date": "2026-03-12",
       "events": [
@@ -779,6 +900,13 @@
       "court": "대법원 3부 → 수원고법(환송)",
       "status": "파기환송",
       "status_detail": "파기환송(2026-03-12)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": "파기환송",
+      "seat_loss_note": "공선법 사건과 병합된 재산 축소 신고 건. 사기죄 확정(2026-03-12)으로 의원직 상실",
       "seat_lost": true,
       "seat_lost_date": "2026-03-12",
       "events": [
@@ -821,6 +949,12 @@
       "court": "대전지검 서산지청 형사부",
       "status": "기소유예",
       "status_detail": "2024-10-10 기소유예",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-10-10",
@@ -847,6 +981,12 @@
       "court": "서울 영등포경찰서",
       "status": "수사중",
       "status_detail": "수사 경과 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024",
@@ -875,6 +1015,12 @@
       "court": "서울 영등포경찰서",
       "status": "수사중",
       "status_detail": "2026-10-27 피의자 조사",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2026-09-02",
@@ -916,6 +1062,12 @@
       "court": "전북 정읍경찰서",
       "status": "불기소",
       "status_detail": "2024-07-23 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-07-23",
@@ -942,6 +1094,12 @@
       "court": "1심 수원지법 평택지원 제1형사부 → 2심 수원고법 → 대법원 1부",
       "status": "의원직상실",
       "status_detail": "의원직 상실(2026-01-08, 벌금 700만·500만 확정)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": "2심",
+      "sentence": "벌금 700만 원·500만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 12000000,
+      "appeal_status": "확정",
       "seat_lost": true,
       "seat_lost_date": "2026-01-08",
       "events": [
@@ -994,6 +1152,13 @@
       "court": "1심 수원지법 형사13부 → 2심 수원고법 형사3부 → 대법원 3부",
       "status": "유죄확정",
       "status_detail": "벌금 90만 원 확정(2025-11-13)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "벌금 90만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 900000,
+      "appeal_status": "확정",
+      "seat_loss_note": "1심 벌금 300만 원이 2심에서 90만 원으로 감경돼 확정, 의원직 유지",
       "events": [
         {
           "date": "2025-02-19",
@@ -1039,6 +1204,12 @@
       "court": "경기 의왕경찰서",
       "status": "불기소",
       "status_detail": "2024-07-01 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-07-01",
@@ -1065,6 +1236,12 @@
       "court": "수원지검",
       "status": "불기소",
       "status_detail": "2024-10-08 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-10-08",
@@ -1091,6 +1268,12 @@
       "court": "인천경찰청 반부패경제범죄수사대",
       "status": "불기소",
       "status_detail": "2024-09-20 불송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-09-20",
@@ -1124,6 +1307,12 @@
       "court": "서울동부지검 형사6부",
       "status": "불기소",
       "status_detail": "본인 불기소(2024-10-07)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-08-23",
@@ -1158,6 +1347,12 @@
       "court": "경남경찰청 반부패경제범죄수사대 → 창원지검",
       "status": "수사중",
       "status_detail": "2026-01-14 검찰 송치",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2025-05",
@@ -1199,6 +1394,12 @@
       "court": "대전지법 홍성지원 제1형사부",
       "status": "무죄확정",
       "status_detail": "무죄 확정(2025-02-01)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "무죄",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "확정",
       "events": [
         {
           "date": "2024-10",
@@ -1244,6 +1445,13 @@
       "court": "1심 전주지법 제11형사부 → 2심 광주고법 전주재판부 제1형사부",
       "status": "유죄확정",
       "status_detail": "벌금 70만 원 확정(2025-09-10)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "2심",
+      "sentence": "벌금 70만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 700000,
+      "appeal_status": "확정",
+      "seat_loss_note": "벌금 100만 원 미만이라 의원직 유지",
       "events": [
         {
           "date": "2025-03-19",
@@ -1283,6 +1491,12 @@
       "court": "광주지법 형사12부 → 광주고법",
       "status": "재판중",
       "status_detail": "1심 벌금 1,000만 원(당선무효형) · 항소",
+      "seat_loss_risk": "확정대기",
+      "sentence_level": "1심",
+      "sentence": "벌금 1,000만 원·추징 5,000만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 10000000,
+      "appeal_status": "항소",
       "events": [
         {
           "date": "2024-07-24",
@@ -1334,6 +1548,12 @@
       "court": "전남 여수경찰서",
       "status": "수사중",
       "status_detail": "수사 경과 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024",
@@ -1362,6 +1582,13 @@
       "court": "서울중앙지검 공공수사2부",
       "status": "불기소",
       "status_detail": "본인 불기소(2024-10-08)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
+      "seat_loss_note": "이 사건은 불기소. 자녀 입시 관련 사건의 대법원 확정(2024-12-12)으로 의원직 상실",
       "seat_lost": true,
       "seat_lost_date": "2024-12-12",
       "events": [
@@ -1401,6 +1628,13 @@
       "court": "대구지법 제12형사부",
       "status": "유죄확정",
       "status_detail": "벌금 90만 원 확정(2024-12)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 90만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 900000,
+      "appeal_status": "확정",
+      "seat_loss_note": "벌금 100만 원 미만이라 의원직 유지",
       "events": [
         {
           "date": "2024-10-05",
@@ -1440,6 +1674,12 @@
       "court": "서울동부지검",
       "status": "불기소",
       "status_detail": "2024-10-08 불기소",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-10-08",
@@ -1466,6 +1706,12 @@
       "court": "인천지법 형사15부",
       "status": "재판중",
       "status_detail": "1심 무죄 · 항소 여부 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "무죄",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "미확인",
       "events": [
         {
           "date": "2024-10-07",
@@ -1507,6 +1753,12 @@
       "court": "1심 서울중앙지법 형사1단독 → 서울중앙지법 항소부",
       "status": "재판중",
       "status_detail": "1심 징역 2년6개월·추징 1억 · 항소",
+      "seat_loss_risk": "확정대기",
+      "sentence_level": "1심",
+      "sentence": "징역 2년 6개월·추징 1억 원",
+      "sentence_kind": "징역",
+      "sentence_fine_krw": null,
+      "appeal_status": "항소",
       "events": [
         {
           "date": "2025-12-29",
@@ -1570,6 +1822,12 @@
       "court": "대구지법 김천지원",
       "status": "유죄확정",
       "status_detail": "벌금 50만 원 확정(2024-12)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 50만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 500000,
+      "appeal_status": "확정",
       "events": [
         {
           "date": "2024-09-25",
@@ -1609,6 +1867,12 @@
       "court": "1심 서울중앙지법 형사합의27부 → 2심 서울고법 형사2-1부 → 대법원 2부",
       "status": "의원직상실",
       "status_detail": "의원직 상실(2026-07-16, 징역 2년 확정)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": "2심",
+      "sentence": "징역 2년·추징 1억 원",
+      "sentence_kind": "징역",
+      "sentence_fine_krw": null,
+      "appeal_status": "확정",
       "seat_lost": true,
       "seat_lost_date": "2026-07-16",
       "events": [
@@ -1673,6 +1937,12 @@
       "court": "서울경찰청 광역수사단 공공범죄수사대 → 서울중앙지방공소청",
       "status": "수사중",
       "status_detail": "2026-11-24 공소청 송치(7건)·불송치(7건)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2025-09",
@@ -1726,6 +1996,12 @@
       "court": "서울 영등포경찰서",
       "status": "불기소",
       "status_detail": "2026-03-03 불송치(과태료 통보)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-07",
@@ -1765,6 +2041,13 @@
       "court": "서울북부지법 형사합의11부",
       "status": "재판중",
       "status_detail": "1심 진행 중",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
+      "seat_loss_note": "의원직은 선거사무장 실형 확정(2026-01-08)으로 이미 상실. 이 사건은 1심 진행 중",
       "seat_lost": true,
       "seat_lost_date": "2026-01-08",
       "events": [
@@ -1813,6 +2096,12 @@
       "court": "1심 수원지법 안산지원 제2형사부 → 2심 수원고법 형사3부 → 대법원 3부",
       "status": "의원직상실",
       "status_detail": "의원직 상실(2026-03-12)",
+      "seat_loss_risk": "상실확정",
+      "sentence_level": "2심",
+      "sentence": "징역 1년 6개월·집행유예 3년",
+      "sentence_kind": "징역",
+      "sentence_fine_krw": null,
+      "appeal_status": "확정",
       "seat_lost": true,
       "seat_lost_date": "2026-03-12",
       "events": [
@@ -1865,6 +2154,12 @@
       "court": "인천지검 형사6부",
       "status": "수사중",
       "status_detail": "수사 경과 미확인",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2024-05-30",
@@ -1900,6 +2195,12 @@
       "court": "서울남부지법 형사3단독",
       "status": "재판중",
       "status_detail": "1심 진행 중(2026-11-11 첫 공판)",
+      "seat_loss_risk": "선고대기",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2025-08-11",
@@ -1945,6 +2246,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "유죄확정",
       "status_detail": "벌금 1,150만 원 확정(2025-11)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 1,150만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 11500000,
+      "appeal_status": "확정",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -1984,6 +2292,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "재판중",
       "status_detail": "1심 벌금 2,400만 원 · 항소심 진행",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 2,400만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 24000000,
+      "appeal_status": "항소",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -2037,6 +2352,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "선고유예확정",
       "status_detail": "벌금 300만 원 선고유예 확정(2025-12)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "선고유예 벌금 300만 원",
+      "sentence_kind": "선고유예",
+      "sentence_fine_krw": 3000000,
+      "appeal_status": "확정",
+      "seat_loss_note": "일반 형사 사건의 선고유예는 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-12-19",
@@ -2082,6 +2404,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "재판중",
       "status_detail": "1심 선고유예 · 항소심 진행",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "선고유예 벌금 300만 원",
+      "sentence_kind": "선고유예",
+      "sentence_fine_krw": 3000000,
+      "appeal_status": "항소",
+      "seat_loss_note": "일반 형사 사건의 선고유예는 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-12-19",
@@ -2123,6 +2452,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "유죄확정",
       "status_detail": "벌금 1,150만 원 확정(2025-11)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 1,150만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 11500000,
+      "appeal_status": "확정",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -2162,6 +2498,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "재판중",
       "status_detail": "1심 벌금 750만 원 · 항소심 진행",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 750만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 7500000,
+      "appeal_status": "항소",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -2203,6 +2546,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "유죄확정",
       "status_detail": "벌금 850만 원 확정(2025-11)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 850만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 8500000,
+      "appeal_status": "확정",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -2242,6 +2592,13 @@
       "court": "1심 서울남부지법 → 2심 서울남부지법 항소부",
       "status": "유죄확정",
       "status_detail": "벌금 550만 원 확정(2025-11)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "벌금 550만 원",
+      "sentence_kind": "벌금",
+      "sentence_fine_krw": 5500000,
+      "appeal_status": "확정",
+      "seat_loss_note": "일반 형사 사건의 벌금형은 금고 이상이 아니어서 의원직 상실 사유가 아님",
       "events": [
         {
           "date": "2025-11-20",
@@ -2281,6 +2638,12 @@
       "court": "1심 서울중앙지법 형사합의22부 → 서울고법",
       "status": "재판중",
       "status_detail": "1심 무죄 · 특검 항소(항소심 2026-12-01)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "무죄(의원) · 배우자 벌금 500만 원",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "항소",
       "events": [
         {
           "date": "2025-12-27",
@@ -2344,6 +2707,12 @@
       "court": "서울중앙지법 형사합의35부",
       "status": "재판중",
       "status_detail": "1심 진행 중(선고 2027-02-15 예정)",
+      "seat_loss_risk": "선고대기",
+      "sentence_level": null,
+      "sentence": null,
+      "sentence_kind": null,
+      "sentence_fine_krw": null,
+      "appeal_status": null,
       "events": [
         {
           "date": "2025-12-24",
@@ -2395,6 +2764,12 @@
       "court": "1심 서울중앙지법 형사합의34부 → 서울고법",
       "status": "재판중",
       "status_detail": "1심 무죄 · 특검 항소(2026-11-24)",
+      "seat_loss_risk": "해당없음",
+      "sentence_level": "1심",
+      "sentence": "무죄",
+      "sentence_kind": "무죄",
+      "sentence_fine_krw": null,
+      "appeal_status": "항소",
       "events": [
         {
           "date": "2025-12-03",

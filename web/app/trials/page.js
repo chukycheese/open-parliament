@@ -1,8 +1,14 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
-import { getTrialStats, getTrials, getTrialsData } from "@/lib/trials";
+import {
+  getSeatLossOverview,
+  getTrialStats,
+  getTrials,
+  getTrialsData,
+} from "@/lib/trials";
 import { CATEGORIES } from "@/lib/trialConstants";
+import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
 
 export const metadata = {
@@ -24,6 +30,9 @@ export default function TrialsPage() {
     ...trial,
     member_id: memberIdByName.get(trial.member) ?? null,
   }));
+
+  // 선고 후 확정 대기(의원직 상실 위기) — 같은 의원의 사건은 카드 하나로 묶는다.
+  const seatLoss = getSeatLossOverview(withLinks);
 
   const cards = [
     { label: "전체 사건", value: stats.total, unit: "건", note: `${stats.members}명` },
@@ -66,6 +75,8 @@ export default function TrialsPage() {
             </a>
           ) : null}
         </div>
+
+        <SeatLossRisk overview={seatLoss} />
 
         <div className="stat-grid">
           {cards.map((card) => (
