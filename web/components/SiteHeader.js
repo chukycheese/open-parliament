@@ -4,6 +4,28 @@ import { useEffect, useState } from "react";
 import useBookmarks from "./useBookmarks";
 import { bookmarkCount } from "@/lib/bookmarks";
 
+// 브랜드 마크 — 국회의사당 청록색 돔 (public/icon.svg 와 같은 도형)
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" role="presentation" focusable="false">
+        <rect width="64" height="64" rx="14" fill="#1c1917" />
+        <path d="M 21 23 C 21 12 43 12 43 23 Z" fill="#10b981" />
+        <rect x="19.5" y="23" width="25" height="2.5" rx="0.5" fill="#10b981" />
+        <rect x="11" y="25.5" width="42" height="4" rx="1" fill="#fafaf9" />
+        <rect x="14" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="20.5" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="27" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="33.5" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="40" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="46.5" y="29.5" width="3.5" height="14.5" rx="0.5" fill="#fafaf9" />
+        <rect x="11" y="44" width="42" height="3" rx="0.5" fill="#fafaf9" />
+        <rect x="8.5" y="47" width="47" height="4" rx="1" fill="#fafaf9" />
+      </svg>
+    </span>
+  );
+}
+
 export default function SiteHeader() {
   const [theme, setTheme] = useState("light");
   const bookmarks = useBookmarks();
@@ -31,9 +53,7 @@ export default function SiteHeader() {
     <header className="site-header">
       <div className="shell">
         <a href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            ◱
-          </span>
+          <BrandMark />
           <span className="brand-text">국회 법안 브리프</span>
         </a>
         <nav className="site-nav" aria-label="주요 메뉴">
