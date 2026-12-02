@@ -1578,6 +1578,91 @@ html[data-theme="dark"] .brand-mark {
   font-size: 13px;
 }
 
+/* ── 의원 목록 검색·필터(/members, 이슈 #9) ── */
+.members-toolbar {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 24px 0 10px;
+}
+
+.members-filters .filter-block {
+  margin-bottom: 8px;
+}
+
+.members-filters .filter-chip {
+  max-width: 100%;
+}
+
+.filter-chip-count {
+  margin-left: 5px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.filter-chip.is-active .filter-chip-count {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.members-result-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+
+.members-result-line .result-count {
+  margin: 0;
+}
+
+.result-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.result-reset:hover,
+.result-reset:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.member-chip-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.member-departed-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.member-chip-departed {
+  border-style: dashed;
+}
+
+.empty-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
 .link-button {
   display: inline-flex;
   align-items: center;
