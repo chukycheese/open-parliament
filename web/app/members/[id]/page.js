@@ -1,5 +1,6 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import MemberBookmarkButton from "@/components/MemberBookmarkButton";
 import MemberPartners from "@/components/MemberPartners";
 import { getAllMembers, getMember, staticParamsOrFallback } from "@/lib/data";
 import { formatDate } from "@/lib/format";
@@ -118,6 +119,13 @@ export default async function MemberPage({ params }) {
                 ))}
               </div>
               <div className="member-compare-cta">
+                <MemberBookmarkButton
+                  member={{
+                    mona_cd: member.mona_cd ?? id,
+                    hg_nm: member.hg_nm,
+                    poly_nm: member.poly_nm,
+                  }}
+                />
                 <a href={`/members/compare/?a=${member.mona_cd}`}>
                   다른 의원과 비교하기 →
                 </a>

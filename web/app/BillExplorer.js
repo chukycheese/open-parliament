@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
+import TagBookmarkList from "@/components/TagBookmarkList";
+import useBookmarks from "@/components/useBookmarks";
+import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
 
 function statusOf(bill) {
   const result = bill.proc_result || "";
@@ -14,6 +17,20 @@ function statusOf(bill) {
 export default function BillExplorer({ bills }) {
   const [query, setQuery] = useState("");
   const [proposer, setProposer] = useState("전체");
+  const [announce, setAnnounce] = useState("");
+  const bookmarks = useBookmarks();
+  const trimmedQuery = query.trim();
+  const querySaved = bookmarks && trimmedQuery ? isKeywordBookmarked(bookmarks, trimmedQuery) : false;
+
+  function handleSaveQuery() {
+    if (!trimmedQuery) return;
+    const nowSaved = toggleKeywordBookmark(trimmedQuery);
+    setAnnounce(
+      nowSaved
+        ? `검색어 "${trimmedQuery}"를 키워드로 저장했습니다.`
+        : `검색어 "${trimmedQuery}" 저장을 해제했습니다.`,
+    );
+  }
 
   const proposers = useMemo(() => {
     const unique = new Set(bills.map((bill) => bill.proposer).filter(Boolean));
@@ -51,6 +68,24 @@ export default function BillExplorer({ bills }) {
             placeholder="법안명, 의원명, 키워드"
             autoComplete="off"
           />
+          {trimmedQuery ? (
+            <div className="search-save-row">
+              <button
+                type="button"
+                className={`bookmark-toggle bookmark-toggle-sm${querySaved ? " is-saved" : ""}`}
+                aria-pressed={Boolean(querySaved)}
+                onClick={handleSaveQuery}
+              >
+                <span aria-hidden="true">{querySaved ? "★" : "☆"}</span>
+                {querySaved ? "이 검색어 저장됨" : "이 검색어 저장"}
+              </button>
+              {querySaved ? (
+                <a className="subtle" href="/bookmarks/">
+                  북마크에서 보기 →
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <div className="field">
           <label htmlFor="bill-proposer">발의자</label>
@@ -71,6 +106,9 @@ export default function BillExplorer({ bills }) {
       <p className="result-count" role="status" aria-live="polite">
         {filtered.length}건
       </p>
+      <span className="sr-only" role="status" aria-live="polite">
+        {announce}
+      </span>
 
       {filtered.length === 0 ? (
         <div className="empty" role="status" aria-live="polite">
@@ -152,13 +190,7 @@ export default function BillExplorer({ bills }) {
                   ) : null}
 
                   {bill.tags?.length ? (
-                    <div className="tags">
-                      {bill.tags.map((tag) => (
-                        <span key={tag} className="tag">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
+                    <TagBookmarkList tags={bill.tags} />
                   ) : null}
                 </div>
               </details>
