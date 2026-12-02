@@ -45,9 +45,24 @@ export default function StatsPage() {
 
   const cards = [
     { label: "전체 법안", value: bills.total, unit: "건" },
-    { label: "가결", value: totals.passed, unit: "건" },
-    { label: "폐기", value: totals.discarded, unit: "건" },
-    { label: "계류", value: totals.pending, unit: "건" },
+    {
+      label: "가결",
+      value: totals.passed,
+      unit: "건",
+      note: lowCoverage ? "처리결과 수집 중" : undefined,
+    },
+    {
+      label: "폐기",
+      value: totals.discarded,
+      unit: "건",
+      note: lowCoverage ? "처리결과 수집 중" : undefined,
+    },
+    {
+      label: "계류",
+      value: totals.pending,
+      unit: "건",
+      note: lowCoverage ? "처리결과 미수집 포함" : undefined,
+    },
     { label: "상임위", value: committeeCount, unit: "개" },
     {
       label: "본회의 표결",
