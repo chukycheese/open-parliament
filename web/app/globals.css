@@ -1217,6 +1217,255 @@ summary:focus-visible {
   text-decoration: underline;
 }
 
+/* ── 의원직 상실 위기 — 선고 후 확정 대기 ── */
+.seat-risk {
+  margin: 28px 0 4px;
+  padding: 22px;
+  border: 1px solid var(--tone-probe-border);
+  border-top: 3px solid var(--tone-probe);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.seat-risk-head {
+  display: grid;
+  gap: 4px;
+}
+
+.seat-risk-eyebrow {
+  margin: 0;
+  color: var(--tone-probe);
+}
+
+.seat-risk-title {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 24px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.seat-risk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.seat-risk-summary span {
+  white-space: nowrap;
+}
+
+.seat-risk-summary strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.seat-risk-summary-lost strong {
+  color: var(--tone-lost);
+}
+
+.seat-risk-intro {
+  margin: 8px 0 0;
+  max-width: 68ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.seat-risk-empty {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.seat-risk-list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seat-risk-card {
+  padding: 18px;
+}
+
+.seat-risk-card .trial-sub {
+  overflow-wrap: anywhere;
+}
+
+.seat-risk-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+
+.seat-risk-fact {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.seat-risk-fact.is-district {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.seat-risk-case {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px dashed var(--border);
+}
+
+.seat-risk-case .badges {
+  margin-top: 0;
+}
+
+.seat-risk-case .summary {
+  margin-bottom: 12px;
+}
+
+.sentence-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sentence-step {
+  flex: 1 1 150px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.sentence-step.is-current {
+  border-color: var(--tone-probe-border);
+  background: var(--tone-probe-soft);
+}
+
+.sentence-step-label {
+  justify-self: start;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sentence-step.is-current .sentence-step-label {
+  border-color: var(--tone-probe-border);
+  color: var(--tone-probe);
+}
+
+.sentence-step-value {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.sentence-step-date {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-loss-gauge {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--border-strong);
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-muted);
+}
+
+.seat-loss-gauge.is-over {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.seat-loss-gauge-line {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.seat-loss-gauge.is-over .seat-loss-gauge-line {
+  color: var(--danger);
+}
+
+.seat-loss-gauge-basis {
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.seat-risk-note-line,
+.seat-risk-unknown {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.seat-risk-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.seat-risk-source a {
+  color: var(--accent);
+}
+
+.seat-risk-source a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .seat-risk {
+    padding: 16px;
+  }
+
+  .seat-risk-card {
+    padding: 14px;
+  }
+}
+
 /* 의원 목록·상세의 재판 배지 */
 .member-chip {
   position: relative;
