@@ -100,6 +100,22 @@ jobs:
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
         run: uv run --no-sync python migrate_to_duckdb.py
 
+      - name: Refresh and upload member photos cache to R2
+        if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
+        continue-on-error: true
+        run: |
+          mkdir -p web/public/members
+          if web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/member-photos.tar.gz" --file member-photos.tar.gz --remote; then
+            tar -xzf member-photos.tar.gz -C web/public
+          fi
+          rm -f member-photos.tar.gz
+          uv run --no-sync python download_photos.py || echo "Photo download skipped or partial"
+          if find web/public/members -maxdepth 1 -type f | grep -q .; then
+            tar -C web/public -czf member-photos.tar.gz members
+            web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/member-photos.tar.gz" --file member-photos.tar.gz --remote
+            rm -f member-photos.tar.gz
+          fi
+
       - name: Verify DB
         id: verify_db
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
