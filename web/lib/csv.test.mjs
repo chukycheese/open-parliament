@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import {
   BILL_CSV_COLUMNS,
   CSV_BOM,
+  VOTE_ROSTER_CSV_COLUMNS,
   billsToCsv,
   buildCsvFilename,
+  buildVoteCsvFilename,
   escapeCsvCell,
+  voteRosterToCsv,
 } from "./csv.js";
 
 describe("csv helpers", () => {
@@ -79,6 +82,40 @@ describe("csv helpers", () => {
     assert.equal(
       buildCsvFilename(new Date(2026, 0, 5)),
       "open-parliament-bills-2026-01-05.csv",
+    );
+  });
+
+  it("serializes vote roster with BOM, majority diff status, and formula protection", () => {
+    const csv = voteRosterToCsv(
+      [
+        { mona_cd: "M1", hg_nm: "홍길동", poly_nm: "더불어민주당", result_vote: "찬성" },
+        { mona_cd: "M2", hg_nm: "=김철수", poly_nm: "국민의힘", result_vote: "반대" },
+        { mona_cd: "M3", hg_nm: "이영희", poly_nm: "국민의힘", result_vote: "불참" },
+      ],
+      {
+        billId: "PRC_100",
+        billName: "테스트 법률안",
+        majorityByParty: { 더불어민주당: "찬성", 국민의힘: "찬성" },
+      },
+    );
+
+    assert.equal(csv.startsWith(CSV_BOM), true);
+    const lines = csv.slice(CSV_BOM.length).split("\r\n");
+    assert.equal(lines.length, 4);
+    assert.equal(lines[0], VOTE_ROSTER_CSV_COLUMNS.join(","));
+    assert.equal(lines[1], "PRC_100,테스트 법률안,M1,홍길동,더불어민주당,찬성,일치");
+    assert.equal(lines[2], "PRC_100,테스트 법률안,M2,'=김철수,국민의힘,반대,다수와 다름");
+    assert.equal(lines[3], "PRC_100,테스트 법률안,M3,이영희,국민의힘,불참,");
+  });
+
+  it("formats sanitized vote CSV filename", () => {
+    assert.equal(
+      buildVoteCsvFilename("PRC_123/A", new Date(2026, 11, 4)),
+      "open-parliament-vote-PRC_123_A-2026-12-04.csv",
+    );
+    assert.equal(
+      buildVoteCsvFilename("", new Date(2026, 11, 4)),
+      "open-parliament-vote-2026-12-04.csv",
     );
   });
 });
