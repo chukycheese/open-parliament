@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: "백필 처리 건수 (0=전체, 기본 200)"
+        description: "백필 처리 건수 (0=전체, 기본 600)"
         required: false
-        default: "200"
+        default: "600"
       max_seconds:
         description: "백필 시간 예산(초, 기본 12600=3.5시간)"
         required: false
@@ -61,7 +61,7 @@ jobs:
           cache-dependency-path: "web/package-lock.json"
 
       - name: Install Python deps
-        run: uv pip install .
+        run: uv sync --frozen
 
       - name: Install Web deps
         run: cd web && npm ci
@@ -72,33 +72,33 @@ jobs:
           web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite, starting fresh"; }
 
       - name: Collect (dlt -> DuckDB)
-        run: uv run --no-sync python dlt_collect.py
+        run: uv run python dlt_collect.py
 
       - name: Sync DuckDB -> SQLite
-        run: uv run --no-sync python sync_duckdb_to_sqlite.py
+        run: uv run python sync_duckdb_to_sqlite.py
 
       - name: Backfill (summarize pending)
         id: backfill
         continue-on-error: true
         run: |
-          LIMIT="${{ inputs.limit || '200' }}"
+          LIMIT="${{ inputs.limit || '600' }}"
           WORKERS="${{ inputs.workers || '4' }}"
           MAX_SECONDS="${{ inputs.max_seconds || '12600' }}"
           CHECKPOINT_EVERY="${{ inputs.checkpoint_every || '500' }}"
-          uv run --no-sync python backfill.py run \
+          uv run python backfill.py run \
             --limit "$LIMIT" \
             --workers "$WORKERS" \
             --max-seconds "$MAX_SECONDS" \
             --checkpoint-every "$CHECKPOINT_EVERY" \
-            --checkpoint-cmd 'uv run --no-sync python migrate_to_duckdb.py && uv run --no-sync python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
+            --checkpoint-cmd 'uv run python migrate_to_duckdb.py && uv run python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
 
       - name: Retry failed
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run --no-sync python backfill.py retry-failed
+        run: uv run python backfill.py retry-failed
 
       - name: Migrate SQLite -> DuckDB
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run --no-sync python migrate_to_duckdb.py
+        run: uv run python migrate_to_duckdb.py
 
       - name: Refresh and upload member photos cache to R2
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
@@ -109,7 +109,7 @@ jobs:
             tar -xzf member-photos.tar.gz -C web/public
           fi
           rm -f member-photos.tar.gz
-          uv run --no-sync python download_photos.py || echo "Photo download skipped or partial"
+          uv run python download_photos.py || echo "Photo download skipped or partial"
           if find web/public/members -maxdepth 1 -type f | grep -q .; then
             tar -C web/public -czf member-photos.tar.gz members
             web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/member-photos.tar.gz" --file member-photos.tar.gz --remote
@@ -119,7 +119,7 @@ jobs:
       - name: Verify DB
         id: verify_db
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run --no-sync python verify_db.py
+        run: uv run python verify_db.py
 
       - name: Upload DB to R2
         if: ${{ !cancelled() && steps.verify_db.outcome == 'success' }}

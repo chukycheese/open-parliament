@@ -33,7 +33,7 @@ jobs:
           cache-dependency-path: "web/package-lock.json"
 
       - name: Install Python deps
-        run: uv pip install .
+        run: uv sync --frozen
 
       - name: Install Web deps
         run: cd web && npm ci
@@ -46,7 +46,7 @@ jobs:
       - name: Verify DB
         id: verify_db
         continue-on-error: true
-        run: uv run --no-sync python verify_db.py
+        run: uv run python verify_db.py
 
       - name: Restore member photos from R2 (if exists)
         if: steps.verify_db.outcome == 'success'
@@ -64,7 +64,7 @@ jobs:
       - name: Export JSON from R2 DB
         if: steps.verify_db.outcome == 'success'
         run: |
-          uv run --no-sync python export_json.py
+          uv run python export_json.py
           echo "- Data source: R2 DB (verify_db passed)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Warn fallback to repo data
