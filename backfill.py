@@ -4,9 +4,13 @@
 사용:
     python backfill.py collect [--max-pages N]   # 22대 법안 목록 전체 수집
     python backfill.py estimate [--sample 20]    # 표본 처리 후 비용·시간 추정
-    python backfill.py run [--limit N] [--workers 2]
+    python backfill.py run [--limit N] [--workers N] [--max-seconds S]
     python backfill.py status
     python backfill.py retry-failed
+
+`run` 은 시간 예산(--max-seconds, 기본 3.5시간)을 넘기면 지금까지 저장분을 남기고
+정상 종료합니다. 실패율이 50%를 넘을 때만 exit code 1 로 job 을 실패시켜,
+소수 실패로 파이프라인의 R2 업로드·배포가 멈추지 않게 합니다.
 
 진행 상태는 bills.db 의 bill_backlog 테이블에 남습니다.
 요약 완료본은 기존 analyzed_bills 에 저장됩니다.
@@ -14,6 +18,7 @@
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -43,6 +48,13 @@ PAGE_SIZE = 1000
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 RUN_LOG = LOG_DIR / "backfill_runs.jsonl"
 
+# 실행 1회 기본값 — 5시간 job 타임아웃 안에서 끝나는 배치 크기 (이슈 #7)
+DEFAULT_LIMIT = 200
+DEFAULT_WORKERS = 4
+DEFAULT_MAX_SECONDS = 3.5 * 3600  # 12,600초: 330분 job 안에서 내보내기·배포까지 남기는 예산
+# 실패율이 이 값을 넘을 때만 job 실패로 본다 (429 폭주 등 구조적 실패 신호)
+FAILURE_THRESHOLD = 0.5
+
 
 def log_run(payload: dict) -> None:
     try:
@@ -52,6 +64,14 @@ def log_run(payload: dict) -> None:
             fp.write(json.dumps(payload, ensure_ascii=False) + "\n")
     except Exception as exc:
         print(f"  실행 로그 기록 실패: {exc}")
+
+
+def _env_seconds(name: str, default: float) -> float:
+    """환경변수(초)를 안전하게 읽는다 — 잘못된 값이면 기본값."""
+    try:
+        return float(os.getenv(name) or default)
+    except (TypeError, ValueError):
+        return float(default)
 
 
 def fmt_duration(seconds: float) -> str:
@@ -210,7 +230,40 @@ def estimate(sample: int, workers: int) -> int:
     return 0
 
 
-def run(limit: int, workers: int) -> int:
+def run_exit_code(processed: int, failed: int) -> int:
+    """백필 실행의 exit code.
+
+    건별 실패(원문 파싱 실패 등)로 job 전체가 실패하면 뒤 단계(내보내기·배포·R2 업로드)까지
+    멈춰 진행분을 잃는다. 소수 실패는 경고로 남기고, 실패율이 절반을 넘을 때만
+    구조적 실패로 보고 job 을 실패시킨다.
+    """
+    if processed <= 0:
+        return 0
+    return 1 if failed / processed > FAILURE_THRESHOLD else 0
+
+
+def _run_checkpoint(checkpoint_cmd: str) -> bool:
+    """배치 사이에 중간 저장 명령(예: DuckDB 마이그레이션 + R2 업로드)을 실행한다."""
+    print("\n💾 중간 체크포인트 실행 중...")
+    try:
+        result = subprocess.run(checkpoint_cmd, shell=True, check=False)
+    except Exception as exc:
+        print(f"  ⚠️ 체크포인트 실행 오류 (백필은 계속 진행): {exc}")
+        return False
+    if result.returncode == 0:
+        print("  ✅ 체크포인트 완료")
+        return True
+    print(f"  ⚠️ 체크포인트 실패 (exit {result.returncode}, 백필은 계속 진행)")
+    return False
+
+
+def run(
+    limit: int,
+    workers: int,
+    max_seconds: float = DEFAULT_MAX_SECONDS,
+    checkpoint_every: int = 0,
+    checkpoint_cmd: str = "",
+) -> int:
     init_db()
     init_backlog_table()
     sync_analyzed_backlog()
@@ -222,18 +275,39 @@ def run(limit: int, workers: int) -> int:
         print("처리할 pending 법안이 없습니다.")
         return 0
 
+    workers = max(1, workers)
     target = min(limit, pending) if limit else pending
-    print(f"백필 시작: 대상 {target:,}건 / pending {pending:,}건 / workers={workers}\n")
+    budget = fmt_duration(max_seconds) if max_seconds else "없음"
+    print(f"백필 시작: 대상 {target:,}건 / pending {pending:,}건 / workers={workers}"
+          f" / 시간 예산 {budget}\n")
 
-    processed = saved = failed = 0
+    processed = saved = failed = rate_limited = 0
     all_results: list = []
     started = time.monotonic()
     consecutive_rate_limit = 0
     rate_limit_abort = int(os.getenv("NVIDIA_RATE_LIMIT_ABORT", "15"))
+    timed_out = False
+    batch_errors = 0
+    since_checkpoint = 0
+    checkpoints_run = 0
 
     while processed < target:
+        if max_seconds and time.monotonic() - started >= max_seconds:
+            timed_out = True
+            print(f"\n⏱ 시간 예산({budget}) 도달 — 여기까지 저장분으로 정상 종료합니다.")
+            break
+
         batch_size = min(workers * 4, target - processed)
-        batch = get_backlog_batch("pending", limit=batch_size)
+        try:
+            batch = get_backlog_batch("pending", limit=batch_size)
+        except Exception as exc:
+            batch_errors += 1
+            print(f"  대기열 조회 실패 ({batch_errors}/10): {exc} — 5초 후 재시도")
+            if batch_errors >= 10:
+                break
+            time.sleep(5)
+            continue
+        batch_errors = 0
         if not batch:
             break
 
@@ -248,18 +322,23 @@ def run(limit: int, workers: int) -> int:
                     res = {"ok": False, "stage": "unknown", "error": str(exc),
                            "seconds": 0.0, "usage": []}
                 all_results.append(res)
-                mark_backlog(
-                    bill["bill_id"],
-                    "summarized" if res["ok"] else "failed",
-                    None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500],
-                )
+                try:
+                    mark_backlog(
+                        bill["bill_id"],
+                        "summarized" if res["ok"] else "failed",
+                        None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500],
+                    )
+                except Exception as exc:
+                    print(f"  상태 기록 실패 ({bill['bill_id']}): {exc}")
                 processed += 1
+                since_checkpoint += 1
                 if res["ok"]:
                     saved += 1
                     consecutive_rate_limit = 0
                 else:
                     failed += 1
                     if "429" in (res.get("error") or ""):
+                        rate_limited += 1
                         consecutive_rate_limit += 1
                     else:
                         consecutive_rate_limit = 0
@@ -272,6 +351,13 @@ def run(limit: int, workers: int) -> int:
                         pending_future.cancel()
                     break
 
+                if max_seconds and time.monotonic() - started >= max_seconds:
+                    timed_out = True
+                    print(f"\n⏱ 시간 예산({budget}) 도달 — 진행 중인 배치를 정리하고 종료합니다.")
+                    for pending_future in futures:
+                        pending_future.cancel()
+                    break
+
                 if processed % 10 == 0 or processed == target:
                     elapsed = time.monotonic() - started
                     rate = processed / max(elapsed, 1)
@@ -279,28 +365,44 @@ def run(limit: int, workers: int) -> int:
                     print(f"  {processed:,}/{target:,} — 저장 {saved:,} / 실패 {failed} "
                           f"| {rate:.2f}건/초 | 남은 {fmt_duration(eta)}")
 
-        if aborted:
+        if checkpoint_every > 0 and checkpoint_cmd and since_checkpoint >= checkpoint_every:
+            _run_checkpoint(checkpoint_cmd)
+            checkpoints_run += 1
+            since_checkpoint = 0
+
+        if aborted or timed_out:
             break
 
     elapsed = time.monotonic() - started
     usage = summarize_usage(all_results)
+    rate_per_sec = processed / elapsed if elapsed else 0.0
+    limit_ratio = rate_limited / processed * 100 if processed else 0.0
     print("\n" + "─" * 60)
-    print(f"완료: 저장 {saved:,}건 / 실패 {failed}건 / 소요 {fmt_duration(elapsed)}")
+    print(f"완료: 저장 {saved:,}건 / 실패 {failed}건 / 소요 {fmt_duration(elapsed)}"
+          f"{' / 시간 예산 도달' if timed_out else ''}")
+    print(f"실효 처리량: {rate_per_sec:.2f}건/초 · 429 {rate_limited:,}건({limit_ratio:.0f}%)"
+          + (f" · 체크포인트 {checkpoints_run}회" if checkpoints_run else ""))
     print(f"토큰: 입력 {usage['prompt_tokens']:,} / 출력 {usage['completion_tokens']:,}")
     print(f"현재 상태: {json.dumps(backlog_stats(), ensure_ascii=False)}")
     print("─" * 60)
 
+    code = run_exit_code(processed, failed)
     log_run({
         "command": "run",
         "target": target,
         "saved": saved,
         "failed": failed,
+        "rate_limited": rate_limited,
+        "rate_per_sec": round(rate_per_sec, 3),
+        "timed_out": timed_out,
+        "checkpoints_run": checkpoints_run,
+        "exit_code": code,
         "elapsed_seconds": round(elapsed, 1),
         "usage": usage,
         "workers": workers,
         "stats": backlog_stats(),
     })
-    return 0 if failed == 0 else 1
+    return code
 
 
 def status() -> int:
@@ -328,8 +430,17 @@ def main() -> int:
     p_est.add_argument("--workers", type=int, default=2)
 
     p_run = sub.add_parser("run", help="백필 실행")
-    p_run.add_argument("--limit", type=int, default=0)
-    p_run.add_argument("--workers", type=int, default=2)
+    p_run.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
+                       help=f"이번 실행에서 처리할 건수, 0=전부 (기본 {DEFAULT_LIMIT})")
+    p_run.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                       help=f"동시 처리 워커 수 (기본 {DEFAULT_WORKERS})")
+    p_run.add_argument("--max-seconds", type=float,
+                       default=_env_seconds("BACKFILL_MAX_SECONDS", DEFAULT_MAX_SECONDS),
+                       help="실행 시간 예산(초). 도달하면 저장분을 남기고 정상 종료 (0=무제한)")
+    p_run.add_argument("--checkpoint-every", type=int, default=0,
+                       help="N건마다 체크포인트 명령 실행 (0=비활성)")
+    p_run.add_argument("--checkpoint-cmd", type=str, default="",
+                       help="체크포인트 시 실행할 셸 명령")
 
     sub.add_parser("status", help="진행 상태")
     sub.add_parser("retry-failed", help="실패 건을 pending으로 되돌림")
@@ -341,7 +452,13 @@ def main() -> int:
     if args.command == "estimate":
         return estimate(args.sample, args.workers)
     if args.command == "run":
-        return run(args.limit, args.workers)
+        return run(
+            args.limit,
+            args.workers,
+            args.max_seconds,
+            args.checkpoint_every,
+            args.checkpoint_cmd,
+        )
     if args.command == "status":
         return status()
     if args.command == "retry-failed":

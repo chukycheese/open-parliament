@@ -7,14 +7,34 @@ on:
   workflow_dispatch:
     inputs:
       limit:
-        description: "백필 처리 건수 (0=전체, 권장 1000)"
+        description: "백필 처리 건수 (0=전체, 기본 200)"
         required: false
-        default: "1000"
+        default: "200"
+      max_seconds:
+        description: "백필 시간 예산(초, 기본 12600=3.5시간)"
+        required: false
+        default: "12600"
+      workers:
+        description: "백필 동시 워커 수 (기본 4)"
+        required: false
+        default: "4"
+      checkpoint_every:
+        description: "중간 R2 저장 주기(건, 0=비활성, 기본 500)"
+        required: false
+        default: "500"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-pipeline
+  cancel-in-progress: false
 
 jobs:
   pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 330
     env:
       ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -25,25 +45,30 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python (uv)
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v10
         with:
           python-version: "3.13"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
 
       - name: Install Python deps
         run: uv pip install .
 
+      - name: Install Web deps
+        run: cd web && npm ci
+
       - name: Download DB from R2 (if exists)
         run: |
-          npx wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" bills_dlt.duckdb --remote 2>/dev/null || echo "No existing DuckDB, starting fresh"
-          npx wrangler r2 object get "$R2_BUCKET/bills.db" bills.db --remote 2>/dev/null || echo "No existing SQLite, starting fresh"
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || echo "No existing DuckDB, starting fresh"
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || echo "No existing SQLite, starting fresh"
 
       - name: Collect (dlt -> DuckDB)
         run: uv run python dlt_collect.py
@@ -52,26 +77,70 @@ jobs:
         run: uv run python sync_duckdb_to_sqlite.py
 
       - name: Backfill (summarize pending)
+        id: backfill
+        continue-on-error: true
         run: |
-          LIMIT="${{ github.event.inputs.limit || '1000' }}"
-          uv run python backfill.py run --limit "$LIMIT" --workers 8
+          LIMIT="${{ inputs.limit || '200' }}"
+          WORKERS="${{ inputs.workers || '4' }}"
+          MAX_SECONDS="${{ inputs.max_seconds || '12600' }}"
+          CHECKPOINT_EVERY="${{ inputs.checkpoint_every || '500' }}"
+          uv run python backfill.py run \
+            --limit "$LIMIT" \
+            --workers "$WORKERS" \
+            --max-seconds "$MAX_SECONDS" \
+            --checkpoint-every "$CHECKPOINT_EVERY" \
+            --checkpoint-cmd 'uv run python migrate_to_duckdb.py && uv run python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
 
       - name: Retry failed
+        if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
         run: uv run python backfill.py retry-failed
 
       - name: Migrate SQLite -> DuckDB
+        if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
         run: uv run python migrate_to_duckdb.py
 
-      - name: Export JSON
-        run: uv run python export_json.py
-
-      - name: Build web
-        run: cd web && npm ci && npm run build
-
-      - name: Deploy to Cloudflare
-        run: cd web && npx wrangler deploy
+      - name: Verify DB
+        id: verify_db
+        if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
+        run: uv run python verify_db.py
 
       - name: Upload DB to R2
+        if: ${{ !cancelled() && steps.verify_db.outcome == 'success' }}
         run: |
-          npx wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote
-          npx wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote
+          web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote
+          web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote
+
+      - name: Fail job if backfill exceeded threshold
+        if: ${{ steps.backfill.outcome == 'failure' }}
+        run: |
+          echo "::warning::백필 실패율이 임계값(50%)을 초과했습니다. R2 저장 및 배포는 계속 진행됩니다."
+          exit 1
+
+  deploy:
+    needs: pipeline
+    if: ${{ always() && !cancelled() }}
+    uses: ./.github/workflows/build-and-deploy.yml
+    secrets: inherit
+
+  notify-failure:
+    needs: [pipeline, deploy]
+    if: ${{ always() && (needs.pipeline.result == 'failure' || needs.deploy.result == 'failure') }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PIPELINE_RESULT: ${{ needs.pipeline.result }}
+      DEPLOY_RESULT: ${{ needs.deploy.result }}
+    steps:
+      - name: Ensure ci-alert label exists
+        run: gh label create ci-alert --repo "${{ github.repository }}" --color d93f0b --description "CI / pipeline alert" --force || true
+
+      - name: Report failure to ci-alert issue
+        run: |
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --label ci-alert --state open --limit 1 --json number --jq '.[0].number // empty')
+          BODY=$(printf "### Daily Pipeline 실패 알림\n\n- **실행 URL**: %s\n- **pipeline**: \`%s\`\n- **deploy**: \`%s\`\n- **시각(UTC)**: %s\n" "$RUN_URL" "$PIPELINE_RESULT" "$DEPLOY_RESULT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "ci(alert): daily-pipeline 실행 실패 감지" --label ci-alert --body "$BODY"
+          fi

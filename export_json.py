@@ -150,13 +150,17 @@ def export_bills():
                     result_filled += 1
         b["proposer_party"] = proposer_parties.get(b["bill_id"])
     # 위원회 심사 회의 기록 (CKCZ-69 타임라인) — DuckDB에서 읽기
+    # (dlt만 돌린 새 DB에는 테이블이 없을 수 있으므로 없으면 건너뛴다)
     import duckdb
     con = duckdb.connect(os.path.join(BASE, "bills_dlt.duckdb"), read_only=True)
     meetings_by_bill = defaultdict(list)
-    for r in con.execute(
-        "SELECT bill_id, conf_nm, conf_dt, conf_rslt FROM committee_meetings ORDER BY bill_id, ord"
-    ).fetchall():
-        meetings_by_bill[r[0]].append({"nm": r[1], "dt": r[2], "rslt": r[3]})
+    try:
+        for r in con.execute(
+            "SELECT bill_id, conf_nm, conf_dt, conf_rslt FROM committee_meetings ORDER BY bill_id, ord"
+        ).fetchall():
+            meetings_by_bill[r[0]].append({"nm": r[1], "dt": r[2], "rslt": r[3]})
+    except Exception as exc:
+        print(f"committee_meetings 건너뜀: {exc}")
     con.close()
     for b in valid:
         if b["bill_id"] in meetings_by_bill:

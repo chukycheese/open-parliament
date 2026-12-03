@@ -1,0 +1,71 @@
+name: Build and Deploy Web
+
+on:
+  workflow_call:
+
+jobs:
+  deploy:
+    name: Build & Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python (uv)
+        uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Install Python deps
+        run: uv pip install .
+
+      - name: Install Web deps
+        run: cd web && npm ci
+
+      - name: Download DB from R2 (if exists)
+        run: |
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || echo "No existing DuckDB in R2"
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || echo "No existing SQLite in R2"
+
+      - name: Verify DB
+        id: verify_db
+        continue-on-error: true
+        run: uv run python verify_db.py
+
+      - name: Export JSON from R2 DB
+        if: steps.verify_db.outcome == 'success'
+        run: |
+          uv run python export_json.py
+          echo "- Data source: R2 DB (verify_db passed)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn fallback to repo data
+        if: steps.verify_db.outcome != 'success'
+        run: |
+          echo "::warning::R2 DB를 사용할 수 없어 저장소에 커밋된 web/data/*.json으로 빌드합니다."
+          echo "- Data source: repository fallback (web/data/*.json)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build web
+        run: cd web && npm run build
+
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          command: deploy

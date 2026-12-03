@@ -23,52 +23,102 @@ def _env_float(name: str, default: float) -> float:
 
 
 class RateLimiter:
-    """전역 요청 간격 제한.
+    """전역 요청 간격 제한 (적응형).
 
     NIM 무료 티어는 분당 요청 수를 넘기면 429를 돌려준다. workers를 늘려도
     전체 호출 속도는 여기서 제한되므로, 동시성과 무관하게 안전한 RPM을 지킨다.
+    429가 나면 간격을 늘리고(penalize), 잘 풀리면 조금씩 되돌린다(reward).
     """
 
-    def __init__(self, rpm: float):
-        self.interval = 60.0 / rpm if rpm and rpm > 0 else 0.0
+    def __init__(self, rpm: float, min_rpm: float = 3.0):
+        self.max_rpm = rpm if rpm and rpm > 0 else 0.0
+        self.min_rpm = min_rpm
+        self.rpm = self.max_rpm
         self._lock = threading.Lock()
         self._next = 0.0
 
+    @property
+    def interval(self) -> float:
+        return 60.0 / self.rpm if self.rpm > 0 else 0.0
+
     def wait(self) -> None:
-        if self.interval <= 0:
+        if self.rpm <= 0:
             return
         with self._lock:
+            # 워커들이 같은 슬롯에 몰리지 않도록 간격에 지터를 더한다 (1.0~1.2배)
+            interval = self.interval * random.uniform(1.0, 1.2)
             now = time.monotonic()
             slot = max(now, self._next)
-            self._next = slot + self.interval
+            self._next = slot + interval
             delay = slot - now
         if delay > 0:
             time.sleep(delay)
 
+    def penalize(self, factor: float = 0.85) -> None:
+        """429 발생 — 요청 간격을 늘린다 (최소 min_rpm까지)."""
+        if self.rpm <= 0:
+            return
+        with self._lock:
+            self.rpm = max(self.min_rpm, self.rpm * factor)
+
+    def reward(self, factor: float = 1.03) -> None:
+        """성공 — 원래 RPM으로 서서히 회복."""
+        if self.rpm <= 0:
+            return
+        with self._lock:
+            self.rpm = min(self.max_rpm, self.rpm * factor)
+
 
 # 총 요청 속도 상한 (환경변수 NVIDIA_RPM으로 조정)
-_LIMITER = RateLimiter(_env_float("NVIDIA_RPM", 40))
+# 40 RPM에서도 429가 폭주했으므로 기본값은 보수적으로 20 (이슈 #7)
+_LIMITER = RateLimiter(_env_float("NVIDIA_RPM", 20))
 
 
 def _is_rate_limit(exc: Exception) -> bool:
     return isinstance(exc, openai.RateLimitError) or "429" in str(exc)
 
 
+def _retry_after(exc: Exception):
+    """429 응답의 Retry-After(초) 헤더. 없으면 None."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if not headers:
+        return None
+    try:
+        raw = headers.get("retry-after") or headers.get("Retry-After")
+    except Exception:
+        return None
+    if raw is None:
+        return None
+    try:
+        return max(0.0, float(str(raw).strip()))
+    except (TypeError, ValueError):
+        return None
+
+
 def _parse_with_retry(client: OpenAI, **kwargs):
     """레이트리밋·일시 오류를 지수 백오프로 재시도한다."""
-    attempts = max(1, int(_env_float("NVIDIA_API_ATTEMPTS", 6)))
-    max_backoff = _env_float("NVIDIA_RETRY_MAX", 60.0)
+    attempts = max(1, int(_env_float("NVIDIA_API_ATTEMPTS", 4)))
+    max_backoff = _env_float("NVIDIA_RETRY_MAX", 30.0)
 
     for attempt in range(1, attempts + 1):
         _LIMITER.wait()
         try:
-            return client.beta.chat.completions.parse(**kwargs)
+            completion = client.beta.chat.completions.parse(**kwargs)
+            _LIMITER.reward()
+            return completion
         except openai.RateLimitError as exc:
+            _LIMITER.penalize()
             if attempt == attempts:
                 raise
-            delay = min(max_backoff, 5.0 * 2 ** (attempt - 1))
+            retry_after = _retry_after(exc)
+            if retry_after is not None:
+                delay = min(retry_after, max_backoff * 2)
+            else:
+                delay = min(max_backoff, 5.0 * 2 ** (attempt - 1))
             delay += random.uniform(0, delay * 0.25)
-            print(f"  ⏳ 429 레이트리밋 ({attempt}/{attempts - 1}) — {delay:.1f}s 대기")
+            print(f"  ⏳ 429 레이트리밋 ({attempt}/{attempts - 1})"
+                  f" — {delay:.1f}s 대기 (RPM↓ {_LIMITER.rpm:.0f})")
             time.sleep(delay)
         except (openai.APIConnectionError, openai.InternalServerError) as exc:
             if attempt == attempts:
@@ -163,6 +213,9 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
                 return summary
             last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
             print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
+        except openai.RateLimitError:
+            # _parse_with_retry에서 이미 429 재시도를 소진했으므로 lint 루프가 재호출을 증폭하지 않게 즉시 전파
+            raise
         except Exception as e:
             last_error = str(e)
             print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {e}")
