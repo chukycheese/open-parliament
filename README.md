@@ -61,8 +61,9 @@ npm run deploy       # next build && wrangler deploy
 
 | 워크플로 | 트리거 | 하는 일 |
 | --- | --- | --- |
-| `deploy-web.yml` | `main` push (`web/**`, `export_json.py`, 워크플로 자체) · 수동 | R2의 DB로 `export_json.py` → `npm run build` → `wrangler deploy` |
-| `daily-pipeline.yml` | 매일 02:00 KST · 수동 | dlt 수집 → SQLite 동기화 → NIM 요약 백필(기본 200건, 3.5시간 예산) → DuckDB 마이그레이션 → DB 점검 → 내보내기 → 빌드 → 배포 → R2 업로드 |
+| `deploy-web.yml` | `main` push (`web/**`, `export_json.py`, `verify_db.py`, 워크플로 자체) · 수동 | R2의 DB로 `export_json.py` → `npm run build` → `wrangler deploy` (`build-and-deploy.yml` 호출) |
+| `daily-pipeline.yml` | 매일 02:00 KST · 수동 | dlt 수집 → SQLite 동기화 → NIM 요약 백필(기본 200건, 3.5시간 예산, 500건마다 중간 R2 저장) → DuckDB 마이그레이션 → DB 점검 → R2 업로드 → 웹 배포 (`build-and-deploy.yml` 호출) · 실패 시 `ci-alert` 이슈 알림 |
+| `pipeline-watchdog.yml` | 매일 10:00 KST · 수동 | 최근 36시간 내 `daily-pipeline.yml` 정상 실행 여부 점검 · 누락/실패 지속 시 `ci-alert` 이슈 알림 |
 
 - `web/public/data/**`와 `web/data/{members,votes,stats}.json`은 git에 넣지 않으므로, 배포할 때마다 R2에서 DB(`bills_dlt.duckdb`, `bills.db`)를 받아 `export_json.py`로 데이터를 채웁니다.
 - `verify_db.py`가 요약 데이터가 빈 DB를 잡으면 R2 업로드·배포를 중단합니다 (라이브 데이터 보호).

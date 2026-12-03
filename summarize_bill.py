@@ -213,6 +213,9 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
                 return summary
             last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
             print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
+        except openai.RateLimitError:
+            # _parse_with_retry에서 이미 429 재시도를 소진했으므로 lint 루프가 재호출을 증폭하지 않게 즉시 전파
+            raise
         except Exception as e:
             last_error = str(e)
             print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {e}")

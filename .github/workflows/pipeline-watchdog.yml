@@ -1,0 +1,88 @@
+name: Pipeline Watchdog
+
+on:
+  schedule:
+    # 매일 10:00 KST = 01:00 UTC (02:00 KST daily-pipeline 이후 8시간 여유)
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: pipeline-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check-freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check daily-pipeline runs in the last 36 hours
+        id: check
+        run: |
+          gh api "repos/${{ github.repository }}/actions/workflows/daily-pipeline.yml/runs?per_page=10" > runs.json
+          python3 - <<'PY'
+          import json
+          from datetime import datetime, timedelta, timezone
+
+          with open("runs.json", "r", encoding="utf-8") as fp:
+              runs = json.load(fp).get("workflow_runs", [])
+
+          now = datetime.now(timezone.utc)
+          cutoff = now - timedelta(hours=36)
+
+          recent = []
+          healthy = []
+          for r in runs:
+              ts_raw = r.get("updated_at") or r.get("created_at")
+              if not ts_raw:
+                  continue
+              ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+              if ts >= cutoff and r.get("conclusion") != "cancelled":
+                  recent.append(r)
+                  if r.get("status") in ("queued", "in_progress") or r.get("conclusion") == "success":
+                      healthy.append(r)
+
+          latest = runs[0] if runs else None
+          latest_summary = (
+              f"{latest.get('created_at')} ({latest.get('status')}/{latest.get('conclusion')})"
+              if latest else "이력 없음"
+          )
+          print(f"Latest daily-pipeline run: {latest_summary}")
+          print(f"Recent non-cancelled runs (36h): {len(recent)}, healthy: {len(healthy)}")
+
+          stale = len(healthy) == 0
+          with open("watchdog_result.json", "w", encoding="utf-8") as fp:
+              json.dump({
+                  "stale": stale,
+                  "latest": latest_summary,
+                  "latest_url": latest.get("html_url", "") if latest else "",
+                  "checked_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+              }, fp)
+          PY
+
+      - name: Ensure ci-alert label exists
+        run: gh label create ci-alert --repo "${{ github.repository }}" --color d93f0b --description "CI / pipeline alert" --force || true
+
+      - name: Alert if daily-pipeline has not succeeded in 36 hours
+        run: |
+          STALE=$(python3 -c 'import json; print("true" if json.load(open("watchdog_result.json"))["stale"] else "false")')
+          if [ "$STALE" != "true" ]; then
+            echo "Pipeline freshness OK."
+            exit 0
+          fi
+          LATEST=$(python3 -c 'import json; print(json.load(open("watchdog_result.json"))["latest"])')
+          LATEST_URL=$(python3 -c 'import json; print(json.load(open("watchdog_result.json"))["latest_url"])')
+          CHECKED_AT=$(python3 -c 'import json; print(json.load(open("watchdog_result.json"))["checked_at"])')
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --label ci-alert --state open --limit 1 --json number --jq '.[0].number // empty')
+          BODY=$(printf "### Daily Pipeline 36시간 미실행/미성공 감지\n\n- **최근 실행**: %s (%s)\n- **점검 시각(UTC)**: %s\n- **확인 사항**: Actions 탭에서 \`This scheduled workflow is disabled\` 배너 여부를 확인하고 필요 시 \`gh workflow enable daily-pipeline\` 실행\n" "$LATEST" "$LATEST_URL" "$CHECKED_AT")
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "ci(alert): daily-pipeline 36시간 이상 미실행 또는 실패 지속" --label ci-alert --body "$BODY"
+          fi

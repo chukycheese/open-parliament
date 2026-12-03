@@ -5,6 +5,10 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
+
+import httpx
+import openai
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -99,6 +103,73 @@ class RetryAfterTest(unittest.TestCase):
 
     def test_bad_header(self):
         self.assertIsNone(summarize_bill._retry_after(self._Exc({"retry-after": "soon"})))
+
+
+class SummarizeRateLimitPropagationTest(unittest.TestCase):
+    def test_rate_limit_error_propagates_without_lint_loop_amplification(self):
+        req = httpx.Request("POST", "https://example.com/v1/chat/completions")
+        resp = httpx.Response(429, request=req)
+        rate_err = openai.RateLimitError("429", response=resp, body=None)
+
+        with mock.patch("summarize_bill._parse_with_retry", side_effect=rate_err) as m_parse:
+            with self.assertRaises(openai.RateLimitError):
+                summarize_bill.summarize_bill("테스트 법안", "원문 내용", client=mock.MagicMock())
+        self.assertEqual(m_parse.call_count, 1)
+
+
+class BackfillRunControlTest(unittest.TestCase):
+    def test_checkpoint_runs_between_batches(self):
+        bills = [{"bill_id": f"B{i}", "bill_name": f"법안{i}"} for i in range(4)]
+
+        def fake_batch(_status, limit=10):
+            return [bills.pop(0) for _ in range(min(limit, len(bills)))]
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 4, "summarized": 0, "failed": 0}),
+            mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
+            mock.patch("backfill.process_one", return_value={"ok": True, "stage": "saved", "seconds": 0.01, "usage": []}),
+            mock.patch("backfill.mark_backlog"),
+            mock.patch("backfill.log_run"),
+            mock.patch("backfill._run_checkpoint", return_value=True) as m_ckpt,
+        ):
+            code = backfill.run(
+                limit=4,
+                workers=1,
+                max_seconds=60,
+                checkpoint_every=2,
+                checkpoint_cmd="echo ckpt",
+            )
+
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(m_ckpt.call_count, 1)
+        m_ckpt.assert_called_with("echo ckpt")
+
+    def test_time_budget_stops_cleanly_during_batch(self):
+        bills = [{"bill_id": f"B{i}", "bill_name": f"법안{i}"} for i in range(6)]
+        tick = iter([0.0, 0.1, 0.2, 2.0, 2.0, 2.0, 2.0])
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 6, "summarized": 0, "failed": 0}),
+            mock.patch("backfill.get_backlog_batch", return_value=bills[:4]),
+            mock.patch("backfill.process_one", return_value={"ok": True, "stage": "saved", "seconds": 0.01, "usage": []}),
+            mock.patch("backfill.mark_backlog"),
+            mock.patch("backfill.log_run") as m_log,
+            mock.patch("backfill.time.monotonic", side_effect=lambda: next(tick, 2.0)),
+        ):
+            code = backfill.run(limit=6, workers=1, max_seconds=1.0)
+
+        self.assertEqual(code, 0)
+        logged = m_log.call_args.args[0]
+        self.assertTrue(logged["timed_out"])
+        self.assertLess(logged["saved"], 6)
 
 
 if __name__ == "__main__":
