@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "predev": "node scripts/build-stats.mjs",
+    "predev": "node scripts/build-stats.mjs && node scripts/build-bill-index.mjs",
     "build": "next build && node scripts/build-feed.mjs && node scripts/clean-rsc.mjs",
-    "prebuild": "node scripts/build-stats.mjs",
+    "prebuild": "node scripts/build-stats.mjs && node scripts/build-bill-index.mjs",
     "stats": "node scripts/build-stats.mjs",
     "start": "next start",
     "deploy": "npm run build && wrangler deploy",

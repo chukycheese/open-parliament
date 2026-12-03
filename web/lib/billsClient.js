@@ -1,0 +1,48 @@
+let indexPromise = null;
+let chunkMapPromise = null;
+const chunkPromises = new Map();
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`데이터를 불러오지 못했습니다 (${response.status})`);
+  }
+  return response.json();
+}
+
+export function loadBillsIndex() {
+  if (!indexPromise) {
+    indexPromise = fetchJson("/data/bills-index.json").catch((err) => {
+      indexPromise = null;
+      throw err;
+    });
+  }
+  return indexPromise;
+}
+
+export function loadBillChunkMap() {
+  if (!chunkMapPromise) {
+    chunkMapPromise = fetchJson("/data/bills/chunk-map.json").catch((err) => {
+      chunkMapPromise = null;
+      throw err;
+    });
+  }
+  return chunkMapPromise;
+}
+
+export async function loadBillDetail(billId) {
+  const chunkMap = await loadBillChunkMap();
+  const chunkIdx = chunkMap?.[billId];
+  if (chunkIdx === undefined || chunkIdx === null) {
+    return null;
+  }
+  if (!chunkPromises.has(chunkIdx)) {
+    const promise = fetchJson(`/data/bills/chunks/${chunkIdx}.json`).catch((err) => {
+      chunkPromises.delete(chunkIdx);
+      throw err;
+    });
+    chunkPromises.set(chunkIdx, promise);
+  }
+  const chunk = await chunkPromises.get(chunkIdx);
+  return chunk?.[billId] ?? null;
+}
