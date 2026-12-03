@@ -3094,3 +3094,30 @@ html[data-theme="dark"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ── 표결 명단 필터·CSV 내보내기 (CKCZ-91) ── */
+.vote-roster-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.vote-roster-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vote-roster-controls .field {
+  min-width: 130px;
+}
+
+.vote-roster-controls .field select {
+  min-height: 36px;
+  font-size: 13px;
+}
