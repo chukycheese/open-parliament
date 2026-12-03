@@ -55,6 +55,20 @@ npm run deploy       # next build && wrangler deploy
 - `/bills/<id>`처럼 슬래시 없는 URL은 307로 `/bills/<id>/`에 리다이렉트됩니다.
 - 로컬 프리뷰: `npm run preview` (wrangler dev)
 
+## 자동 배포 (GitHub Actions)
+
+웹 배포와 데이터 파이프라인은 실패 원인이 달라 워크플로를 나눠 둡니다.
+
+| 워크플로 | 트리거 | 하는 일 |
+| --- | --- | --- |
+| `deploy-web.yml` | `main` push (`web/**`, `export_json.py`, 워크플로 자체) · 수동 | R2의 DB로 `export_json.py` → `npm run build` → `wrangler deploy` |
+| `daily-pipeline.yml` | 매일 02:00 KST · 수동 | dlt 수집 → SQLite 동기화 → NIM 요약 백필(기본 200건, 3.5시간 예산) → DuckDB 마이그레이션 → DB 점검 → 내보내기 → 빌드 → 배포 → R2 업로드 |
+
+- `web/public/data/**`와 `web/data/{members,votes,stats}.json`은 git에 넣지 않으므로, 배포할 때마다 R2에서 DB(`bills_dlt.duckdb`, `bills.db`)를 받아 `export_json.py`로 데이터를 채웁니다.
+- `verify_db.py`가 요약 데이터가 빈 DB를 잡으면 R2 업로드·배포를 중단합니다 (라이브 데이터 보호).
+- 백필이 일부 실패해도 내보내기·배포·R2 업로드는 계속 진행되어 그날의 진행분이 남습니다. 실패율이 50%를 넘을 때만 job이 실패로 표시됩니다.
+- 필요한 시크릿: `ASSEMBLY_API_KEY`, `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `NVIDIA_RPM`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `R2_BUCKET`
+
 ## 데이터 흐름
 
 ```
