@@ -48,6 +48,19 @@ jobs:
         continue-on-error: true
         run: uv run --no-sync python verify_db.py
 
+      - name: Restore member photos from R2 (if exists)
+        if: steps.verify_db.outcome == 'success'
+        run: |
+          mkdir -p web/public
+          if web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/member-photos.tar.gz" --file member-photos.tar.gz --remote; then
+            tar -xzf member-photos.tar.gz -C web/public
+            rm -f member-photos.tar.gz
+            echo "Restored member photos: $(find web/public/members -maxdepth 1 -type f | wc -l) files"
+          else
+            rm -f member-photos.tar.gz
+            echo "No existing member photos archive in R2"
+          fi
+
       - name: Export JSON from R2 DB
         if: steps.verify_db.outcome == 'success'
         run: |
