@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
+import { billHref } from "@/lib/billPartition.mjs";
+import { loadBillsIndex } from "@/lib/billsClient";
 import useBookmarks from "@/components/useBookmarks";
 import {
   bookmarkCount,
@@ -62,9 +64,9 @@ function MemberCards({ members }) {
   );
 }
 
-function MatchedBills({ bills, keywords }) {
+function MatchedBills({ bills, billsError, keywords }) {
   const matches = useMemo(
-    () => filterBillsByKeywords(bills, keywords),
+    () => (bills ? filterBillsByKeywords(bills, keywords) : []),
     [bills, keywords],
   );
   const shown = matches.slice(0, MATCH_LIMIT);
@@ -73,6 +75,22 @@ function MatchedBills({ bills, keywords }) {
     return (
       <p className="subtle">
         키워드를 저장하면 태그·제목·요약에서 일치하는 최신 법안이 여기에 나옵니다.
+      </p>
+    );
+  }
+
+  if (billsError) {
+    return (
+      <div className="empty" role="status">
+        법안 목록을 불러오지 못했습니다. ({billsError})
+      </div>
+    );
+  }
+
+  if (bills === null) {
+    return (
+      <p className="subtle" role="status" aria-live="polite">
+        일치하는 법안을 찾는 중…
       </p>
     );
   }
@@ -94,6 +112,7 @@ function MatchedBills({ bills, keywords }) {
       </p>
       <ul className="bill-list">
         {shown.map((bill) => {
+          const href = billHref(bill);
           const matchedTags = (bill.tags ?? []).filter((tag) =>
             keywords.some((keyword) =>
               tag.toLowerCase().includes(String(keyword.q).toLowerCase()),
@@ -102,7 +121,7 @@ function MatchedBills({ bills, keywords }) {
           return (
             <li className="card" key={bill.bill_id}>
               <h2 className="card-title">
-                <a href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</a>
+                <a href={href}>{bill.bill_name}</a>
               </h2>
               <div className="badges">
                 <span className="badge">{formatDate(bill.propose_date)} 발의</span>
@@ -118,7 +137,7 @@ function MatchedBills({ bills, keywords }) {
               </div>
               <p className="summary">{bill.one_line_summary}</p>
               <div className="card-footer">
-                <a href={`/bills/${bill.bill_id}/`}>상세 보기 →</a>
+                <a href={href}>상세 보기 →</a>
               </div>
             </li>
           );
@@ -128,14 +147,31 @@ function MatchedBills({ bills, keywords }) {
   );
 }
 
-export default function BookmarksView({ bills }) {
+export default function BookmarksView() {
   const bookmarks = useBookmarks();
   const [confirming, setConfirming] = useState(false);
+  const [bills, setBills] = useState(null);
+  const [billsError, setBillsError] = useState(null);
 
   const loading = bookmarks === null;
   const members = bookmarks?.members ?? [];
   const keywords = bookmarks?.keywords ?? [];
   const total = bookmarks ? bookmarkCount(bookmarks) : 0;
+
+  useEffect(() => {
+    if (keywords.length === 0 || bills !== null) return;
+    let cancelled = false;
+    loadBillsIndex()
+      .then((data) => {
+        if (!cancelled) setBills(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (!cancelled) setBillsError(err?.message || "불러오기 오류");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [keywords.length, bills]);
 
   if (loading) {
     return (
@@ -228,7 +264,7 @@ export default function BookmarksView({ bills }) {
 
       <section className="section">
         <h2>저장한 키워드로 본 최신 법안</h2>
-        <MatchedBills bills={bills} keywords={keywords} />
+        <MatchedBills bills={bills} billsError={billsError} keywords={keywords} />
       </section>
     </div>
   );

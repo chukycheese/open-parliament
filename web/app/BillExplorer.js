@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { billsToCsv, buildCsvFilename, downloadCsv } from "@/lib/csv";
+import { billHref } from "@/lib/billPartition.mjs";
+import { loadBillsIndex } from "@/lib/billsClient";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
+
+const PAGE_SIZE = 30;
 
 function statusOf(bill) {
   const result = bill.proc_result || "";
@@ -16,13 +20,42 @@ function statusOf(bill) {
   return { label: "계류", tone: "vote-absent" };
 }
 
-export default function BillExplorer({ bills }) {
+export default function BillExplorer({
+  initialBills = [],
+  totalCount = initialBills.length,
+  initialProposers = ["전체"],
+}) {
   const [query, setQuery] = useState("");
   const [proposer, setProposer] = useState("전체");
+  const [page, setPage] = useState(1);
   const [announce, setAnnounce] = useState("");
+  const [allBills, setAllBills] = useState(null);
+  const [indexLoading, setIndexLoading] = useState(true);
+  const [indexError, setIndexError] = useState(null);
+  const toolbarRef = useRef(null);
+
   const bookmarks = useBookmarks();
   const trimmedQuery = query.trim();
-  const querySaved = bookmarks && trimmedQuery ? isKeywordBookmarked(bookmarks, trimmedQuery) : false;
+  const querySaved =
+    bookmarks && trimmedQuery ? isKeywordBookmarked(bookmarks, trimmedQuery) : false;
+
+  useEffect(() => {
+    let cancelled = false;
+    loadBillsIndex()
+      .then((data) => {
+        if (cancelled) return;
+        setAllBills(Array.isArray(data) ? data : []);
+        setIndexLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setIndexError(err?.message || "전체 목록을 불러오지 못했습니다.");
+        setIndexLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function handleSaveQuery() {
     if (!trimmedQuery) return;
@@ -35,13 +68,16 @@ export default function BillExplorer({ bills }) {
   }
 
   const proposers = useMemo(() => {
-    const unique = new Set(bills.map((bill) => bill.proposer).filter(Boolean));
+    if (!allBills) return initialProposers;
+    const unique = new Set(allBills.map((bill) => bill.proposer).filter(Boolean));
     return ["전체", ...Array.from(unique).sort((a, b) => a.localeCompare(b, "ko"))];
-  }, [bills]);
+  }, [allBills, initialProposers]);
+
+  const activeBills = allBills ?? initialBills;
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return bills.filter((bill) => {
+    return activeBills.filter((bill) => {
       if (proposer !== "전체" && bill.proposer !== proposer) return false;
       if (!needle) return true;
       const haystack = [
@@ -49,30 +85,48 @@ export default function BillExplorer({ bills }) {
         bill.one_line_summary,
         bill.proposer,
         ...(bill.tags ?? []),
-        ...(bill.key_points ?? []),
       ]
         .join(" ")
         .toLowerCase();
       return haystack.includes(needle);
     });
-  }, [bills, query, proposer]);
+  }, [activeBills, query, proposer]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageBills = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, currentPage]);
+
+  const displayCount =
+    !allBills && !trimmedQuery && proposer === "전체" ? totalCount : filtered.length;
+
+  function goToPage(nextPage) {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    toolbarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function handleExportCsv() {
-    if (filtered.length === 0) return;
+    if (indexLoading || filtered.length === 0) return;
     downloadCsv(billsToCsv(filtered), buildCsvFilename());
     setAnnounce(`필터된 법안 ${filtered.length}건을 CSV 파일로 다운로드했습니다.`);
   }
 
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar" ref={toolbarRef}>
         <div className="field">
           <label htmlFor="bill-search">검색</label>
           <input
             id="bill-search"
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
             placeholder="법안명, 의원명, 키워드"
             autoComplete="off"
           />
@@ -100,7 +154,10 @@ export default function BillExplorer({ bills }) {
           <select
             id="bill-proposer"
             value={proposer}
-            onChange={(event) => setProposer(event.target.value)}
+            onChange={(event) => {
+              setProposer(event.target.value);
+              setPage(1);
+            }}
           >
             {proposers.map((name) => (
               <option key={name} value={name}>
@@ -113,17 +170,19 @@ export default function BillExplorer({ bills }) {
 
       <div className="bills-result-bar">
         <p className="result-count" role="status" aria-live="polite">
-          {filtered.length}건
+          {displayCount.toLocaleString("ko-KR")}건
+          {indexLoading ? " · 전체 목록 불러오는 중…" : null}
+          {indexError ? ` · ${indexError}` : null}
         </p>
         <button
           type="button"
           className="csv-download-btn"
           onClick={handleExportCsv}
-          disabled={filtered.length === 0}
-          aria-label={`필터된 법안 ${filtered.length}건 CSV 다운로드`}
+          disabled={indexLoading || filtered.length === 0}
+          aria-label={`필터된 법안 ${displayCount}건 CSV 다운로드`}
         >
           <Download size={14} aria-hidden="true" />
-          CSV 다운로드 ({filtered.length}건)
+          CSV 다운로드 ({displayCount.toLocaleString("ko-KR")}건)
         </button>
       </div>
       <span className="sr-only" role="status" aria-live="polite">
@@ -142,6 +201,7 @@ export default function BillExplorer({ bills }) {
               onClick={() => {
                 setQuery("");
                 setProposer("전체");
+                setPage(1);
               }}
             >
               필터 초기화
@@ -149,88 +209,79 @@ export default function BillExplorer({ bills }) {
           )}
         </div>
       ) : (
-        <ul className="bill-list">
-          {filtered.map((bill) => (
-            <li key={bill.bill_id} className="card">
-              <h2 className="card-title">
-                <a href={`/bills/${bill.bill_id}/`}>{bill.bill_name}</a>
-              </h2>
+        <>
+          <ul className="bill-list">
+            {pageBills.map((bill) => {
+              const href = billHref(bill);
+              const status = statusOf(bill);
+              return (
+                <li key={bill.bill_id} className="card">
+                  <h2 className="card-title">
+                    <a href={href}>{bill.bill_name}</a>
+                  </h2>
 
-              <div className="badges">
-                {(() => {
-                  const status = statusOf(bill);
-                  return (
+                  <div className="badges">
                     <span className={`badge vote-badge ${status.tone}`}>
                       {status.label}
                       {bill.proc_result && bill.proc_dt
                         ? ` · ${formatDate(bill.proc_dt)}`
                         : ""}
                     </span>
-                  );
-                })()}
-                <span className="badge">{formatDate(bill.propose_date)} 발의</span>
-                <span className="badge">{bill.proposer}</span>
-                {bill.bill_no ? (
-                  <span className="badge">의안번호 {bill.bill_no}</span>
-                ) : null}
-              </div>
-
-              <p className="summary">{bill.one_line_summary}</p>
-
-              <details className="details">
-                <summary>세부 분석 보기</summary>
-                <div className="details-body">
-                  <div className="impact-grid">
-                    <div className="panel">
-                      <h4>시민 영향</h4>
-                      <p>{bill.stakeholder_citizens || "정보 없음"}</p>
-                    </div>
-                    <div className="panel">
-                      <h4>산업 영향</h4>
-                      <p>{bill.stakeholder_industry || "정보 없음"}</p>
-                    </div>
+                    <span className="badge">{formatDate(bill.propose_date)} 발의</span>
+                    <span className="badge">{bill.proposer}</span>
+                    {bill.bill_no ? (
+                      <span className="badge">의안번호 {bill.bill_no}</span>
+                    ) : null}
                   </div>
 
-                  {bill.key_points?.length ? (
-                    <div>
-                      <h4 className="block-title">주요 골자</h4>
-                      <ul className="bullets">
-                        {bill.key_points.map((point) => (
-                          <li key={point}>{point}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-
-                  {bill.issues_and_debates ? (
-                    <div className="panel panel-accent">
-                      <h4>쟁점</h4>
-                      <p>{bill.issues_and_debates}</p>
-                    </div>
-                  ) : null}
+                  <p className="summary">{bill.one_line_summary}</p>
 
                   {bill.tags?.length ? (
                     <TagBookmarkList tags={bill.tags} />
                   ) : null}
-                </div>
-              </details>
 
-              <div className="card-footer">
-                <a href={`/bills/${bill.bill_id}/`}>상세 보기 →</a>
-                {bill.detail_link ? (
-                  <a
-                    href={bill.detail_link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="subtle"
-                  >
-                    국회 원문 ↗
-                  </a>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+                  <div className="card-footer">
+                    <a href={href}>상세 보기 →</a>
+                    {bill.detail_link ? (
+                      <a
+                        href={bill.detail_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="subtle"
+                      >
+                        국회 원문 ↗
+                      </a>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {totalPages > 1 ? (
+            <nav className="pagination" aria-label="법안 목록 페이지">
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+              >
+                ← 이전
+              </button>
+              <span className="pagination-info" aria-live="polite">
+                {currentPage} / {totalPages} 페이지
+              </span>
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+              >
+                다음 →
+              </button>
+            </nav>
+          ) : null}
+        </>
       )}
     </>
   );

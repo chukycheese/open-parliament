@@ -1,12 +1,19 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllBills, getMeta } from "@/lib/data";
+import {
+  getAllBills,
+  getAllProposers,
+  getBillListPreview,
+  getMeta,
+} from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import BillExplorer from "./BillExplorer";
 
 export default function HomePage() {
   const bills = getAllBills();
   const meta = getMeta(bills);
+  const initialBills = getBillListPreview(30);
+  const initialProposers = getAllProposers();
 
   return (
     <>
@@ -36,7 +43,11 @@ export default function HomePage() {
           <span>출처 국회 의안정보시스템</span>
         </div>
 
-        <BillExplorer bills={bills} />
+        <BillExplorer
+          initialBills={initialBills}
+          totalCount={meta.count}
+          initialProposers={initialProposers}
+        />
       </main>
 
       <SiteFooter />
