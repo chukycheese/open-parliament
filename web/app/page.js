@@ -1,5 +1,6 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import StaleDataBanner from "@/components/StaleDataBanner";
 import {
   getAllBills,
   getBillFilterOptions,
@@ -42,6 +43,8 @@ export default function HomePage() {
           ) : null}
           <span>출처 국회 의안정보시스템</span>
         </div>
+
+        <StaleDataBanner updated={meta.updated} />
 
         <BillExplorer
           initialBills={initialBills}

@@ -3121,3 +3121,32 @@ html[data-theme="dark"] {
   min-height: 36px;
   font-size: 13px;
 }
+
+/* ── 데이터 갱신 지연 배너 (CKCZ-92) ── */
+.stale-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-probe-border);
+  border-radius: var(--radius);
+  background: var(--tone-probe-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stale-banner-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--tone-probe);
+}
+
+.stale-banner-text {
+  margin: 0;
+}
+
+.stale-banner-text strong {
+  color: var(--tone-probe);
+}
