@@ -40,18 +40,18 @@ jobs:
 
       - name: Download DB from R2 (if exists)
         run: |
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || echo "No existing DuckDB in R2"
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || echo "No existing SQLite in R2"
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || { rm -f bills_dlt.duckdb; echo "No existing DuckDB in R2"; }
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite in R2"; }
 
       - name: Verify DB
         id: verify_db
         continue-on-error: true
-        run: uv run python verify_db.py
+        run: uv run --no-sync python verify_db.py
 
       - name: Export JSON from R2 DB
         if: steps.verify_db.outcome == 'success'
         run: |
-          uv run python export_json.py
+          uv run --no-sync python export_json.py
           echo "- Data source: R2 DB (verify_db passed)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Warn fallback to repo data

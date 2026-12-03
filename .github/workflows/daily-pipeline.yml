@@ -68,14 +68,14 @@ jobs:
 
       - name: Download DB from R2 (if exists)
         run: |
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || echo "No existing DuckDB, starting fresh"
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || echo "No existing SQLite, starting fresh"
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || { rm -f bills_dlt.duckdb; echo "No existing DuckDB, starting fresh"; }
+          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite, starting fresh"; }
 
       - name: Collect (dlt -> DuckDB)
-        run: uv run python dlt_collect.py
+        run: uv run --no-sync python dlt_collect.py
 
       - name: Sync DuckDB -> SQLite
-        run: uv run python sync_duckdb_to_sqlite.py
+        run: uv run --no-sync python sync_duckdb_to_sqlite.py
 
       - name: Backfill (summarize pending)
         id: backfill
@@ -85,25 +85,25 @@ jobs:
           WORKERS="${{ inputs.workers || '4' }}"
           MAX_SECONDS="${{ inputs.max_seconds || '12600' }}"
           CHECKPOINT_EVERY="${{ inputs.checkpoint_every || '500' }}"
-          uv run python backfill.py run \
+          uv run --no-sync python backfill.py run \
             --limit "$LIMIT" \
             --workers "$WORKERS" \
             --max-seconds "$MAX_SECONDS" \
             --checkpoint-every "$CHECKPOINT_EVERY" \
-            --checkpoint-cmd 'uv run python migrate_to_duckdb.py && uv run python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
+            --checkpoint-cmd 'uv run --no-sync python migrate_to_duckdb.py && uv run --no-sync python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
 
       - name: Retry failed
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run python backfill.py retry-failed
+        run: uv run --no-sync python backfill.py retry-failed
 
       - name: Migrate SQLite -> DuckDB
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run python migrate_to_duckdb.py
+        run: uv run --no-sync python migrate_to_duckdb.py
 
       - name: Verify DB
         id: verify_db
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
-        run: uv run python verify_db.py
+        run: uv run --no-sync python verify_db.py
 
       - name: Upload DB to R2
         if: ${{ !cancelled() && steps.verify_db.outcome == 'success' }}
