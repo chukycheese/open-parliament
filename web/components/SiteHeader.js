@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import useBookmarks from "./useBookmarks";
 import { bookmarkCount } from "@/lib/bookmarks";
+import {
+  THEME_STORAGE_KEY,
+  applyThemeToDocument,
+  computeNextTheme,
+  readStoredTheme,
+  resolveTheme,
+  writeStoredTheme,
+} from "@/lib/theme";
 
 // 브랜드 마크 — 국회의사당 청록색 돔 (public/icon.svg 와 같은 도형)
 function BrandMark() {
@@ -35,18 +44,43 @@ export default function SiteHeader() {
   const badgeCount = savedCount > 99 ? "99+" : String(savedCount);
 
   useEffect(() => {
-    const stored = localStorage.getItem("theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const initial = stored || (prefersDark ? "dark" : "light");
-    setTheme(initial);
-    document.documentElement.setAttribute("data-theme", initial);
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncFromEnv = () => {
+      const stored = readStoredTheme();
+      applyThemeToDocument(stored);
+      setTheme(resolveTheme(stored, mediaQuery.matches));
+    };
+
+    syncFromEnv();
+
+    const handleMediaChange = (event) => {
+      const stored = readStoredTheme();
+      if (!stored) {
+        applyThemeToDocument(null);
+        setTheme(resolveTheme(null, event.matches));
+      }
+    };
+
+    const handleStorage = (event) => {
+      if (event.key === null || event.key === THEME_STORAGE_KEY) {
+        syncFromEnv();
+      }
+    };
+
+    mediaQuery.addEventListener("change", handleMediaChange);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      mediaQuery.removeEventListener("change", handleMediaChange);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, []);
 
   function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("theme", next);
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = computeNextTheme(readStoredTheme(), prefersDark);
+    writeStoredTheme(next.stored);
+    applyThemeToDocument(next.stored);
+    setTheme(next.resolved);
   }
 
   return (
@@ -83,9 +117,15 @@ export default function SiteHeader() {
           type="button"
           className="theme-toggle"
           onClick={toggleTheme}
+          aria-pressed={theme === "dark"}
           aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+          title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
         >
-          {theme === "dark" ? "☀️" : "🌙"}
+          {theme === "dark" ? (
+            <Sun size={16} aria-hidden="true" />
+          ) : (
+            <Moon size={16} aria-hidden="true" />
+          )}
         </button>
         <span className="brand-sub">22대 국회</span>
       </div>
