@@ -3,9 +3,12 @@ import path from "node:path";
 import {
   CHUNK_SIZE,
   STATIC_BILL_LIMIT,
+  buildPartyLookup,
+  resolveProposerParty,
   selectStaticBillIds,
   toIndexEntry,
 } from "./billPartition.mjs";
+import { buildFilterOptions } from "./billFilter.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
@@ -86,14 +89,29 @@ export function getStaticBills() {
 export function getBillListPreview(limit = 30) {
   const bills = getAllBills();
   const staticIds = getStaticBillIds();
+  const partyLookup = buildPartyLookup(getAllMembers());
   return bills
     .slice(0, Math.max(0, limit))
     .map((bill, idx) =>
-      toIndexEntry(bill, Math.floor(idx / CHUNK_SIZE), staticIds.has(bill.bill_id)),
+      toIndexEntry(
+        bill,
+        Math.floor(idx / CHUNK_SIZE),
+        staticIds.has(bill.bill_id),
+        partyLookup,
+      ),
     );
 }
 
 export function getAllProposers() {
   const unique = new Set(getAllBills().map((bill) => bill.proposer).filter(Boolean));
   return ["전체", ...Array.from(unique).sort((a, b) => a.localeCompare(b, "ko"))];
+}
+
+export function getBillFilterOptions() {
+  const partyLookup = buildPartyLookup(getAllMembers());
+  const bills = getAllBills().map((bill) => ({
+    ...bill,
+    proposer_party: resolveProposerParty(bill, partyLookup),
+  }));
+  return buildFilterOptions(bills);
 }

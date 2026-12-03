@@ -3039,3 +3039,58 @@ html[data-theme="dark"] {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── 법안 목록 확장 필터 (CKCZ-90) ── */
+.toolbar.toolbar-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.filter-grid .field select {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.bills-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-reset-inline {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.filter-reset-inline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-reset-inline:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

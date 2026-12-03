@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   CHUNK_SIZE,
   STATIC_BILL_LIMIT,
+  buildPartyLookup,
   selectStaticBillIds,
   toIndexEntry,
 } from "../lib/billPartition.mjs";
@@ -41,6 +42,8 @@ function main() {
     (b.propose_date || "").localeCompare(a.propose_date || ""),
   );
   const votes = readJson(path.join(DATA_DIR, "votes.json"), []);
+  const members = readJson(path.join(DATA_DIR, "members.json"), []);
+  const partyLookup = buildPartyLookup(members);
   const staticIds = selectStaticBillIds(bills, votes, STATIC_BILL_LIMIT);
 
   fs.rmSync(CHUNKS_DIR, { recursive: true, force: true });
@@ -57,7 +60,9 @@ function main() {
     for (const bill of slice) {
       chunkPayload[bill.bill_id] = bill;
       chunkMap[bill.bill_id] = chunkIndex;
-      indexEntries.push(toIndexEntry(bill, chunkIndex, staticIds.has(bill.bill_id)));
+      indexEntries.push(
+        toIndexEntry(bill, chunkIndex, staticIds.has(bill.bill_id), partyLookup),
+      );
     }
     fs.writeFileSync(
       path.join(CHUNKS_DIR, `${chunkIndex}.json`),
