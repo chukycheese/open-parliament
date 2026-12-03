@@ -19,14 +19,42 @@ export function selectStaticBillIds(bills, votes = [], limit = STATIC_BILL_LIMIT
 }
 
 /**
+ * Build a Map of member Korean name (`hg_nm`) to party name (`poly_nm`).
+ */
+export function buildPartyLookup(members = []) {
+  const map = new Map();
+  for (const member of members ?? []) {
+    if (member?.hg_nm && member?.poly_nm && !map.has(member.hg_nm)) {
+      map.set(member.hg_nm, member.poly_nm);
+    }
+  }
+  return map;
+}
+
+/**
+ * Resolve lead proposer party from explicit bill field or member lookup.
+ */
+export function resolveProposerParty(bill, partyLookup = null) {
+  if (bill?.proposer_party) return bill.proposer_party;
+  if (!partyLookup || !bill?.proposer) return null;
+  const match = String(bill.proposer)
+    .trim()
+    .match(/^([가-힣]{2,6}?)(?:\s*의원|[ㆍ·])/);
+  if (!match) return null;
+  return partyLookup.get(match[1]) ?? null;
+}
+
+/**
  * Project a full bill record into a compact index entry for list, search, bookmarks, and CSV export.
  */
-export function toIndexEntry(bill, chunkIndex, isStatic) {
+export function toIndexEntry(bill, chunkIndex, isStatic, partyLookup = null) {
   return {
     bill_id: bill.bill_id,
     bill_no: bill.bill_no ?? null,
     bill_name: bill.bill_name ?? "",
     proposer: bill.proposer ?? "",
+    proposer_party: resolveProposerParty(bill, partyLookup),
+    committee: bill.committee ?? null,
     propose_date: bill.propose_date ?? "",
     proc_result: bill.proc_result ?? null,
     proc_dt: bill.proc_dt ?? null,

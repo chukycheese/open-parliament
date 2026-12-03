@@ -5,6 +5,12 @@ import { Download } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { billsToCsv, buildCsvFilename, downloadCsv } from "@/lib/csv";
 import { billHref } from "@/lib/billPartition.mjs";
+import {
+  PROC_STATUS_OPTIONS,
+  SORT_OPTIONS,
+  buildFilterOptions,
+  filterAndSortBills,
+} from "@/lib/billFilter.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
@@ -23,10 +29,15 @@ function statusOf(bill) {
 export default function BillExplorer({
   initialBills = [],
   totalCount = initialBills.length,
+  initialFilters = null,
   initialProposers = ["전체"],
 }) {
   const [query, setQuery] = useState("");
   const [proposer, setProposer] = useState("전체");
+  const [committee, setCommittee] = useState("전체");
+  const [party, setParty] = useState("전체");
+  const [procStatus, setProcStatus] = useState("전체");
+  const [sortBy, setSortBy] = useState("propose_desc");
   const [page, setPage] = useState(1);
   const [announce, setAnnounce] = useState("");
   const [allBills, setAllBills] = useState(null);
@@ -67,30 +78,30 @@ export default function BillExplorer({
     );
   }
 
-  const proposers = useMemo(() => {
-    if (!allBills) return initialProposers;
-    const unique = new Set(allBills.map((bill) => bill.proposer).filter(Boolean));
-    return ["전체", ...Array.from(unique).sort((a, b) => a.localeCompare(b, "ko"))];
-  }, [allBills, initialProposers]);
+  const filterOptions = useMemo(() => {
+    if (allBills) return buildFilterOptions(allBills);
+    if (initialFilters) return initialFilters;
+    return {
+      proposers: initialProposers,
+      committees: ["전체"],
+      parties: ["전체"],
+    };
+  }, [allBills, initialFilters, initialProposers]);
 
   const activeBills = allBills ?? initialBills;
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return activeBills.filter((bill) => {
-      if (proposer !== "전체" && bill.proposer !== proposer) return false;
-      if (!needle) return true;
-      const haystack = [
-        bill.bill_name,
-        bill.one_line_summary,
-        bill.proposer,
-        ...(bill.tags ?? []),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(needle);
-    });
-  }, [activeBills, query, proposer]);
+  const filtered = useMemo(
+    () =>
+      filterAndSortBills(activeBills, {
+        query,
+        proposer,
+        committee,
+        party,
+        procStatus,
+        sortBy,
+      }),
+    [activeBills, query, proposer, committee, party, procStatus, sortBy],
+  );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -99,8 +110,25 @@ export default function BillExplorer({
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, currentPage]);
 
-  const displayCount =
-    !allBills && !trimmedQuery && proposer === "전체" ? totalCount : filtered.length;
+  const hasActiveFilters =
+    Boolean(trimmedQuery) ||
+    proposer !== "전체" ||
+    committee !== "전체" ||
+    party !== "전체" ||
+    procStatus !== "전체";
+
+  const displayCount = !allBills && !hasActiveFilters ? totalCount : filtered.length;
+
+  function resetFilters() {
+    setQuery("");
+    setProposer("전체");
+    setCommittee("전체");
+    setParty("전체");
+    setProcStatus("전체");
+    setSortBy("propose_desc");
+    setPage(1);
+    setAnnounce("검색어와 필터를 초기화했습니다.");
+  }
 
   function goToPage(nextPage) {
     const clamped = Math.max(1, Math.min(totalPages, nextPage));
@@ -116,7 +144,7 @@ export default function BillExplorer({
 
   return (
     <>
-      <div className="toolbar" ref={toolbarRef}>
+      <div className="toolbar toolbar-stacked" ref={toolbarRef}>
         <div className="field">
           <label htmlFor="bill-search">검색</label>
           <input
@@ -127,7 +155,7 @@ export default function BillExplorer({
               setQuery(event.target.value);
               setPage(1);
             }}
-            placeholder="법안명, 의원명, 키워드"
+            placeholder="법안명, 의원명, 상임위, 정당, 키워드"
             autoComplete="off"
           />
           {trimmedQuery ? (
@@ -149,22 +177,92 @@ export default function BillExplorer({
             </div>
           ) : null}
         </div>
-        <div className="field">
-          <label htmlFor="bill-proposer">발의자</label>
-          <select
-            id="bill-proposer"
-            value={proposer}
-            onChange={(event) => {
-              setProposer(event.target.value);
-              setPage(1);
-            }}
-          >
-            {proposers.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+        <div className="filter-grid">
+          <div className="field">
+            <label htmlFor="bill-committee">상임위</label>
+            <select
+              id="bill-committee"
+              value={committee}
+              onChange={(event) => {
+                setCommittee(event.target.value);
+                setPage(1);
+              }}
+            >
+              {filterOptions.committees.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="bill-proc-status">처리결과</label>
+            <select
+              id="bill-proc-status"
+              value={procStatus}
+              onChange={(event) => {
+                setProcStatus(event.target.value);
+                setPage(1);
+              }}
+            >
+              {PROC_STATUS_OPTIONS.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="bill-party">정당</label>
+            <select
+              id="bill-party"
+              value={party}
+              onChange={(event) => {
+                setParty(event.target.value);
+                setPage(1);
+              }}
+            >
+              {filterOptions.parties.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="bill-proposer">발의자</label>
+            <select
+              id="bill-proposer"
+              value={proposer}
+              onChange={(event) => {
+                setProposer(event.target.value);
+                setPage(1);
+              }}
+            >
+              {filterOptions.proposers.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="bill-sort">정렬</label>
+            <select
+              id="bill-sort"
+              value={sortBy}
+              onChange={(event) => {
+                setSortBy(event.target.value);
+                setPage(1);
+              }}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -174,16 +272,27 @@ export default function BillExplorer({
           {indexLoading ? " · 전체 목록 불러오는 중…" : null}
           {indexError ? ` · ${indexError}` : null}
         </p>
-        <button
-          type="button"
-          className="csv-download-btn"
-          onClick={handleExportCsv}
-          disabled={indexLoading || filtered.length === 0}
-          aria-label={`필터된 법안 ${displayCount}건 CSV 다운로드`}
-        >
-          <Download size={14} aria-hidden="true" />
-          CSV 다운로드 ({displayCount.toLocaleString("ko-KR")}건)
-        </button>
+        <div className="bills-result-actions">
+          {hasActiveFilters || sortBy !== "propose_desc" ? (
+            <button
+              type="button"
+              className="filter-reset-inline"
+              onClick={resetFilters}
+            >
+              필터 초기화
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="csv-download-btn"
+            onClick={handleExportCsv}
+            disabled={indexLoading || filtered.length === 0}
+            aria-label={`필터된 법안 ${displayCount}건 CSV 다운로드`}
+          >
+            <Download size={14} aria-hidden="true" />
+            CSV 다운로드 ({displayCount.toLocaleString("ko-KR")}건)
+          </button>
+        </div>
       </div>
       <span className="sr-only" role="status" aria-live="polite">
         {announce}
@@ -193,16 +302,12 @@ export default function BillExplorer({
         <div className="empty" role="status" aria-live="polite">
           조건에 맞는 법안이 없습니다.
           <br />
-          검색어를 바꾸거나 발의자 필터를 초기화해 보세요.
-          {(query || proposer !== "전체") && (
+          검색어를 바꾸거나 필터를 초기화해 보세요.
+          {hasActiveFilters && (
             <button
               type="button"
               className="empty-reset"
-              onClick={() => {
-                setQuery("");
-                setProposer("전체");
-                setPage(1);
-              }}
+              onClick={resetFilters}
             >
               필터 초기화
             </button>
@@ -229,6 +334,12 @@ export default function BillExplorer({
                     </span>
                     <span className="badge">{formatDate(bill.propose_date)} 발의</span>
                     <span className="badge">{bill.proposer}</span>
+                    {bill.proposer_party ? (
+                      <span className="badge">{bill.proposer_party}</span>
+                    ) : null}
+                    {bill.committee ? (
+                      <span className="badge">{bill.committee}</span>
+                    ) : null}
                     {bill.bill_no ? (
                       <span className="badge">의안번호 {bill.bill_no}</span>
                     ) : null}

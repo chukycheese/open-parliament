@@ -2,7 +2,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
   getAllBills,
-  getAllProposers,
+  getBillFilterOptions,
   getBillListPreview,
   getMeta,
 } from "@/lib/data";
@@ -13,7 +13,7 @@ export default function HomePage() {
   const bills = getAllBills();
   const meta = getMeta(bills);
   const initialBills = getBillListPreview(30);
-  const initialProposers = getAllProposers();
+  const initialFilters = getBillFilterOptions();
 
   return (
     <>
@@ -46,7 +46,7 @@ export default function HomePage() {
         <BillExplorer
           initialBills={initialBills}
           totalCount={meta.count}
-          initialProposers={initialProposers}
+          initialFilters={initialFilters}
         />
       </main>
 

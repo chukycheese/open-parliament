@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   billHref,
+  buildPartyLookup,
+  resolveProposerParty,
   selectStaticBillIds,
   toIndexEntry,
 } from "./billPartition.mjs";
@@ -28,7 +30,8 @@ describe("billPartition helpers", () => {
       bill_id: "PRC_123",
       bill_no: "2201234",
       bill_name: "테스트 법률안",
-      proposer: "홍길동",
+      proposer: "홍길동의원 등 10인",
+      committee: "법제사법위원회",
       propose_date: "2026-11-15",
       proc_result: "원안가결",
       proc_dt: "2026-11-20",
@@ -42,12 +45,15 @@ describe("billPartition helpers", () => {
       committee_meetings: [{ nm: "소위", dt: "2026-11-18", rslt: "의결" }],
     };
 
-    const entry = toIndexEntry(fullBill, 3, false);
+    const partyLookup = buildPartyLookup([{ hg_nm: "홍길동", poly_nm: "더불어민주당" }]);
+    const entry = toIndexEntry(fullBill, 3, false, partyLookup);
     assert.deepEqual(entry, {
       bill_id: "PRC_123",
       bill_no: "2201234",
       bill_name: "테스트 법률안",
-      proposer: "홍길동",
+      proposer: "홍길동의원 등 10인",
+      proposer_party: "더불어민주당",
+      committee: "법제사법위원회",
       propose_date: "2026-11-15",
       proc_result: "원안가결",
       proc_dt: "2026-11-20",
@@ -57,6 +63,10 @@ describe("billPartition helpers", () => {
       c: 3,
       s: 0,
     });
+    assert.equal(
+      resolveProposerParty({ proposer: "홍길동ㆍ김철수의원 등 12인" }, partyLookup),
+      "더불어민주당",
+    );
     assert.equal("key_points" in entry, false);
     assert.equal("stakeholder_citizens" in entry, false);
     assert.equal("committee_meetings" in entry, false);
