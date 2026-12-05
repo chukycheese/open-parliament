@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { partyColor } from "@/lib/parties";
 import { statusTone } from "@/lib/trialConstants";
+import { participationOf } from "@/lib/voteParticipation.mjs";
 
 const ALL_PARTIES = "전체";
 const NO_MEMBERS = [];
@@ -38,6 +39,7 @@ function groupByParty(list) {
 function MemberChip({ member, trialInfo }) {
   const departed = member.status === "이탈";
   const info = trialInfo[member.hg_nm];
+  const participation = participationOf(member);
   return (
     <a
       href={`/members/${member.mona_cd}/`}
@@ -60,6 +62,14 @@ function MemberChip({ member, trialInfo }) {
         {info ? (
           <span className={`member-trial-badge status-${statusTone(info.group)}`}>
             수사·재판 {info.count}건 · {info.group}
+          </span>
+        ) : null}
+        {!departed && participation && participation.total ? (
+          <span
+            className="member-chip-vote"
+            title={`수집된 본회의 표결 ${participation.total}건 중 ${participation.cast}건 참여, 불참 ${participation.absent}건`}
+          >
+            참여 {participation.rate}% <em>· 불참 {participation.absent}</em>
           </span>
         ) : null}
       </span>

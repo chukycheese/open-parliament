@@ -984,6 +984,7 @@ html[data-theme="dark"] .brand-mark {
 
 .member-chip-photo {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   border-left-width: 4px;
@@ -3541,4 +3542,195 @@ html[data-theme="dark"] {
 
 .stale-banner-text strong {
   color: var(--tone-probe);
+}
+
+/* ── 본회의 표결 참여율 (이슈 #24) ── */
+.vp-block {
+  margin-top: 4px;
+}
+
+.vp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+
+.vp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.vp-card-name {
+  font-size: 20px;
+  word-break: keep-all;
+}
+
+.vp-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin: 6px 0 0;
+}
+
+.vp-column {
+  min-width: 0;
+}
+
+.vp-subtitle {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.vp-party-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.vp-party {
+  display: grid;
+  grid-template-columns: 8px auto minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.vp-party-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vp-party-name .subtle {
+  font-weight: 500;
+  font-size: 11.5px;
+}
+
+.vp-party-bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.vp-party-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--status-alternative);
+}
+
+.vp-party-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.vp-party-rate {
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-party-count {
+  font-size: 11px;
+}
+
+.vp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.vp-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.vp-chip:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.vp-chip em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.vp-table td.num,
+.vp-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vp-table td:first-child {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 의원 목록 칩 — 표결 참여 한 줄 */
+.member-chip-vote {
+  /* 사진·이름 줄 아래로 한 줄을 다 쓰게 한다 (좁은 칩에서 숫자가 잘리지 않도록) */
+  flex: 0 0 100%;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member-chip-vote em {
+  font-style: normal;
+  color: var(--text-faint);
+}
+
+@media (max-width: 860px) {
+  .vp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vp-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .vp-party-count {
+    display: none;
+  }
+
+  .vp-card-name {
+    font-size: 18px;
+  }
 }

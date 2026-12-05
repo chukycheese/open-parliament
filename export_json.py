@@ -3,7 +3,7 @@
 
 생성물:
 - bills.json            요약된 법안 목록
-- members.json          의원 목록 + 표결 참여 집계
+- members.json          의원 목록 + 표결 집계 + 표결 참여율(vote_participation)
 - votes.json            표결 의안 목록 (집계 포함)
 - votes/{bill_id}.json  의안별 표결 명단
 - members/{mona_cd}.json 의원별 표결 이력
@@ -365,6 +365,16 @@ def export_members_and_votes():
     for m in members:
         mona_cd = m["mona_cd"]
         counts = {k: tally[mona_cd].get(k, 0) for k in RESULTS}
+        # 본회의 표결 참여율 (이슈 #24) — 찬성·반대·기권은 참여, 불참은 불참.
+        # 분모는 그 의원이 명단에 오른 표결 수(임기 중 이탈 전 표결은 제외된다).
+        vote_total = sum(counts[k] for k in RESULTS)
+        participated = sum(counts[k] for k in CAST_RESULTS)
+        vote_participation = {
+            "total": vote_total,
+            "cast": participated,
+            "absent": counts["불참"],
+            "rate": round(participated / vote_total * 1000) / 10 if vote_total else None,
+        }
         propose_counts = {
             "대표발의": proposer_tally[mona_cd].get("대표발의", 0),
             "공동발의": proposer_tally[mona_cd].get("공동발의", 0),
@@ -402,6 +412,7 @@ def export_members_and_votes():
             **m,
             "vote_counts": counts,
             "vote_total": sum(counts.values()),
+            "vote_participation": vote_participation,
             "propose_counts": propose_counts,
             "party_line": line,
             "partner_total": len(partner_counts[mona_cd]),
@@ -424,6 +435,7 @@ def export_members_and_votes():
             "status": m.get("status"),
             "photo": m.get("photo_url"),
             "votes": counts,
+            "vote_participation": vote_participation,
             "propose": propose_counts,
             "party_line": line,
         }
