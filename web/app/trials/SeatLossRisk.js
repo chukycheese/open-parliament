@@ -1,5 +1,5 @@
 import { CATEGORIES, SEAT_LOSS_FINE_THRESHOLD_KRW, formatKrw } from "@/lib/trialConstants";
-import { formatDate } from "@/lib/format";
+import { formatDate, normalizeDateText } from "@/lib/format";
 
 function CaseBlock({ trial }) {
   const categoryLabel =
@@ -9,11 +9,11 @@ function CaseBlock({ trial }) {
     <article className="seat-risk-case">
       <div className="badges">
         <span className="badge badge-accent">{categoryLabel}</span>
-        <span className="badge">{trial.status_detail || trial.sentence_level}</span>
+        <span className="badge">{normalizeDateText(trial.status_detail || trial.sentence_level)}</span>
       </div>
 
       <p className="trial-charges">{trial.charges}</p>
-      <p className="summary">{trial.summary}</p>
+      <p className="summary">{normalizeDateText(trial.summary)}</p>
 
       <ol className="sentence-track" aria-label="심급별 형량">
         {trial.timeline.map((item, index) => (
@@ -43,7 +43,7 @@ function CaseBlock({ trial }) {
       ) : null}
 
       {trial.seat_loss_note ? (
-        <p className="seat-risk-note-line">{trial.seat_loss_note}</p>
+        <p className="seat-risk-note-line">{normalizeDateText(trial.seat_loss_note)}</p>
       ) : null}
 
       {trial.unknowns?.length ? (
