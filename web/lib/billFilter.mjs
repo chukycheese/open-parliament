@@ -1,4 +1,7 @@
-export const PROC_STATUS_OPTIONS = ["전체", "계류", "가결", "폐기·부결"];
+import { classifyProcStatus, PROC_STATUS_OPTIONS } from "./billStatus.mjs";
+
+// 처리 상태 5분류(가결·대안반영·폐기·부결·철회·계류)는 billStatus.mjs가 정의한다.
+export { classifyProcStatus, PROC_STATUS_OPTIONS };
 
 export const SORT_OPTIONS = [
   { value: "propose_desc", label: "최신 발의일순" },
@@ -8,15 +11,6 @@ export const SORT_OPTIONS = [
 
 export const UNASSIGNED_COMMITTEE = "소관 미정";
 export const UNKNOWN_PARTY = "기타·미분류";
-
-/**
- * Normalize raw `proc_result` into UI filter buckets.
- */
-export function classifyProcStatus(procResult) {
-  if (!procResult) return "계류";
-  if (String(procResult).includes("가결")) return "가결";
-  return "폐기·부결";
-}
 
 /**
  * Build sorted unique option arrays for committee, party, and proposer dropdowns.

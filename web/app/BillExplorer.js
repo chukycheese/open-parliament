@@ -11,20 +11,13 @@ import {
   buildFilterOptions,
   filterAndSortBills,
 } from "@/lib/billFilter.mjs";
+import { describeProcStatus } from "@/lib/billStatus.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
 
 const PAGE_SIZE = 30;
-
-function statusOf(bill) {
-  const result = bill.proc_result || "";
-  if (result.includes("가결")) return { label: result, tone: "vote-yes" };
-  if (result.includes("부결")) return { label: result, tone: "vote-no" };
-  if (result) return { label: result, tone: "vote-abstain" };
-  return { label: "계류", tone: "vote-absent" };
-}
 
 export default function BillExplorer({
   initialBills = [],
@@ -318,7 +311,7 @@ export default function BillExplorer({
           <ul className="bill-list">
             {pageBills.map((bill) => {
               const href = billHref(bill);
-              const status = statusOf(bill);
+              const status = describeProcStatus(bill.proc_result);
               return (
                 <li key={bill.bill_id} className="card">
                   <h2 className="card-title">
@@ -326,7 +319,10 @@ export default function BillExplorer({
                   </h2>
 
                   <div className="badges">
-                    <span className={`badge vote-badge ${status.tone}`}>
+                    <span
+                      className={`badge vote-badge ${status.tone}`}
+                      title={`처리 상태: ${status.groupLabel}`}
+                    >
                       {status.label}
                       {bill.proc_result && bill.proc_dt
                         ? ` · ${formatDate(bill.proc_dt)}`

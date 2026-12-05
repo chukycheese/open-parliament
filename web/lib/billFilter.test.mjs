@@ -4,6 +4,7 @@ import {
   buildFilterOptions,
   classifyProcStatus,
   filterAndSortBills,
+  PROC_STATUS_OPTIONS,
   UNASSIGNED_COMMITTEE,
   UNKNOWN_PARTY,
 } from "./billFilter.mjs";
@@ -60,12 +61,27 @@ const SAMPLE_BILLS = [
 ];
 
 describe("billFilter helpers", () => {
-  it("classifies proc_result into status buckets", () => {
+  it("classifies proc_result into the five status buckets", () => {
     assert.equal(classifyProcStatus(null), "계류");
     assert.equal(classifyProcStatus("원안가결"), "가결");
     assert.equal(classifyProcStatus("수정가결"), "가결");
-    assert.equal(classifyProcStatus("대안반영폐기"), "폐기·부결");
-    assert.equal(classifyProcStatus("철회"), "폐기·부결");
+    assert.equal(classifyProcStatus("대안반영폐기"), "대안반영");
+    assert.equal(classifyProcStatus("수정안반영폐기"), "대안반영");
+    assert.equal(classifyProcStatus("폐기"), "폐기·부결");
+    assert.equal(classifyProcStatus("부결"), "폐기·부결");
+    assert.equal(classifyProcStatus("임기만료폐기"), "폐기·부결");
+    assert.equal(classifyProcStatus("철회"), "철회");
+  });
+
+  it("offers the five status buckets as filter options", () => {
+    assert.deepEqual(PROC_STATUS_OPTIONS, [
+      "전체",
+      "가결",
+      "대안반영",
+      "폐기·부결",
+      "철회",
+      "계류",
+    ]);
   });
 
   it("extracts sorted filter options including unassigned/unknown fallbacks", () => {
@@ -98,12 +114,17 @@ describe("billFilter helpers", () => {
       ["B3"],
     );
 
-    const discarded = filterAndSortBills(SAMPLE_BILLS, {
-      procStatus: "폐기·부결",
-    });
     assert.deepEqual(
-      discarded.map((b) => b.bill_id),
-      ["B4", "B3"],
+      filterAndSortBills(SAMPLE_BILLS, { procStatus: "대안반영" }).map((b) => b.bill_id),
+      ["B3"],
+    );
+    assert.deepEqual(
+      filterAndSortBills(SAMPLE_BILLS, { procStatus: "철회" }).map((b) => b.bill_id),
+      ["B4"],
+    );
+    assert.deepEqual(
+      filterAndSortBills(SAMPLE_BILLS, { procStatus: "가결" }).map((b) => b.bill_id),
+      ["B1"],
     );
   });
 

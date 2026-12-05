@@ -1,5 +1,6 @@
 import TagBookmarkList from "@/components/TagBookmarkList";
 import { formatDate } from "@/lib/format";
+import { describeProcStatus } from "@/lib/billStatus.mjs";
 
 function buildTimeline(bill) {
   // 발의 → 위원회 심사 → 본회의 진행 경과 (국회 API 원기록 기준, CKCZ-69)
@@ -30,15 +31,10 @@ function buildTimeline(bill) {
 }
 
 export default function BillArticle({ bill }) {
-  const statusTone =
-    bill.proc_result?.includes("가결")
-      ? "vote-yes"
-      : bill.proc_result?.includes("부결")
-        ? "vote-no"
-        : bill.proc_result
-          ? "vote-abstain"
-          : "vote-absent";
-  const statusLabel = bill.proc_result || "계류 (위원회·본회의 심사 전)";
+  const status = describeProcStatus(bill.proc_result);
+  const statusLabel = status.isPending
+    ? "계류 (위원회·본회의 심사 전)"
+    : status.label;
   const timeline = buildTimeline(bill);
 
   return (
@@ -52,7 +48,10 @@ export default function BillArticle({ bill }) {
           <p className="eyebrow">법안 브리프</p>
           <h1 className="article-title">{bill.bill_name}</h1>
           <div className="badges">
-            <span className={`badge vote-badge ${statusTone}`}>
+            <span
+              className={`badge vote-badge ${status.tone}`}
+              title={`처리 상태: ${status.groupLabel}`}
+            >
               {statusLabel}
               {bill.proc_result && bill.proc_dt
                 ? ` · ${formatDate(bill.proc_dt)}`
