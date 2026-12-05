@@ -1,11 +1,15 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import BookmarksView from "./BookmarksView";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/bookmarks/",
   title: "북마크",
-  description: "관심 의원과 저장한 키워드로 최신 법안을 모아 봅니다.",
-};
+  description:
+    "관심 의원과 저장한 키워드로 최신 법안을 모아 봅니다.",
+});
 
 export default function BookmarksPage() {
   return (

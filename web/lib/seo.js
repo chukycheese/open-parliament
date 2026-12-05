@@ -24,3 +24,30 @@ export const OG_DEFAULTS = {
   locale: "ko_KR",
   images: [OG_IMAGE],
 };
+
+/**
+ * 정적 페이지용 metadata — 페이지 제목·설명과 함께 공유 카드(og:url·og:title·
+ * og:description)와 canonical을 그 페이지 값으로 맞춘다.
+ * (루트 layout.js의 openGraph는 페이지가 openGraph를 정의하면 통째로 덮어써진다.)
+ */
+export function pageMetadata({ path, title, description }) {
+  const cardTitle = `${title} · ${SITE_TITLE}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      title: cardTitle,
+      description,
+      url: path,
+      type: "website",
+      ...OG_DEFAULTS,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: cardTitle,
+      description,
+      images: [OG_IMAGE.url],
+    },
+  };
+}
