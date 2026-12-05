@@ -731,12 +731,23 @@ def export_attendance():
     )
 
 
+def export_speech_stats() -> None:
+    """회의록 발언 집계 (#43). 실패해도 법안·의원 내보내기를 막지 않는다."""
+    try:
+        from export_speeches import export_speeches
+
+        export_speeches()
+    except Exception as exc:  # noqa: BLE001 - 내보내기 전체를 실패시키지 않는다
+        print(f"⚠️ 발언 집계 내보내기 실패 (계속 진행): {exc}")
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
     attendance = export_attendance()
     export_members_and_votes(attendance)
     export_sessions()
+    export_speech_stats()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0
