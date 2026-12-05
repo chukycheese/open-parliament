@@ -3978,6 +3978,15 @@ html[data-theme="dark"] {
   }
 }
 
+/* 헤더는 검색 버튼까지 넣으면 약 471px가 필요하다. 그보다 좁은 화면(휴대폰)에서는
+   검색 버튼(35px + 간격 8px)을 숨겨 가로 스크롤을 없앤다. 검색은 법안 목록의
+   검색 상자와 데스크톱의 Cmd/Ctrl+K로 그대로 쓸 수 있다. */
+@media (max-width: 470px) {
+  .header-search-btn {
+    display: none;
+  }
+}
+
 .global-search-backdrop {
   position: fixed;
   inset: 0;
