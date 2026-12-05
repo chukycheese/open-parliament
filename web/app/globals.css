@@ -449,6 +449,30 @@ html[data-theme="dark"] .brand-mark {
   list-style: none;
 }
 
+/* 단일 열 grid 목록은 트랙이 아이템의 min-content까지 커져 좁은 화면(320px)을
+   넘칠 수 있다(#38·#49). 가용 폭에 맞춰 줄어들도록 한 열을 고정한다.
+   .process-layout은 900px 이상에서 2열 규칙이 따로 있다. */
+.bill-list,
+.details-body,
+.article-body,
+.bullets,
+.timeline,
+.source-list,
+.seat-risk-head,
+.seat-risk-list,
+.seat-loss-gauge,
+.sentence-step,
+.member-trials,
+.partner-list,
+.partner-item,
+.process-layout,
+.process-legend-list,
+.process-legend-row,
+.defect-list,
+.defect-parties {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
