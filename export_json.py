@@ -105,8 +105,9 @@ def _load_registry_meta():
             import duckdb
             conn = duckdb.connect(duck_path, read_only=True)
             # 수집 스키마가 늘어나는 중이라(이슈 #22 proposer_kind) 있는 열만 읽는다.
+            # PRAGMA table_info 행은 (cid, name, type, …) — 이름은 두 번째 열이다.
             columns = {
-                r[0] for r in conn.execute(
+                r[1] for r in conn.execute(
                     "PRAGMA table_info('assembly.bill_backlog')"
                 ).fetchall()
             }
