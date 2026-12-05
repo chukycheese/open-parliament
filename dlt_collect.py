@@ -77,6 +77,23 @@ def collect_session_data() -> None:
         print(f"⚠️ 회기·일정 수집 실패 (계속 진행): {exc}")
 
 
+def collect_seminar_data() -> None:
+    """의원 주최 세미나·토론회 일정도 같은 수집 단계에서 가져온다 (이슈 #57).
+
+    Open API 키가 없거나 최근 구간을 못 받으면 국회도서관 공개 목록으로 대체한다.
+    실패해도 나머지 수집·배포는 계속된다(법안·표결 수집과 같은 방식).
+    """
+    if os.getenv("SKIP_SEMINAR_COLLECT") == "1":
+        print("SKIP_SEMINAR_COLLECT=1 — 세미나 수집 건너뜀")
+        return
+    try:
+        from fetch_seminars import collect as collect_seminars
+
+        collect_seminars()
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 세미나 수집 실패 (계속 진행): {exc}")
+
+
 def collect_attendance() -> None:
     """본회의·위원회 출결 파일도 같은 수집 단계에서 받아 파싱한다 (이슈 #25).
 
@@ -141,6 +158,7 @@ def main():
 
     collect_votes()
     collect_session_data()
+    collect_seminar_data()
     collect_attendance()
     collect_speeches()
 
