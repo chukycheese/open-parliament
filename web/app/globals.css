@@ -3627,6 +3627,20 @@ html[data-theme="dark"] {
 }
 
 
+/* 전체 목록을 아직 받지 않았을 때 보여주는 버튼 (이슈 #41) */
+.load-all {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  text-align: center;
+}
+
+.load-all p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
 /* ── 법안 목록 페이지네이션 (CKCZ-88) ── */
 .pagination {
   display: flex;
