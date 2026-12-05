@@ -318,5 +318,38 @@ class SaveAndStatsTest(unittest.TestCase):
         self.assertTrue(result["skipped"])
 
 
+class PipelineHookTest(unittest.TestCase):
+    """dlt_collect의 호출부: 실패해도 예외를 밖으로 내보내지 않는다(이슈 #43)."""
+
+    def test_failure_is_swallowed(self):
+        import dlt_collect
+
+        original = fetch_speeches.collect
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("site down")
+
+        fetch_speeches.collect = boom
+        try:
+            dlt_collect.collect_speeches()  # 예외가 나오면 테스트 실패
+        finally:
+            fetch_speeches.collect = original
+
+    def test_skip_env(self):
+        import dlt_collect
+        import os
+
+        os.environ["SKIP_SPEECH_COLLECT"] = "1"
+        original = fetch_speeches.collect
+        called = []
+        fetch_speeches.collect = lambda *a, **k: called.append(1)
+        try:
+            dlt_collect.collect_speeches()
+        finally:
+            fetch_speeches.collect = original
+            del os.environ["SKIP_SPEECH_COLLECT"]
+        self.assertEqual(called, [])
+
+
 if __name__ == "__main__":
     unittest.main()
