@@ -75,8 +75,9 @@ test("buildSessionStats: 회기별 일수·회의·법안", () => {
   assert.equal(by[439].committees[0].meetings, 3);
   assert.equal(by[439].committees[0].days, 3);
 
-  // 439회 발의 3건(9/5, 11/1, 9/20), 그중 10/2 처리 1건
+  // 439회 발의 3건(9/5, 11/1, 9/20), 그중 10/2 처리 1건 · 계류 1건(11/1)
   assert.equal(by[439].proposed, 3);
+  assert.equal(by[439].pending, 1);
   assert.equal(by[439].passed, 1);
   assert.equal(by[439].processed, 1);
   assert.equal(by[439].processingRate, 33.3);
@@ -85,6 +86,7 @@ test("buildSessionStats: 회기별 일수·회의·법안", () => {
   assert.equal(by[438].days, 30);
   assert.equal(by[438].proposed, 1);
   assert.equal(by[438].alternative, 1);
+  assert.equal(by[438].pending, 0);
   assert.equal(by[438].processed, 1);
   assert.equal(by[438].processingRate, 100);
 

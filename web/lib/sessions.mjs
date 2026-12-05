@@ -126,7 +126,13 @@ export function buildSessionStats(data, bills = []) {
     }
 
     const group = procStatusGroup(bill.proc_result);
-    if (group.key === "pending") continue;
+    if (group.key === "pending") {
+      // 계류는 처리일이 없으므로 발의한 회기에 남긴다 (회기별 '계류 N건' 표기용)
+      if (proposedIn != null && bySession.has(proposedIn)) {
+        bySession.get(proposedIn).bills.pending += 1;
+      }
+      continue;
+    }
     const processedIn = findSession(bill.proc_dt);
     if (processedIn != null && bySession.has(processedIn)) {
       const row = bySession.get(processedIn);
