@@ -240,7 +240,7 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 - **규모**: 최근 12개월 908회의 · 발언 약 70만 건 · 원문 약 85백만 자(UTF-8 약 210MB)로 추정·실측했습니다
   (표본 34회의 평균 98.9천 자/회의, 805발언/회의). 그래서 **원문을 배포 산출물에 넣지 않습니다.**
   원문은 R2의 `bills.db`에만 두고, 배포 파일에는 집계만 넣습니다.
-- **기간 창·상한**: `SPEECH_WINDOW_DAYS`(첫 배포 14일 → CI 소요 시간을 잰 뒤 늘림), `SPEECH_MAX_MEETINGS`(기본 40/실행),
+- **기간 창·상한**: `SPEECH_WINDOW_DAYS`(기본 182일 — 첫 실행 14일로 CI 소요 시간을 잰 뒤 넓힘), `SPEECH_MAX_MEETINGS`(기본 40/실행),
   `SPEECH_MAX_SECONDS`(기본 900). 이미 받은 회의는 `speech_meetings`로 건너뛰므로 매일 조금씩 채워집니다.
   `SKIP_SPEECH_COLLECT=1`로 끌 수 있고, 수집이 실패해도 파이프라인은 계속됩니다.
 - **내보내기**: `export_json.py` → `web/data/speech-stats.json`(의원별 발언 건수·글자 수·위원회 분포)과
