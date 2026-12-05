@@ -501,6 +501,13 @@ html[data-theme="dark"] .brand-mark {
   color: var(--accent);
 }
 
+/* 발의 주체(정부·위원장 대안) 표시 — 이슈 #22 */
+.badge.badge-kind {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-faint);
+}
+
 .summary {
   margin: 0 0 14px;
   font-size: 15px;
@@ -2349,6 +2356,17 @@ html[data-theme="dark"] {
   word-break: keep-all;
 }
 
+/* 표 행 이름 아래 보조 설명 (발의 주체 표 등) */
+.stats-name-note {
+  display: block;
+  margin-top: -2px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-faint);
+  word-break: keep-all;
+}
+
 .stack-bar {
   display: flex;
   width: 100%;
@@ -3027,7 +3045,8 @@ html[data-theme="dark"] {
     font-size: 13px;
   }
 
-  .stats-table tbody td::before {
+  .stats-table tbody td::before,
+  .stats-table tfoot td::before {
     content: attr(data-label);
     display: block;
     margin-bottom: 1px;

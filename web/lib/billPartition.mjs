@@ -54,6 +54,7 @@ export function toIndexEntry(bill, chunkIndex, isStatic, partyLookup = null) {
     bill_name: bill.bill_name ?? "",
     proposer: bill.proposer ?? "",
     proposer_party: resolveProposerParty(bill, partyLookup),
+    proposer_kind: bill.proposer_kind ?? null,
     committee: bill.committee ?? null,
     propose_date: bill.propose_date ?? "",
     proc_result: bill.proc_result ?? null,

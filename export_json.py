@@ -35,6 +35,8 @@ TOP_PARTNERS = 10  # 의원 상세에 노출할 공동발의 파트너 수(전�
 PROC_FIELDS = (
     "proc_result", "proc_dt", "committee", "cmt_proc_result", "cmt_proc_dt",
     "committee_dt", "law_proc_dt", "law_proc_result",
+    # 발의 주체(의원/정부/위원장) — 이슈 #22. 필드가 없는 예전 DB에서는 None으로 남는다.
+    "proposer_kind",
 )
 
 
@@ -100,12 +102,20 @@ def _load_registry_meta():
         try:
             import duckdb
             conn = duckdb.connect(duck_path, read_only=True)
-            rows = conn.execute(
-                "SELECT bill_id, " + ", ".join(PROC_FIELDS) + " FROM assembly.bill_backlog"
-            ).fetchall()
+            # 수집 스키마가 늘어나는 중이라(이슈 #22 proposer_kind) 있는 열만 읽는다.
+            columns = {
+                r[0] for r in conn.execute(
+                    "PRAGMA table_info('assembly.bill_backlog')"
+                ).fetchall()
+            }
+            fields = [f for f in PROC_FIELDS if f in columns]
+            if fields:
+                rows = conn.execute(
+                    "SELECT bill_id, " + ", ".join(fields) + " FROM assembly.bill_backlog"
+                ).fetchall()
+                for r in rows:
+                    merge(r[0], dict(zip(fields, r[1:])))
             conn.close()
-            for r in rows:
-                merge(r[0], dict(zip(PROC_FIELDS, r[1:])))
         except Exception as exc:  # 테이블 없음·DuckDB 미설치 등
             print(f"registry(DuckDB bill_backlog) 건너뜀: {exc}")
     return meta
@@ -149,6 +159,8 @@ def export_bills():
                 if field == "proc_result":
                     result_filled += 1
         b["proposer_party"] = proposer_parties.get(b["bill_id"])
+        # 발의 주체는 항상 키를 둔다 — 화면·통계가 '미상'을 따로 셀 수 있게.
+        b.setdefault("proposer_kind", None)
     # 위원회 심사 회의 기록 (CKCZ-69 타임라인) — DuckDB에서 읽기
     # (dlt만 돌린 새 DB에는 테이블이 없을 수 있으므로 없으면 건너뛴다)
     import duckdb

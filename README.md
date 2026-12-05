@@ -100,8 +100,13 @@ npm run deploy       # next build && wrangler deploy
 | 서비스 코드 | 내용 | 필수 파라미터 |
 | --- | --- | --- |
 | `nwvrqwxyaytdsfvhu` | 국회의원 정보 (현역 299명) | - |
-| `nzmimeepazxkubdpn` | 발의법률안 (`PROC_RESULT=원안가결/수정가결` 필터) | `AGE` |
+| `ncocpgfiaoituanbr` | 의안별 표결현황 — 본회의에서 표결된 **모든** 의안(의원·정부·위원장 대안·부결 포함) | `AGE` |
 | `nojepdqqaweusdfbi` | 의원별 본회의 표결 | `BILL_ID` + `AGE` |
+
+법안 목록 자체는 `dlt_collect.py`가 의안검색 API `TVBPMBILL11`(법률안 심사 및 처리(의안검색))에서
+`AGE=22`로 받습니다. 이 응답의 `PROPOSER_KIND`가 발의 주체(의원/정부/위원장)이며, `bill_backlog`에
+`proposer_kind`로 저장되어 `bills.json`·법안 목록 필터·`/stats` 발의 주체별 분포에 쓰입니다.
+필드가 없는 예전 수집분은 추정하지 않고 `미상`으로 표시합니다. (이슈 #22)
 
 SQLite 스키마 (`db.py`의 `init_vote_tables`):
 
@@ -115,7 +120,10 @@ SQLite 스키마 (`db.py`의 `init_vote_tables`):
 **불참 vs 미투표 규칙**: 표결 API는 매 의안마다 현역 의원 전원을 행으로 반환하며
 `RESULT_VOTE_MOD`가 `찬성/반대/기권/불참` 중 하나로 명시됩니다. 별도 추정이 필요 없습니다.
 
-실행: `uv run python fetch_votes.py` (의원 10명 + 최근 가결 의안 5건 스파이크)
+실행: `uv run python fetch_votes.py all` (의원·이탈 의원 + 표결된 의안 전체, 이미 받은 표결은 건너뜀)
+`daily-pipeline`의 수집 단계(`dlt_collect.py`)가 끝에서 같은 함수를 호출하므로 매일 새 표결만 갱신됩니다.
+GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 넣지 못하는 대신, 수집 스크립트가
+직접 호출합니다(`SKIP_VOTE_COLLECT=1`이면 생략).
 
 ### 표결 검증 절차
 

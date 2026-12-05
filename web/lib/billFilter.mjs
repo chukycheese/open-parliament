@@ -1,4 +1,5 @@
 import { classifyProcStatus, PROC_STATUS_OPTIONS } from "./billStatus.mjs";
+import { buildKindOptions, kindOf } from "./proposerKind.mjs";
 
 // 처리 상태 5분류(가결·대안반영·폐기·부결·철회·계류)는 billStatus.mjs가 정의한다.
 export { classifyProcStatus, PROC_STATUS_OPTIONS };
@@ -49,6 +50,8 @@ export function buildFilterOptions(bills = []) {
     proposers: ["전체", ...sortKo(proposerSet)],
     committees,
     parties,
+    // 발의 주체(의원/정부/위원장) — 이슈 #22. 없는 구분은 목록에 넣지 않는다.
+    kinds: buildKindOptions(bills),
   };
 }
 
@@ -63,6 +66,7 @@ export function filterAndSortBills(
     committee = "전체",
     party = "전체",
     procStatus = "전체",
+    proposerKind = "전체",
     sortBy = "propose_desc",
   } = {},
 ) {
@@ -70,6 +74,8 @@ export function filterAndSortBills(
 
   const filtered = (bills ?? []).filter((bill) => {
     if (proposer !== "전체" && bill.proposer !== proposer) return false;
+
+    if (proposerKind !== "전체" && kindOf(bill) !== proposerKind) return false;
 
     if (committee !== "전체") {
       const billCommittee = (bill.committee || "").trim();
@@ -99,6 +105,7 @@ export function filterAndSortBills(
       bill.one_line_summary,
       bill.proposer,
       bill.proposer_party,
+      bill.proposer_kind,
       bill.committee,
       ...(bill.tags ?? []),
     ]
