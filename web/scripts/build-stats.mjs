@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { emptyStatusCounts, PROC_STATUS_GROUPS, procStatusGroup } from "../lib/billStatus.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -73,10 +74,9 @@ function shortCommittee(name) {
   return trimmed || String(name);
 }
 
-/** proc_result → 가결 / 폐기 / 계류(결과 없음). */
+/** proc_result → 5분류 키(passed / alternative / rejected / withdrawn / pending). */
 function classifyResult(result) {
-  if (!result) return "pending";
-  return String(result).includes("가결") ? "passed" : "discarded";
+  return procStatusGroup(result).key;
 }
 
 function buildCommittees(bills) {
@@ -92,9 +92,7 @@ function buildCommittees(bills) {
         name: isUnassigned ? UNASSIGNED : shortCommittee(raw),
         unassigned: isUnassigned,
         total: 0,
-        passed: 0,
-        discarded: 0,
-        pending: 0,
+        ...emptyStatusCounts(),
       };
     row.total += 1;
     row[classifyResult(bill.proc_result)] += 1;
@@ -102,7 +100,8 @@ function buildCommittees(bills) {
   }
 
   const rows = [...byCommittee.values()].map((row) => {
-    const processed = row.passed + row.discarded;
+    // 처리 완료 = 결과가 난 법안 전부(가결·대안반영·폐기·부결·철회). 계류만 미처리.
+    const processed = row.total - row.pending;
     return {
       ...row,
       processed,
@@ -116,14 +115,13 @@ function buildCommittees(bills) {
   });
 
   const totals = rows.reduce(
-    (acc, row) => ({
-      total: acc.total + row.total,
-      passed: acc.passed + row.passed,
-      discarded: acc.discarded + row.discarded,
-      pending: acc.pending + row.pending,
-      processed: acc.processed + row.processed,
-    }),
-    { total: 0, passed: 0, discarded: 0, pending: 0, processed: 0 },
+    (acc, row) => {
+      acc.total += row.total;
+      acc.processed += row.processed;
+      for (const group of PROC_STATUS_GROUPS) acc[group.key] += row[group.key];
+      return acc;
+    },
+    { total: 0, processed: 0, ...emptyStatusCounts() },
   );
   totals.rate = totals.total
     ? Math.round((totals.processed / totals.total) * 1000) / 10
@@ -342,7 +340,8 @@ function main() {
   const kb = (fs.statSync(OUT_FILE).size / 1024).toFixed(0);
   console.log(
     `stats.json: 법안 ${stats.bills.total}건(처리결과 ${withResult}건) · 상임위 ${committees.rows.length}개 · ` +
-      `월 ${months.length}개 · 표결 명단 ${stats.party_line.rosterTotal}건 · ${kb}KB`,
+      PROC_STATUS_GROUPS.map((g) => `${g.label} ${committees.totals[g.key]}`).join(" · ") +
+      ` · 월 ${months.length}개 · 표결 명단 ${stats.party_line.rosterTotal}건 · ${kb}KB`,
   );
 }
 

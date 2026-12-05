@@ -29,6 +29,22 @@
   --tone-lost: #6b21a8;
   --tone-lost-soft: #faf5ff;
   --tone-lost-border: #e9d5ff;
+  /* 법안 처리 상태 5분류 (이슈 #21) */
+  --status-passed: #15803d;
+  --status-passed-soft: #f0fdf4;
+  --status-passed-border: #bbf7d0;
+  --status-alternative: #0f766e;
+  --status-alternative-soft: #f0fdfa;
+  --status-alternative-border: #99f6e4;
+  --status-rejected: #b91c1c;
+  --status-rejected-soft: #fef2f2;
+  --status-rejected-border: #fecaca;
+  --status-withdrawn: #c2410c;
+  --status-withdrawn-soft: #fff7ed;
+  --status-withdrawn-border: #fed7aa;
+  --status-pending: #a8a29e;
+  --status-pending-soft: #f5f5f4;
+  --status-pending-border: #e7e5e4;
   --radius: 10px;
   --radius-lg: 14px;
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.05);
@@ -79,6 +95,21 @@ html {
     --tone-lost: #d8b4fe;
     --tone-lost-soft: #2e1065;
     --tone-lost-border: #7e22ce;
+    --status-passed: #4ade80;
+    --status-passed-soft: #052e16;
+    --status-passed-border: #15803d;
+    --status-alternative: #2dd4bf;
+    --status-alternative-soft: #042f2e;
+    --status-alternative-border: #0f766e;
+    --status-rejected: #f87171;
+    --status-rejected-soft: #450a0a;
+    --status-rejected-border: #b91c1c;
+    --status-withdrawn: #fb923c;
+    --status-withdrawn-soft: #431407;
+    --status-withdrawn-border: #c2410c;
+    --status-pending: #a8a29e;
+    --status-pending-soft: #292524;
+    --status-pending-border: #44403c;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
@@ -120,6 +151,21 @@ html[data-theme="dark"] {
   --tone-lost: #d8b4fe;
   --tone-lost-soft: #2e1065;
   --tone-lost-border: #7e22ce;
+  --status-passed: #4ade80;
+  --status-passed-soft: #052e16;
+  --status-passed-border: #15803d;
+  --status-alternative: #2dd4bf;
+  --status-alternative-soft: #042f2e;
+  --status-alternative-border: #0f766e;
+  --status-rejected: #f87171;
+  --status-rejected-soft: #450a0a;
+  --status-rejected-border: #b91c1c;
+  --status-withdrawn: #fb923c;
+  --status-withdrawn-soft: #431407;
+  --status-withdrawn-border: #c2410c;
+  --status-pending: #a8a29e;
+  --status-pending-soft: #292524;
+  --status-pending-border: #44403c;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
@@ -971,6 +1017,37 @@ html[data-theme="dark"] .brand-mark {
 .badge.vote-badge {
   background: transparent;
   font-weight: 600;
+}
+
+/* 처리 상태 5분류 배지 색 (이슈 #21) */
+.badge.vote-badge.status-passed {
+  color: var(--status-passed);
+  border-color: var(--status-passed-border);
+  background: var(--status-passed-soft);
+}
+
+.badge.vote-badge.status-alternative {
+  color: var(--status-alternative);
+  border-color: var(--status-alternative-border);
+  background: var(--status-alternative-soft);
+}
+
+.badge.vote-badge.status-rejected {
+  color: var(--status-rejected);
+  border-color: var(--status-rejected-border);
+  background: var(--status-rejected-soft);
+}
+
+.badge.vote-badge.status-withdrawn {
+  color: var(--status-withdrawn);
+  border-color: var(--status-withdrawn-border);
+  background: var(--status-withdrawn-soft);
+}
+
+.badge.vote-badge.status-pending {
+  color: var(--text-muted);
+  border-color: var(--border);
+  background: var(--surface-muted);
 }
 
 /* ── 재판(/trials) ── */
@@ -2197,15 +2274,24 @@ html[data-theme="dark"] {
 }
 
 .stack-passed {
-  background: var(--seg-passed);
+  background: var(--status-passed);
 }
 
+.stack-alternative {
+  background: var(--status-alternative);
+}
+
+.stack-rejected,
 .stack-discarded {
-  background: var(--seg-discarded);
+  background: var(--status-rejected);
+}
+
+.stack-withdrawn {
+  background: var(--status-withdrawn);
 }
 
 .stack-pending {
-  background: var(--seg-pending);
+  background: var(--status-pending);
 }
 
 .stats-table {
@@ -2283,6 +2369,312 @@ html[data-theme="dark"] {
 .muted-dash {
   color: var(--text-faint);
   font-weight: 400;
+}
+
+.num-zero {
+  color: var(--text-faint);
+}
+
+/* ── 처리 상태 카드·분포 (이슈 #21) ── */
+.stat-card.status-passed {
+  border-left: 3px solid var(--status-passed);
+}
+
+.stat-card.status-passed .stat-value {
+  color: var(--status-passed);
+}
+
+.stat-card.status-alternative {
+  border-left: 3px solid var(--status-alternative);
+}
+
+.stat-card.status-alternative .stat-value {
+  color: var(--status-alternative);
+}
+
+.stat-card.status-rejected {
+  border-left: 3px solid var(--status-rejected);
+}
+
+.stat-card.status-rejected .stat-value {
+  color: var(--status-rejected);
+}
+
+.stat-card.status-withdrawn {
+  border-left: 3px solid var(--status-withdrawn);
+}
+
+.stat-card.status-withdrawn .stat-value {
+  color: var(--status-withdrawn);
+}
+
+.stat-card.status-pending {
+  border-left: 3px solid var(--status-pending);
+}
+
+.stat-card.status-pending .stat-value {
+  color: var(--text-muted);
+}
+
+.dist-block {
+  margin-top: 14px;
+}
+
+.dist-bar {
+  display: flex;
+  width: 100%;
+  height: 18px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+
+.dist-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.dist-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.dist-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dist-legend strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-pct {
+  color: var(--text-faint);
+}
+
+/* ── 입법 절차 다이어그램 (이슈 #21) ── */
+.process-layout {
+  display: grid;
+  gap: 22px;
+  margin-top: 16px;
+}
+
+@media (min-width: 900px) {
+  .process-layout {
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+}
+
+.process-figure {
+  margin: 0;
+}
+
+.process-svg {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.process-caption {
+  margin: 10px auto 0;
+  max-width: 440px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-faint);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.ld-box {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.ld-step-dot {
+  fill: var(--accent-soft);
+  stroke: var(--accent-border);
+  stroke-width: 1;
+}
+
+.ld-step-num {
+  fill: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ld-step-title {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ld-step-detail {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.ld-arrow {
+  stroke: var(--text-faint);
+  stroke-width: 2;
+  fill: none;
+}
+
+.ld-arrow-head {
+  fill: var(--text-faint);
+}
+
+.ld-branch {
+  fill: var(--surface-muted);
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+
+.ld-exit {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+
+.ld-branch-title {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.ld-outcome {
+  fill: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ld-outcome-note {
+  fill: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.ld-ink-passed {
+  fill: var(--status-passed);
+}
+
+.ld-ink-alternative {
+  fill: var(--status-alternative);
+}
+
+.ld-ink-rejected {
+  fill: var(--status-rejected);
+}
+
+.ld-ink-withdrawn {
+  fill: var(--status-withdrawn);
+}
+
+.ld-ink-pending {
+  fill: var(--status-pending);
+}
+
+.ld-ink-muted {
+  fill: var(--text-faint);
+}
+
+.process-legend {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  width: 100%;
+  max-width: 440px;
+  justify-self: start;
+}
+
+.process-legend-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.process-legend-list {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.process-legend-row {
+  --tone: var(--status-pending);
+  display: grid;
+  gap: 3px;
+  padding-left: 11px;
+  border-left: 3px solid var(--tone);
+}
+
+.process-legend-row.status-passed {
+  --tone: var(--status-passed);
+}
+
+.process-legend-row.status-alternative {
+  --tone: var(--status-alternative);
+}
+
+.process-legend-row.status-rejected {
+  --tone: var(--status-rejected);
+}
+
+.process-legend-row.status-withdrawn {
+  --tone: var(--status-withdrawn);
+}
+
+.process-legend-row.status-pending {
+  --tone: var(--status-pending);
+}
+
+.process-legend-row dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.process-legend-row .legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
+}
+
+.process-legend-count {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--tone);
+}
+
+.process-legend-row dd {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.process-legend-raw {
+  color: var(--text-faint);
 }
 
 .stats-table tfoot th,
@@ -2601,8 +2993,8 @@ html[data-theme="dark"] {
   .stats-table tbody tr,
   .stats-table tfoot tr {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 6px;
     margin: 0 0 8px;
     padding: 10px 12px;
     border: 1px solid var(--border);

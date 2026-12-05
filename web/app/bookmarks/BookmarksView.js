@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
 import { billHref } from "@/lib/billPartition.mjs";
+import { procStatusTone } from "@/lib/billStatus.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import useBookmarks from "@/components/useBookmarks";
 import {
@@ -127,7 +128,9 @@ function MatchedBills({ bills, billsError, keywords }) {
                 <span className="badge">{formatDate(bill.propose_date)} 발의</span>
                 <span className="badge">{bill.proposer}</span>
                 {bill.proc_result ? (
-                  <span className="badge">{bill.proc_result}</span>
+                  <span className={`badge vote-badge ${procStatusTone(bill.proc_result)}`}>
+                    {bill.proc_result}
+                  </span>
                 ) : null}
                 {matchedTags.map((tag) => (
                   <span className="badge badge-accent" key={tag}>

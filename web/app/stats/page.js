@@ -1,17 +1,21 @@
+import LegislativeProcessDiagram from "@/components/LegislativeProcessDiagram";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import StatsCommitteeTable from "@/components/StatsCommitteeTable";
 import StatsMonthlyChart from "@/components/StatsMonthlyChart";
 import StatsPartyLine from "@/components/StatsPartyLine";
+import { PROC_STATUS_GROUPS } from "@/lib/billStatus.mjs";
 import { getStats } from "@/lib/data";
 
 export const metadata = {
   title: "의정 통계",
   description:
-    "22대 국회 법안의 상임위별 처리율, 월별 발의·처리 추이, 표결별 당론 이탈표를 집계해 보여줍니다.",
+    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 월별 발의·처리 추이, 표결별 당론 이탈표, 입법 절차 흐름을 한 화면에 모았습니다.",
 };
 
 const number = (value) => Number(value ?? 0).toLocaleString("ko-KR");
+const percent = (part, whole) =>
+  whole ? `${Math.round((part / whole) * 1000) / 10}%` : "0%";
 
 export default function StatsPage() {
   const stats = getStats();
@@ -43,34 +47,17 @@ export default function StatsPage() {
   const { totals } = committees;
   const committeeCount = committees.rows.filter((row) => !row.unassigned).length;
 
-  const cards = [
-    { label: "전체 법안", value: bills.total, unit: "건" },
-    {
-      label: "가결",
-      value: totals.passed,
-      unit: "건",
-      note: lowCoverage ? "처리결과 수집 중" : undefined,
-    },
-    {
-      label: "폐기",
-      value: totals.discarded,
-      unit: "건",
-      note: lowCoverage ? "처리결과 수집 중" : undefined,
-    },
-    {
-      label: "계류",
-      value: totals.pending,
-      unit: "건",
-      note: lowCoverage ? "처리결과 미수집 포함" : undefined,
-    },
-    { label: "상임위", value: committeeCount, unit: "개" },
-    {
-      label: "본회의 표결",
-      value: partyLine.voteTotal,
-      unit: "건",
-      note: partyLine.rosterTotal ? `명단 ${number(partyLine.rosterTotal)}건` : "명단 미수집",
-    },
-  ];
+  const statusCards = PROC_STATUS_GROUPS.map((group) => ({
+    key: group.key,
+    label: group.label,
+    tone: group.tone,
+    value: totals[group.key] ?? 0,
+    note: lowCoverage
+      ? group.key === "pending"
+        ? "처리결과 미수집 포함"
+        : "처리결과 수집 중"
+      : percent(totals[group.key] ?? 0, totals.total),
+  }));
 
   return (
     <>
@@ -80,8 +67,8 @@ export default function StatsPage() {
         <p className="eyebrow">의정 모니터링</p>
         <h1 className="page-title">의정 통계</h1>
         <p className="page-lead">
-          22대 국회에 발의된 법안이 어느 상임위에 몰려 있고, 얼마나 처리되고
-          있는지, 그리고 본회의 표결에서 당론과 다르게 투표한 의원이 얼마나
+          22대 국회에 발의된 법안이 어느 상임위에 몰려 있고, 어떤 처리 상태로
+          끝났는지, 그리고 본회의 표결에서 당론과 다르게 투표한 의원이 얼마나
           있었는지 한 화면에 모았습니다. 모든 집계는 빌드 시점에 끝내고 결과만
           전달합니다.
         </p>
@@ -94,27 +81,94 @@ export default function StatsPage() {
             처리결과 있음 <strong>{number(bills.with_result)}건</strong> (
             {bills.result_coverage}%)
           </span>
+          <span>
+            상임위 <strong>{committeeCount}개</strong>
+          </span>
+          <span>
+            본회의 표결 <strong>{number(partyLine.voteTotal)}건</strong>
+            {partyLine.rosterTotal ? ` · 명단 ${number(partyLine.rosterTotal)}건` : " · 명단 미수집"}
+          </span>
           <span>출처 국회 열린국회정보</span>
         </div>
 
         <div className="stat-grid">
-          {cards.map((card) => (
-            <div className="stat-card" key={card.label}>
+          <div className="stat-card">
+            <span className="stat-label">전체 법안</span>
+            <span className="stat-value">
+              {number(bills.total)}
+              <span className="stat-unit">건</span>
+            </span>
+            <span className="stat-note">22대 국회 발의</span>
+          </div>
+          {statusCards.map((card) => (
+            <div className={`stat-card ${card.tone}`} key={card.key}>
               <span className="stat-label">{card.label}</span>
               <span className="stat-value">
                 {number(card.value)}
-                <span className="stat-unit">{card.unit}</span>
+                <span className="stat-unit">건</span>
               </span>
-              {card.note ? <span className="stat-note">{card.note}</span> : null}
+              <span className="stat-note">{card.note}</span>
             </div>
           ))}
         </div>
 
+        <section className="section stats-section" aria-labelledby="stats-distribution">
+          <h2 id="stats-distribution">처리 상태 분포</h2>
+          <p className="section-lead">
+            발의된 법안 전체를 5가지 처리 상태로 나눈 비율입니다. 처리율은 계류를
+            뺀 나머지(가결·대안반영·폐기·부결·철회)가 얼마나 되는지로 계산합니다.
+          </p>
+
+          <div className="dist-block">
+            <div
+              className="dist-bar"
+              role="img"
+              aria-label={PROC_STATUS_GROUPS.map(
+                (group) =>
+                  `${group.label} ${number(totals[group.key])}건(${percent(
+                    totals[group.key] ?? 0,
+                    totals.total,
+                  )})`,
+              ).join(", ")}
+            >
+              {PROC_STATUS_GROUPS.map((group) =>
+                totals[group.key] ? (
+                  <span
+                    key={group.key}
+                    className={`dist-seg stack-${group.key}`}
+                    style={{ width: percent(totals[group.key], totals.total) }}
+                  />
+                ) : null,
+              )}
+            </div>
+            <ul className="dist-legend">
+              {PROC_STATUS_GROUPS.map((group) => (
+                <li key={group.key}>
+                  <i className={`legend-swatch stack-${group.key}`} aria-hidden="true" />
+                  <span className="dist-label">{group.label}</span>
+                  <strong>{number(totals[group.key])}건</strong>
+                  <span className="dist-pct">{percent(totals[group.key] ?? 0, totals.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="section stats-section" aria-labelledby="stats-process">
+          <h2 id="stats-process">법안은 어떻게 처리되나</h2>
+          <p className="section-lead">
+            발의에서 공포까지 국회 입법 절차와, 어느 단계에서 어떤 상태로 갈라지는지
+            그린 흐름도입니다. 아래 표와 목록의 상태 이름이 이 흐름의 도착점입니다.
+          </p>
+
+          <LegislativeProcessDiagram counts={totals} />
+        </section>
+
         <section className="section stats-section" aria-labelledby="stats-committees">
           <h2 id="stats-committees">상임위별 처리율</h2>
           <p className="section-lead">
-            소관 상임위별 발의 건수와 처리 결과입니다. 처리율은 해당 상임위로
-            회부된 법안 중 가결·폐기로 결과가 난 비율이며, 회부 전(소관 미정)은{" "}
+            소관 상임위별 발의 건수와 5가지 처리 결과입니다. 처리율은 해당 상임위로
+            회부된 법안 중 처리 결과가 난 비율(계류 제외)이며, 회부 전(소관 미정)은{" "}
             <strong>미회부</strong>로 따로 묶었습니다.
           </p>
 
