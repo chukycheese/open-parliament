@@ -10,12 +10,15 @@ import {
 import { CATEGORIES } from "@/lib/trialConstants";
 import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/trials/",
   title: "재판",
   description:
     "22대 국회의원의 수사·재판 현황을 사건별로 정리했습니다. 공적 보도와 법원 판결 보도를 기준으로 최신 경과를 반영했습니다.",
-};
+});
 
 export default function TrialsPage() {
   const { updated_at: updatedAt, baseline, note } = getTrialsData();

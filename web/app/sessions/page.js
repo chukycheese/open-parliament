@@ -2,12 +2,15 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SessionActivity from "@/components/SessionActivity";
 import { getStats } from "@/lib/data";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/sessions/",
   title: "회기 활동",
   description:
     "22대 국회의 회기(정기회·임시회)별 개회일수, 본회의·상임위 전체회의 개최 일수, 회기별 법안 발의·처리 건수를 정리했습니다. 출처 국회 열린국회정보.",
-};
+});
 
 export default function SessionsPage() {
   const stats = getStats();

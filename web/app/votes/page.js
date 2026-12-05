@@ -2,11 +2,15 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllVotes } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/votes/",
   title: "본회의 표결",
-  description: "22대 국회 본회의 표결 결과와 의원별 표결 명단",
-};
+  description:
+    "22대 국회 본회의 표결 결과와 의원별 표결 명단.",
+});
 
 export default function VotesPage() {
   const votes = getAllVotes();
