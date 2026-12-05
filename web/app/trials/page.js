@@ -8,6 +8,7 @@ import {
   getTrialsData,
 } from "@/lib/trials";
 import { CATEGORIES } from "@/lib/trialConstants";
+import { normalizeDateText } from "@/lib/format";
 import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
 import { pageMetadata } from "@/lib/seo";
@@ -98,7 +99,7 @@ export default function TrialsPage() {
 
         <section className="section">
           <h2>어떻게 정리했나</h2>
-          <p className="subtle">{note}</p>
+          <p className="subtle">{normalizeDateText(note)}</p>
           <ul className="bullets">
             <li>
               유형은 {CATEGORIES.map((c) => c.label).join(" · ")} 네 가지로 나눴습니다.

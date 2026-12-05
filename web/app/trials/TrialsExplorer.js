@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, STATUS_GROUPS, statusTone } from "@/lib/trialConstants";
+import { normalizeDateText } from "@/lib/format";
 import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 
 const TRIAL_URL_SCHEMA = {
@@ -227,12 +228,12 @@ export default function TrialsExplorer({ cases, updatedAt }) {
                     {CATEGORIES.find((c) => c.key === trial.category)?.label ?? trial.category}
                   </span>
                   <span className={`badge status-badge status-${tone}`}>
-                    {trial.status_detail || trial.status}
+                    {normalizeDateText(trial.status_detail || trial.status)}
                   </span>
                 </div>
 
                 <p className="trial-charges">{trial.charges}</p>
-                <p className="summary">{trial.summary}</p>
+                <p className="summary">{normalizeDateText(trial.summary)}</p>
 
                 <details className="details">
                   <summary>경과·출처 보기</summary>
@@ -264,7 +265,7 @@ export default function TrialsExplorer({ cases, updatedAt }) {
                       </div>
                       <div className="panel">
                         <h4>최신 확인 상태</h4>
-                        <p>{trial.status_detail || trial.status}</p>
+                        <p>{normalizeDateText(trial.status_detail || trial.status)}</p>
                       </div>
                     </div>
 
