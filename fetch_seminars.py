@@ -86,10 +86,28 @@ def parse_when(text: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
 
 
 def _hhmm(value: Optional[str]) -> Optional[str]:
-    if not value:
+    """'09:30' / '09:00~16:00' / '9:30 ~ 12:00' → '09:30' (첫 시각)."""
+    if value is None:
         return None
-    hour, _, minute = value.partition(":")
-    return f"{int(hour):02d}:{int(minute):02d}"
+    match = re.search(r"(\d{1,2}):(\d{2})", str(value))
+    if not match:
+        return None
+    hour, minute = int(match.group(1)), match.group(2)
+    if hour > 23:
+        return None
+    return f"{hour:02d}:{minute}"
+
+
+def split_time_range(value: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """'09:00~16:00' → ('09:00', '16:00'). 한 시각만 있으면 끝은 None."""
+    if value is None:
+        return None, None
+    times = re.findall(r"(\d{1,2}):(\d{2})", str(value))
+    if not times:
+        return None, None
+    start = _hhmm(":".join(times[0]))
+    end = _hhmm(":".join(times[1])) if len(times) > 1 else None
+    return start, end
 
 
 def event_id(sdate: str, stime: Optional[str], title: str) -> str:
@@ -106,12 +124,14 @@ def normalize_row(row: Dict[str, Any], source: str) -> Optional[Dict[str, Any]]:
         return None
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", sdate):
         return None
-    stime = _hhmm(_clean(row.get("stime")))
+    # Open API의 STIME은 "09:00~16:00"처럼 범위로도 온다 (실측 2026-12-06).
+    stime, range_end = split_time_range(_clean(row.get("stime")))
+    etime = _hhmm(_clean(row.get("etime"))) or range_end
     return {
         "event_id": event_id(sdate, stime, title),
         "sdate": sdate,
         "stime": stime,
-        "etime": _hhmm(_clean(row.get("etime"))),
+        "etime": etime,
         "title": title,
         "location": _clean(row.get("location")),
         "host_raw": _clean(row.get("host")) or "",
