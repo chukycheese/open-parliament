@@ -18,6 +18,7 @@ import sqlite3
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from typing import Any, Dict
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
@@ -285,7 +286,28 @@ def _clear_public_compare_data():
             os.remove(path)
 
 
-def export_members_and_votes():
+def _attendance_for(attendance, mona_cd):
+    """의원 1명의 출석 집계(비율 포함). 자료가 없으면 None."""
+    if not attendance:
+        return None
+
+    def bucket(kind):
+        raw = (attendance.get(kind) or {}).get("members", {}).get(mona_cd)
+        if not raw:
+            return None
+        row = dict(raw)
+        row["rate"] = (
+            round(row["attended"] / row["meetings"] * 1000) / 10 if row.get("meetings") else None
+        )
+        return row
+
+    plenary, committee = bucket("plenary"), bucket("committee")
+    if not plenary and not committee:
+        return None
+    return {"plenary": plenary, "committee": committee}
+
+
+def export_members_and_votes(attendance=None):
     conn = sqlite3.connect(os.path.join(BASE, "bills.db"))
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
@@ -423,6 +445,7 @@ def export_members_and_votes():
         partners.sort(key=lambda p: (-p["count"], p["hg_nm"] or ""))
         summary = {
             **m,
+            "attendance": _attendance_for(attendance, mona_cd),
             "vote_counts": counts,
             "vote_total": sum(counts.values()),
             "vote_participation": vote_participation,
@@ -451,6 +474,7 @@ def export_members_and_votes():
             "vote_participation": vote_participation,
             "propose": propose_counts,
             "party_line": line,
+            "attendance": _attendance_for(attendance, mona_cd),
         }
         compare_index.append(compare_member)
         _dump(os.path.join(PUBLIC_DATA_DIR, "members", f"{mona_cd}.json"), {
@@ -569,10 +593,118 @@ def export_sessions():
     )
 
 
+def export_attendance():
+    """출결 자료(본회의·위원회)를 의원별 출석률 원자료로 내보낸다 (이슈 #25).
+
+    비율은 build-stats.mjs(lib/attendance.mjs)가 계산한다. 여기서는 파일별 합계를
+    의원 단위로 더하고, 이름이 의원 명단과 맞지 않으면 unmatched에 남긴다.
+    """
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        return None
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        files = [dict(r) for r in conn.execute(
+            "SELECT kind, period, published_at, title, member_rows FROM attendance_files"
+        )]
+        if not files:
+            return None
+        records = [dict(r) for r in conn.execute(
+            "SELECT kind, period, scope, member_name, party, meetings, attended, absent, "
+            "leave, trip, absent_note FROM attendance_records"
+        )]
+        member_rows = [dict(r) for r in conn.execute("SELECT mona_cd, hg_nm, poly_nm FROM members")]
+    except sqlite3.Error as exc:
+        print(f"attendance export 건너뜀: {exc}")
+        conn.close()
+        return None
+    finally:
+        conn.close()
+
+    by_name: Dict[str, list] = {}
+    for m in member_rows:
+        name = (m.get("hg_nm") or "").strip()
+        if name:
+            by_name.setdefault(name, []).append(m)
+
+    def resolve(name: str, party: str):
+        """이름(+정당)으로 의원을 찾는다. 동명이인을 구분할 수 없으면 (None, True)."""
+        candidates = by_name.get(name) or []
+        if not candidates:
+            return None, False
+        if len(candidates) == 1:
+            return candidates[0], False
+        if party:
+            matched = [c for c in candidates if (c.get("poly_nm") or "") == party]
+            if len(matched) == 1:
+                return matched[0], False
+        return None, True
+
+    def summarize(kind: str) -> Dict[str, Any]:
+        kind_files = sorted(
+            [f for f in files if f["kind"] == kind],
+            key=lambda f: (f.get("period") or "", f.get("published_at") or ""),
+        )
+        buckets: Dict[str, Dict[str, int]] = {}
+        unmatched: Dict[str, int] = {}
+        ambiguous: Dict[str, int] = {}
+        for r in records:
+            if r["kind"] != kind:
+                continue
+            name = (r.get("member_name") or "").strip()
+            member, is_ambiguous = resolve(name, (r.get("party") or "").strip())
+            if is_ambiguous:
+                ambiguous[name] = ambiguous.get(name, 0) + 1
+                continue
+            if not member:
+                unmatched[name] = unmatched.get(name, 0) + 1
+                continue
+            bucket = buckets.setdefault(member["mona_cd"], {
+                "meetings": 0, "attended": 0, "absent": 0,
+                "leave": 0, "trip": 0, "absent_note": 0, "scopes": 0,
+            })
+            for field in ("meetings", "attended", "absent", "leave", "trip", "absent_note"):
+                bucket[field] += int(r.get(field) or 0)
+            bucket["scopes"] += 1
+        periods = [f.get("period") for f in kind_files if f.get("period")]
+        published = max((f.get("published_at") or "" for f in kind_files), default="")
+        return {
+            "files": len(kind_files),
+            "first_period": periods[0] if periods else None,
+            "latest_period": periods[-1] if periods else None,
+            "latest_published": published or None,
+            "members": buckets,
+            "unmatched": sorted(unmatched),
+            "ambiguous": sorted(ambiguous),
+        }
+
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "plenary": summarize("plenary"),
+        "committee": summarize("committee"),
+        "member_duplicates": sorted({n for n, ms in by_name.items() if len(ms) > 1}),
+        "source": {
+            "plenary": "국회 정보공개포털 본회의 출결현황(xlsx, 회기별)",
+            "committee": "국회 정보공개포털 위원회 출결현황(pdf, 월별)",
+        },
+    }
+    _dump(os.path.join(DATA_DIR, "attendance.json"), payload)
+    return payload
+    print(
+        f"exported attendance — 본회의 {payload['plenary']['files']}개 파일"
+        f"({payload['plenary']['members'].__len__()}명) · "
+        f"위원회 {payload['committee']['files']}개 파일"
+        f"({payload['committee']['members'].__len__()}명) · "
+        f"이름 미매칭 {len(payload['plenary']['unmatched'])}/{len(payload['committee']['unmatched'])}"
+    )
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
-    export_members_and_votes()
+    attendance = export_attendance()
+    export_members_and_votes(attendance)
     export_sessions()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
