@@ -14,11 +14,22 @@ import {
 import { describeProcStatus } from "@/lib/billStatus.mjs";
 import { kindLabel, kindOf, UNKNOWN_KIND } from "@/lib/proposerKind.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
+import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
 
 const PAGE_SIZE = 30;
+const BILL_URL_SCHEMA = {
+  q: { default: "" },
+  committee: { default: "전체" },
+  status: { default: "전체", allowed: PROC_STATUS_OPTIONS },
+  party: { default: "전체" },
+  kind: { default: "전체" },
+  proposer: { default: "전체" },
+  sort: { default: "propose_desc", allowed: SORT_OPTIONS.map((o) => o.value) },
+  page: { default: 1, min: 1 },
+};
 
 export default function BillExplorer({
   initialBills = [],
@@ -34,11 +45,47 @@ export default function BillExplorer({
   const [procStatus, setProcStatus] = useState("전체");
   const [sortBy, setSortBy] = useState("propose_desc");
   const [page, setPage] = useState(1);
+  const [urlReady, setUrlReady] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [allBills, setAllBills] = useState(null);
   const [indexLoading, setIndexLoading] = useState(true);
   const [indexError, setIndexError] = useState(null);
   const toolbarRef = useRef(null);
+
+  useEffect(() => {
+    const applyFromUrl = () => {
+      const next = parseFilterParams(window.location.search, BILL_URL_SCHEMA);
+      setQuery(next.q);
+      setCommittee(next.committee);
+      setProcStatus(next.status);
+      setParty(next.party);
+      setProposerKind(next.kind);
+      setProposer(next.proposer);
+      setSortBy(next.sort);
+      setPage(next.page);
+      setUrlReady(true);
+    };
+    applyFromUrl();
+    window.addEventListener("popstate", applyFromUrl);
+    return () => window.removeEventListener("popstate", applyFromUrl);
+  }, []);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    syncUrlParams(
+      {
+        q: query,
+        committee,
+        status: procStatus,
+        party,
+        kind: proposerKind,
+        proposer,
+        sort: sortBy,
+        page,
+      },
+      BILL_URL_SCHEMA,
+    );
+  }, [urlReady, query, committee, procStatus, party, proposerKind, proposer, sortBy, page]);
 
   const bookmarks = useBookmarks();
   const trimmedQuery = query.trim();

@@ -9,8 +9,13 @@ import {
   downloadCsv,
   voteRosterToCsv,
 } from "@/lib/csv";
+import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 
 const RESULTS = ["찬성", "반대", "기권", "불참"];
+const VOTE_ROSTER_URL_SCHEMA = {
+  result: { default: "전체", allowed: ["전체", ...RESULTS] },
+  party: { default: "전체" },
+};
 
 // 사진 맵은 한 번만 fetch하여 모듈 레벨에 캐시
 let photosCache = null;
@@ -37,6 +42,7 @@ export default function VoteRoster({ billId }) {
   const [photos, setPhotos] = useState(null);
   const [resultFilter, setResultFilter] = useState("전체");
   const [partyFilter, setPartyFilter] = useState("전체");
+  const [urlReady, setUrlReady] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -74,6 +80,23 @@ export default function VoteRoster({ billId }) {
     const cleanup = load();
     return cleanup;
   }, [load]);
+
+  useEffect(() => {
+    const readFromUrl = () => {
+      const next = parseFilterParams(window.location.search, VOTE_ROSTER_URL_SCHEMA);
+      setResultFilter(next.result);
+      setPartyFilter(next.party);
+      setUrlReady(true);
+    };
+    readFromUrl();
+    window.addEventListener("popstate", readFromUrl);
+    return () => window.removeEventListener("popstate", readFromUrl);
+  }, []);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    syncUrlParams({ result: resultFilter, party: partyFilter }, VOTE_ROSTER_URL_SCHEMA);
+  }, [urlReady, resultFilter, partyFilter]);
 
   const parties = useMemo(() => {
     const unique = new Set((roster ?? []).map((m) => m.poly_nm).filter(Boolean));

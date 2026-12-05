@@ -2,6 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, STATUS_GROUPS, statusTone } from "@/lib/trialConstants";
+import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
+
+const TRIAL_URL_SCHEMA = {
+  q: { default: "" },
+  party: { default: "전체" },
+  category: { default: "전체", allowed: ["전체", ...CATEGORIES] },
+  status: { default: "전체", allowed: ["전체", ...STATUS_GROUPS] },
+};
 
 function fmtDate(value) {
   if (!value) return "";
@@ -16,10 +24,12 @@ export default function TrialsExplorer({ cases, updatedAt }) {
   const [statusGroup, setStatusGroup] = useState("전체");
   const [party, setParty] = useState("전체");
   const [highlight, setHighlight] = useState("");
+  const [urlReady, setUrlReady] = useState(false);
 
-  // /trials/#m-의원명 형태의 링크(의원 목록·상세에서 연결)를 검색어로 반영
+  // URL 쿼리 및 /trials/#m-의원명 형태의 링크를 마운트 후 반영
   useEffect(() => {
-    function applyHash() {
+    const applyFromLocation = () => {
+      const next = parseFilterParams(window.location.search, TRIAL_URL_SCHEMA);
       const hash = decodeURIComponent(window.location.hash.replace(/^#/, ""));
       if (hash.startsWith("m-")) {
         const name = hash.slice(2);
@@ -30,12 +40,30 @@ export default function TrialsExplorer({ cases, updatedAt }) {
             .querySelector(`[data-member="${name}"]`)
             ?.scrollIntoView({ block: "start", behavior: "smooth" });
         });
+      } else {
+        setQuery(next.q);
       }
-    }
-    applyHash();
-    window.addEventListener("hashchange", applyHash);
-    return () => window.removeEventListener("hashchange", applyHash);
+      setParty(next.party);
+      setCategory(next.category);
+      setStatusGroup(next.status);
+      setUrlReady(true);
+    };
+    applyFromLocation();
+    window.addEventListener("popstate", applyFromLocation);
+    window.addEventListener("hashchange", applyFromLocation);
+    return () => {
+      window.removeEventListener("popstate", applyFromLocation);
+      window.removeEventListener("hashchange", applyFromLocation);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    syncUrlParams(
+      { q: query, party, category, status: statusGroup },
+      TRIAL_URL_SCHEMA,
+    );
+  }, [urlReady, query, party, category, statusGroup]);
 
   const parties = useMemo(() => {
     const unique = new Set(cases.map((c) => c.party).filter(Boolean));
