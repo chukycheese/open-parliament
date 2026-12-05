@@ -54,6 +54,19 @@ class NormalizeRowTest(unittest.TestCase):
         self.assertIsNone(normalize_row({"title": "", "sdate": "2026-12-04"}, "openapi"))
         self.assertIsNone(normalize_row({"title": "토론회", "sdate": "12/04"}, "openapi"))
 
+    def test_stime_range_from_api(self):
+        # Open API는 STIME을 "09:00~16:00" 범위로 준다 (CI 실측 2026-12-06 오류).
+        row = normalize_row(
+            {"title": "통합재택간호", "sdate": "2026-12-07", "stime": "09:00~16:00"},
+            "openapi",
+        )
+        self.assertEqual(row["stime"], "09:00")
+        self.assertEqual(row["etime"], "16:00")
+
+    def test_stime_unparsable(self):
+        row = normalize_row({"title": "행사", "sdate": "2026-12-07", "stime": "미정"}, "openapi")
+        self.assertIsNone(row["stime"])
+
     def test_same_day_time_title_gets_same_id(self):
         a = normalize_row({"title": "세미나", "sdate": "2026-12-04", "stime": "10:00", "host": "A 의원실"}, "openapi")
         b = normalize_row({"title": "세미나 ", "sdate": "2026-12-04", "stime": "10:00", "host": "B 의원실"}, "api")
