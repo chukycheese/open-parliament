@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Moon, Search, Sun } from "lucide-react";
+import GlobalSearchModal from "./GlobalSearchModal";
 import useBookmarks from "./useBookmarks";
 import { bookmarkCount } from "@/lib/bookmarks";
 import {
@@ -37,7 +38,10 @@ function BrandMark() {
 
 export default function SiteHeader() {
   const [theme, setTheme] = useState("light");
+  const [searchOpen, setSearchOpen] = useState(false);
   const bookmarks = useBookmarks();
+  const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
+  const handleToggleSearch = useCallback(() => setSearchOpen((prev) => !prev), []);
   // localStorage 는 마운트 후에만 읽으므로, 서버 렌더와 첫 클라이언트 렌더는
   // 항상 배지 없음(count 0)으로 같다 → hydration mismatch 없음.
   const savedCount = bookmarks ? bookmarkCount(bookmarks) : 0;
@@ -98,6 +102,18 @@ export default function SiteHeader() {
           <a href="/trials">재판</a>
           <a href="/stats">통계</a>
         </nav>
+        <button
+          type="button"
+          className="header-search-btn"
+          onClick={() => setSearchOpen(true)}
+          aria-label="빠른 검색 (Cmd/Ctrl+K)"
+          title="빠른 검색 (Cmd/Ctrl+K)"
+        >
+          <Search size={15} aria-hidden="true" />
+          <kbd className="header-search-kbd" aria-hidden="true">
+            ⌘K
+          </kbd>
+        </button>
         <a
           href="/bookmarks/"
           className="bookmark-link"
@@ -130,6 +146,11 @@ export default function SiteHeader() {
         </button>
         <span className="brand-sub">22대 국회</span>
       </div>
+      <GlobalSearchModal
+        open={searchOpen}
+        onClose={handleCloseSearch}
+        onToggle={handleToggleSearch}
+      />
     </header>
   );
 }
