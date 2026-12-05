@@ -2356,6 +2356,24 @@ html[data-theme="dark"] {
   word-break: keep-all;
 }
 
+/* 회기 표 — 기간 표기 줄바꿈 방지 */
+.session-range {
+  white-space: nowrap;
+}
+
+.session-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.session-notes li + li {
+  margin-top: 4px;
+}
+
 /* 표 행 이름 아래 보조 설명 (발의 주체 표 등) */
 .stats-name-note {
   display: block;
@@ -3034,6 +3052,19 @@ html[data-theme="dark"] {
     border: 0;
   }
 
+  /* 데스크톱 tfoot 규칙(2px 윗선·11px 패딩)이 명시도로 남아 카드 위에 빈 줄을 만들었다 */
+  .stats-table tfoot th,
+  .stats-table tfoot td {
+    border: 0;
+    padding: 0;
+  }
+
+  /* 회기 기간은 한 칸을 다 쓰고 줄바꿈을 허용한다 */
+  .stats-table td.session-range {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+
   .stats-table th.stats-name,
   .stats-table tfoot th[scope="row"] {
     grid-column: 1 / -1;
@@ -3391,6 +3422,18 @@ html[data-theme="dark"] {
   }
 }
 
+@media (max-width: 430px) {
+  /* 메뉴가 6개(법안·표결·의원·회기·재판·통계)가 되어 390px에서 12px 넘쳤다 */
+  .site-nav {
+    gap: 5px;
+    margin-right: 2px;
+  }
+
+  .site-nav a {
+    letter-spacing: -0.01em;
+  }
+}
+
 @media (max-width: 400px) {
   .brand-text {
     font-size: 13px;
@@ -3398,7 +3441,6 @@ html[data-theme="dark"] {
 
   .site-nav {
     font-size: 12px;
-    gap: 7px;
   }
 }
 

@@ -13,6 +13,7 @@ web/out/
 web/data/stats.json
 web/data/members.json
 web/data/votes.json
+web/data/sessions.json
 web/data/members/
 web/data/votes/
 
