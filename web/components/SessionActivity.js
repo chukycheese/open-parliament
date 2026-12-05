@@ -172,8 +172,8 @@ export default function SessionActivity({ sessions }) {
                 <th scope="row" className="stats-name">
                   <span className="stats-name-label">{row.label}</span>
                   <span className="stats-name-note">
-                    가결 {number(row.passed)} · 대안반영 {number(row.alternative)} · 계류{" "}
-                    {number(row.pending)}
+                    처리 가결 {number(row.passed)} · 대안반영 {number(row.alternative)} · 발의분
+                    계류 {number(row.pending)}
                   </span>
                 </th>
                 <td data-label="구분">{row.kindLabel}</td>
