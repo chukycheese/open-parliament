@@ -1,4 +1,8 @@
+import { decodeCompactBillIndex } from "./billPartition.mjs";
+
 let indexPromise = null;
+let membersIndexPromise = null;
+let votesIndexPromise = null;
 let chunkMapPromise = null;
 const chunkPromises = new Map();
 
@@ -12,12 +16,34 @@ async function fetchJson(url) {
 
 export function loadBillsIndex() {
   if (!indexPromise) {
-    indexPromise = fetchJson("/data/bills-index.json").catch((err) => {
-      indexPromise = null;
-      throw err;
-    });
+    indexPromise = fetchJson("/data/bills-index.json")
+      .then((data) => decodeCompactBillIndex(data))
+      .catch((err) => {
+        indexPromise = null;
+        throw err;
+      });
   }
   return indexPromise;
+}
+
+export function loadMembersIndex() {
+  if (!membersIndexPromise) {
+    membersIndexPromise = fetchJson("/data/members-index.json").catch(() => {
+      membersIndexPromise = null;
+      return [];
+    });
+  }
+  return membersIndexPromise;
+}
+
+export function loadVotesIndex() {
+  if (!votesIndexPromise) {
+    votesIndexPromise = fetchJson("/data/votes-index.json").catch(() => {
+      votesIndexPromise = null;
+      return [];
+    });
+  }
+  return votesIndexPromise;
 }
 
 export function loadBillChunkMap() {

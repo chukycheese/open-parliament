@@ -18,6 +18,7 @@ import {
   CHUNK_SIZE,
   STATIC_BILL_LIMIT,
   buildPartyLookup,
+  encodeCompactBillIndex,
   selectStaticBillIds,
   toIndexEntry,
 } from "../lib/billPartition.mjs";
@@ -76,12 +77,26 @@ function main() {
     `${JSON.stringify(chunkMap)}\n`,
   );
   const indexPath = path.join(PUBLIC_DATA_DIR, "bills-index.json");
-  fs.writeFileSync(indexPath, `${JSON.stringify(indexEntries)}\n`);
+  const compactIndex = encodeCompactBillIndex(indexEntries);
+  fs.writeFileSync(indexPath, `${JSON.stringify(compactIndex)}\n`);
+
+  const votesIndexPath = path.join(PUBLIC_DATA_DIR, "votes-index.json");
+  const compactVotes = votes
+    .filter((v) => v?.bill_id)
+    .map((v) => ({
+      bill_id: v.bill_id,
+      bill_name: v.bill_name ?? "",
+      proc_dt: v.proc_dt ?? null,
+      proc_result: v.proc_result ?? null,
+      yes_cnt: v.yes_cnt ?? 0,
+      no_cnt: v.no_cnt ?? 0,
+    }));
+  fs.writeFileSync(votesIndexPath, `${JSON.stringify(compactVotes)}\n`);
 
   const indexKb = (fs.statSync(indexPath).size / 1024).toFixed(0);
   const staticCount = indexEntries.filter((entry) => entry.s === 1).length;
   console.log(
-    `bills-index: ${bills.length}건 (정적 ${staticCount}건 / 청크 ${chunkCount}개) · ${indexKb}KB`,
+    `bills-index(v2): ${bills.length}건 (정적 ${staticCount}건 / 청크 ${chunkCount}개) · ${indexKb}KB · votes-index ${compactVotes.length}건`,
   );
 }
 

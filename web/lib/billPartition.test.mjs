@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   billHref,
   buildPartyLookup,
+  decodeCompactBillIndex,
+  encodeCompactBillIndex,
   resolveProposerParty,
   selectStaticBillIds,
   toIndexEntry,
@@ -59,7 +61,6 @@ describe("billPartition helpers", () => {
       propose_date: "2026-11-15",
       proc_result: "원안가결",
       proc_dt: "2026-11-20",
-      proposer_kind: "의원",
       one_line_summary: "핵심 요약 문장",
       tags: ["#테스트", "#입법"],
       detail_link: "https://likms.assembly.go.kr/bill/123",
@@ -73,6 +74,76 @@ describe("billPartition helpers", () => {
     assert.equal("key_points" in entry, false);
     assert.equal("stakeholder_citizens" in entry, false);
     assert.equal("committee_meetings" in entry, false);
+  });
+
+  it("round-trips compact v2 index encoding and preserves v1 array compatibility", () => {
+    const entries = [
+      {
+        bill_id: "PRC_1",
+        bill_no: "2200001",
+        bill_name: "법안 A",
+        proposer: "홍길동의원 등 10인",
+        proposer_party: "더불어민주당",
+        proposer_kind: "의원",
+        committee: "법제사법위원회",
+        propose_date: "2026-11-15",
+        proc_result: "원안가결",
+        proc_dt: "2026-11-20",
+        one_line_summary: "요약 A",
+        tags: ["#A", "#테스트"],
+        detail_link: "https://likms.assembly.go.kr/bill/billDetail.do?billId=PRC_1",
+        c: 0,
+        s: 1,
+      },
+      {
+        bill_id: "PRC_2",
+        bill_no: null,
+        bill_name: "법안 B",
+        proposer: "정부",
+        proposer_party: null,
+        proposer_kind: "정부",
+        committee: null,
+        propose_date: "2026-11-10",
+        proc_result: null,
+        proc_dt: null,
+        one_line_summary: "요약 B",
+        tags: [],
+        detail_link: "http://likms.assembly.go.kr/bill/billDetail.do?billId=PRC_2&ageFrom=22&ageTo=22",
+        c: 1,
+        s: 0,
+      },
+      {
+        bill_id: "PRC_3",
+        bill_no: "2200003",
+        bill_name: "법안 C",
+        proposer: "위원장",
+        proposer_party: null,
+        proposer_kind: "위원장",
+        committee: "법제사법위원회",
+        propose_date: "2026-11-05",
+        proc_result: "대안반영폐기",
+        proc_dt: "2026-11-18",
+        one_line_summary: "요약 C",
+        tags: ["#C"],
+        detail_link: "https://custom.example.com/bill/3",
+        c: 2,
+        s: 1,
+      },
+    ];
+
+    const encoded = encodeCompactBillIndex(entries);
+    assert.equal(encoded.v, 2);
+    assert.deepEqual(encoded.committees, ["법제사법위원회"]);
+    assert.deepEqual(encoded.parties, ["더불어민주당"]);
+    assert.equal(encoded.rows[0][12], 1);
+    assert.equal(encoded.rows[1][12], 3);
+    assert.equal(encoded.rows[2][12], "https://custom.example.com/bill/3");
+
+    const decoded = decodeCompactBillIndex(encoded);
+    assert.deepEqual(decoded, entries);
+
+    const legacyV1 = [{ bill_id: "LEGACY_1", bill_name: "레거시" }];
+    assert.equal(decodeCompactBillIndex(legacyV1), legacyV1);
   });
 
   it("builds static or client-viewer hrefs from static flag", () => {
