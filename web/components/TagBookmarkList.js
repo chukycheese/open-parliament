@@ -25,20 +25,32 @@ export default function TagBookmarkList({ tags }) {
       <div className="tags">
         {tags.map((tag) => {
           const saved = bookmarks ? isKeywordBookmarked(bookmarks, tag) : false;
+          const queryText = String(tag).replace(/^#/, "");
           return (
-            <button
-              type="button"
+            <span
               key={tag}
-              className={`tag tag-button${saved ? " is-saved" : ""}`}
-              aria-pressed={saved}
-              onClick={() => handleClick(tag)}
-              title={saved ? "이 키워드 저장 해제" : "이 키워드를 저장"}
+              className={`tag-pill${saved ? " is-saved" : ""}`}
             >
-              {tag}
-              <span className="tag-mark" aria-hidden="true">
-                {saved ? "★" : "+"}
-              </span>
-            </button>
+              <a
+                href={`/?q=${encodeURIComponent(queryText)}`}
+                className="tag-link"
+                title={`"${queryText}" 관련 법안 검색`}
+              >
+                {tag}
+              </a>
+              <button
+                type="button"
+                className="tag-bookmark-btn"
+                aria-pressed={saved}
+                aria-label={saved ? `${tag} 키워드 북마크 해제` : `${tag} 키워드 북마크`}
+                onClick={() => handleClick(tag)}
+                title={saved ? "이 키워드 저장 해제" : "이 키워드를 저장"}
+              >
+                <span className="tag-mark" aria-hidden="true">
+                  {saved ? "★" : "+"}
+                </span>
+              </button>
+            </span>
           );
         })}
       </div>
