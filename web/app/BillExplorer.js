@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { billsToCsv, buildCsvFilename, downloadCsv } from "@/lib/csv";
@@ -48,9 +48,10 @@ export default function BillExplorer({
   const [urlReady, setUrlReady] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [allBills, setAllBills] = useState(null);
-  const [indexLoading, setIndexLoading] = useState(true);
+  const [indexLoading, setIndexLoading] = useState(false);
   const [indexError, setIndexError] = useState(null);
   const toolbarRef = useRef(null);
+  const indexRequestedRef = useRef(false);
 
   useEffect(() => {
     const applyFromUrl = () => {
@@ -92,23 +93,40 @@ export default function BillExplorer({
   const querySaved =
     bookmarks && trimmedQuery ? isKeywordBookmarked(bookmarks, trimmedQuery) : false;
 
-  useEffect(() => {
-    let cancelled = false;
+  // 전체 목록(법안 인덱스, gzip 3MB)은 첫 화면에 필요하지 않다. 검색·필터·정렬·
+  // 페이지 이동을 처음 할 때 한 번만 받는다 (#41). 첫 화면은 서버가 넣은
+  // initialBills 30건으로 그린다.
+  const loadIndex = useCallback(() => {
+    if (indexRequestedRef.current) return;
+    indexRequestedRef.current = true;
+    setIndexLoading(true);
     loadBillsIndex()
       .then((data) => {
-        if (cancelled) return;
         setAllBills(Array.isArray(data) ? data : []);
         setIndexLoading(false);
       })
       .catch((err) => {
-        if (cancelled) return;
+        indexRequestedRef.current = false;
         setIndexError(err?.message || "전체 목록을 불러오지 못했습니다.");
         setIndexLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  // 공유 링크로 검색·필터·페이지가 걸린 채 들어오면 그때는 바로 받는다.
+  useEffect(() => {
+    if (!urlReady) return;
+    const fromUrl =
+      Boolean(query.trim()) ||
+      committee !== "전체" ||
+      procStatus !== "전체" ||
+      party !== "전체" ||
+      proposerKind !== "전체" ||
+      proposer !== "전체" ||
+      sortBy !== "propose_desc" ||
+      page > 1;
+    if (fromUrl) loadIndex();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlReady]);
 
   function handleSaveQuery() {
     if (!trimmedQuery) return;
@@ -177,12 +195,18 @@ export default function BillExplorer({
   }
 
   function goToPage(nextPage) {
+    loadIndex();
     const clamped = Math.max(1, Math.min(totalPages, nextPage));
     setPage(clamped);
     toolbarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleExportCsv() {
+    if (!allBills) {
+      loadIndex();
+      setAnnounce("전체 목록을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
+      return;
+    }
     if (indexLoading || filtered.length === 0) return;
     downloadCsv(billsToCsv(filtered), buildCsvFilename());
     setAnnounce(`필터된 법안 ${filtered.length}건을 CSV 파일로 다운로드했습니다.`);
@@ -198,6 +222,7 @@ export default function BillExplorer({
             type="search"
             value={query}
             onChange={(event) => {
+              loadIndex();
               setQuery(event.target.value);
               setPage(1);
             }}
@@ -230,6 +255,7 @@ export default function BillExplorer({
               id="bill-committee"
               value={committee}
               onChange={(event) => {
+                loadIndex();
                 setCommittee(event.target.value);
                 setPage(1);
               }}
@@ -247,6 +273,7 @@ export default function BillExplorer({
               id="bill-proc-status"
               value={procStatus}
               onChange={(event) => {
+                loadIndex();
                 setProcStatus(event.target.value);
                 setPage(1);
               }}
@@ -264,6 +291,7 @@ export default function BillExplorer({
               id="bill-party"
               value={party}
               onChange={(event) => {
+                loadIndex();
                 setParty(event.target.value);
                 setPage(1);
               }}
@@ -281,6 +309,7 @@ export default function BillExplorer({
               id="bill-proposer-kind"
               value={proposerKind}
               onChange={(event) => {
+                loadIndex();
                 setProposerKind(event.target.value);
                 setPage(1);
               }}
@@ -298,6 +327,7 @@ export default function BillExplorer({
               id="bill-proposer"
               value={proposer}
               onChange={(event) => {
+                loadIndex();
                 setProposer(event.target.value);
                 setPage(1);
               }}
@@ -315,6 +345,7 @@ export default function BillExplorer({
               id="bill-sort"
               value={sortBy}
               onChange={(event) => {
+                loadIndex();
                 setSortBy(event.target.value);
                 setPage(1);
               }}
@@ -442,6 +473,24 @@ export default function BillExplorer({
               );
             })}
           </ul>
+
+          {!allBills ? (
+            <div className="load-all">
+              <button
+                type="button"
+                className="pagination-btn"
+                onClick={loadIndex}
+                disabled={indexLoading}
+              >
+                {indexLoading
+                  ? "전체 목록 불러오는 중…"
+                  : `전체 ${totalCount.toLocaleString("ko-KR")}건 목록 불러오기`}
+              </button>
+              <p className="subtle">
+                검색·필터·정렬과 페이지 이동은 전체 목록을 받은 뒤 쓸 수 있습니다.
+              </p>
+            </div>
+          ) : null}
 
           {totalPages > 1 ? (
             <nav className="pagination" aria-label="법안 목록 페이지">

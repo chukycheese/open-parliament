@@ -449,6 +449,30 @@ html[data-theme="dark"] .brand-mark {
   list-style: none;
 }
 
+/* 단일 열 grid 목록은 트랙이 아이템의 min-content까지 커져 좁은 화면(320px)을
+   넘칠 수 있다(#38·#49). 가용 폭에 맞춰 줄어들도록 한 열을 고정한다.
+   .process-layout은 900px 이상에서 2열 규칙이 따로 있다. */
+.bill-list,
+.details-body,
+.article-body,
+.bullets,
+.timeline,
+.source-list,
+.seat-risk-head,
+.seat-risk-list,
+.seat-loss-gauge,
+.sentence-step,
+.member-trials,
+.partner-list,
+.partner-item,
+.process-layout,
+.process-legend-list,
+.process-legend-row,
+.defect-list,
+.defect-parties {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1210,6 +1234,9 @@ html[data-theme="dark"] .brand-mark {
 
 .trial-list {
   display: grid;
+  /* 열 정의가 없으면 단일 트랙이 카드의 min-content(좁은 화면에서 314px)까지
+     커져 320px 화면을 넘친다. 가용 폭에 맞춰 줄어들게 고정한다. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -2354,6 +2381,9 @@ html[data-theme="dark"] {
   display: block;
   margin-bottom: 5px;
   word-break: keep-all;
+  /* 공백 없는 긴 상임위명(예: 12.29여객기참사…특별위원회)이 카드 밖으로
+     넘치지 않도록, 칸을 넘길 때만 글자 단위로 끊는다. */
+  overflow-wrap: anywhere;
 }
 
 /* 출석률 (이슈 #25) */
@@ -2512,6 +2542,7 @@ html[data-theme="dark"] {
   font-weight: 400;
   color: var(--text-faint);
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .stack-bar {
@@ -3573,6 +3604,42 @@ html[data-theme="dark"] {
   }
 }
 
+/* 헤더 한 줄 최소 폭은 약 388px(브랜드 125 + 메뉴 156 + 북마크 32 + 테마 30 + 간격·패딩).
+   그보다 좁은 화면(소형 폰)에서는 메뉴를 아랫줄로 내려 두 줄로 만든다. 브랜드명과
+   메뉴 라벨을 줄이지 않아도 320px에서 들어가고, 388px 이상은 지금과 같다. */
+@media (max-width: 387px) {
+  .site-header .shell {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding: 6px 14px;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+}
+
+
+/* 전체 목록을 아직 받지 않았을 때 보여주는 버튼 (이슈 #41) */
+.load-all {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  text-align: center;
+}
+
+.load-all p {
+  margin: 0;
+  font-size: 12.5px;
+}
 
 /* ── 법안 목록 페이지네이션 (CKCZ-88) ── */
 .pagination {

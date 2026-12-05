@@ -9,16 +9,19 @@ import StatsAttendance from "@/components/StatsAttendance";
 import StatsVoteParticipation from "@/components/StatsVoteParticipation";
 import { PROC_STATUS_GROUPS } from "@/lib/billStatus.mjs";
 import { getSeminarTopics, getStats } from "@/lib/data";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "의정 통계",
-  description:
-    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 발의 주체(의원·정부·위원장 대안)별 분포, 월별 발의·처리 추이, 본회의 표결 참여율과 당론 이탈표, 본회의·상임위 출석률, 입법 절차 흐름을 한 화면에 모았습니다.",
-};
 
 const number = (value) => Number(value ?? 0).toLocaleString("ko-KR");
 const percent = (part, whole) =>
   whole ? `${Math.round((part / whole) * 1000) / 10}%` : "0%";
+
+export const metadata = pageMetadata({
+  path: "/stats/",
+  title: "의정 통계",
+  description:
+    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 발의 주체(의원·정부·위원장 대안)별 분포, 월별 발의·처리 추이, 본회의 표결 참여율과 당론 이탈표, 본회의·상임위 출석률, 입법 절차 흐름을 한 화면에 모았습니다.",
+});
 
 export default function StatsPage() {
   const stats = getStats();

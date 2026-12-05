@@ -8,14 +8,18 @@ import {
   getTrialsData,
 } from "@/lib/trials";
 import { CATEGORIES } from "@/lib/trialConstants";
+import { normalizeDateText } from "@/lib/format";
 import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/trials/",
   title: "재판",
   description:
     "22대 국회의원의 수사·재판 현황을 사건별로 정리했습니다. 공적 보도와 법원 판결 보도를 기준으로 최신 경과를 반영했습니다.",
-};
+});
 
 export default function TrialsPage() {
   const { updated_at: updatedAt, baseline, note } = getTrialsData();
@@ -95,7 +99,7 @@ export default function TrialsPage() {
 
         <section className="section">
           <h2>어떻게 정리했나</h2>
-          <p className="subtle">{note}</p>
+          <p className="subtle">{normalizeDateText(note)}</p>
           <ul className="bullets">
             <li>
               유형은 {CATEGORIES.map((c) => c.label).join(" · ")} 네 가지로 나눴습니다.

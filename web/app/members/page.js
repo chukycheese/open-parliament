@@ -4,11 +4,15 @@ import { getAllMembers } from "@/lib/data";
 import { summarizeTrialsByMember } from "@/lib/memberTrial";
 import { getTrials } from "@/lib/trials";
 import MembersExplorer from "./MembersExplorer";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
+
+export const metadata = pageMetadata({
+  path: "/members/",
   title: "국회의원",
-  description: "22대 국회의원 목록과 표결 참여 현황",
-};
+  description:
+    "22대 국회의원 목록과 지역구·정당, 표결 참여 현황.",
+});
 
 export default function MembersPage() {
   const all = getAllMembers();

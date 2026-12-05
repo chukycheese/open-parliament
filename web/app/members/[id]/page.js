@@ -4,7 +4,7 @@ import MemberBookmarkButton from "@/components/MemberBookmarkButton";
 import MemberPartners from "@/components/MemberPartners";
 import { MemberSeminarSection, MemberTopicProfile } from "@/components/MemberSeminarTopics";
 import { getAllMembers, getMember, getSeminarTopics, staticParamsOrFallback } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { formatDate, normalizeDateText } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
@@ -182,10 +182,10 @@ export default async function MemberPage({ params }) {
                           >
                             {trial.status_group}
                           </span>
-                          <span className="badge">{trial.status_detail}</span>
+                          <span className="badge">{normalizeDateText(trial.status_detail)}</span>
                         </div>
                         <h3>{trial.charges}</h3>
-                        <p>{trial.summary}</p>
+                        <p>{normalizeDateText(trial.summary)}</p>
                       </article>
                     );
                   })}
