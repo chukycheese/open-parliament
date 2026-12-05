@@ -4667,6 +4667,11 @@ html[data-theme="dark"] {
   border-radius: 999px;
 }
 
+/* 발언 축은 옅게 채우고 점선 테두리로 구분한다(색은 주제를 가리키므로 바꾸지 않는다). */
+.bar-fill-speech {
+  border: 1px dashed color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+
 .profile-bar-value {
   font-size: 11.5px;
   color: var(--text-muted);

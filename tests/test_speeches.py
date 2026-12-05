@@ -318,6 +318,121 @@ class SaveAndStatsTest(unittest.TestCase):
         self.assertTrue(result["skipped"])
 
 
+class TopicAxisTest(unittest.TestCase):
+    """발언 주제 축 (#43 3축) — export 산출물과 실패 격리."""
+
+    def _db(self):
+        path = os.path.join(tempfile.mkdtemp(), "bills.db")
+        conn = sqlite3.connect(path)
+        conn.execute("""CREATE TABLE speech_meetings (
+            mnts_id TEXT, title TEXT, sess_no INTEGER, sess_kind TEXT, class_label TEXT,
+            committee TEXT, subcommittee TEXT, conf_dt TEXT, n_speeches INTEGER, chars INTEGER,
+            n_members INTEGER, source_url TEXT, collected_at TEXT)""")
+        conn.execute("""CREATE TABLE speeches (
+            mnts_id TEXT, speech_no INTEGER, mona_cd TEXT, hg_nm TEXT, poly_nm TEXT,
+            position TEXT, committee TEXT, subcommittee TEXT, conf_dt TEXT,
+            agenda_no TEXT, agenda_title TEXT, chars INTEGER, body TEXT)""")
+        conn.execute("""CREATE TABLE members (mona_cd TEXT, hg_nm TEXT, poly_nm TEXT)""")
+        conn.execute("INSERT INTO speech_meetings VALUES ('M1','회의',1,'','','위',NULL,"
+                     "'2026-12-01',4,300,2,'http://x','2026-12-02')")
+        rows = [
+            ("M1", 1, "A1", "의원", "당", "위원", "위", None, "2026-12-01", "1", "안건",
+             120, "산업재해 예방과 노동자 안전 대책을 마련해야 합니다. " * 3),
+            ("M1", 2, "A1", "의원", "당", "위원", "위", None, "2026-12-01", "1", "안건",
+             80, "가나다라마바사아자차카타파하" * 5),
+            ("M1", 3, "A2", "의원", "당", "위원", "위", None, "2026-12-01", "1", "안건",
+             10, "예, 위원님."),
+            ("M1", 4, "A2", "의원", "당", "위원", "위", None, "2026-12-01", "1", "안건",
+             60, "기후위기와 탄소중립 대응을 위한 정부의 역할을 강조합니다."),
+        ]
+        conn.executemany("INSERT INTO speeches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        conn.commit()
+        conn.close()
+        return path
+
+    def _stub(self, _conn):
+        return {
+            "min_chars": 50,
+            "coverage": {"total": 3, "short": 0, "short_chars": 0, "tagged": 2,
+                         "tagged_chars": 260, "other": 1, "other_chars": 80, "speakers": 2},
+            "members": {
+                "A1": {"total": 2, "short": 0, "short_chars": 0, "tagged": 1,
+                       "tagged_chars": 120, "other": 1, "other_chars": 80,
+                       "by_topic": {"labor": {"n": 1, "chars": 120}}},
+                "A2": {"total": 1, "short": 0, "short_chars": 0, "tagged": 1,
+                       "tagged_chars": 60, "other": 0, "other_chars": 0,
+                       "by_topic": {"environment": {"n": 1, "chars": 60}}},
+            },
+        }
+
+    def test_topic_axis_exported_with_short_counts(self):
+        db = self._db()
+        data_dir = os.path.join(tempfile.mkdtemp(), "data")
+        public_dir = os.path.join(tempfile.mkdtemp(), "pub")
+        result = export_speeches.export_speeches(db, data_dir, public_dir,
+                                                topic_aggregator=self._stub)
+        self.assertFalse(result["skipped"])
+        with open(os.path.join(data_dir, "speech-stats.json"), encoding="utf-8") as handle:
+            stats = json.load(handle)
+        # 50자 미만 1건은 진행·단문으로 따로 센다
+        self.assertEqual(stats["topic_coverage"]["short"], 1)
+        self.assertEqual(stats["topic_coverage"]["total"], 4)
+        self.assertEqual(stats["topic_coverage"]["min_chars"], 50)
+        self.assertEqual(stats["members"]["A2"]["topics"]["short"], 1)
+        self.assertEqual(stats["members"]["A2"]["topics"]["tagged"], 1)
+        self.assertEqual(stats["members"]["A1"]["topics"]["by_topic"]["labor"]["chars"], 120)
+        self.assertEqual(stats["topic_source"], "web/lib/topicTags.mjs")
+        self.assertIn("50자 미만", stats["note"])
+
+    def test_topic_failure_does_not_block_export(self):
+        db = self._db()
+        data_dir = os.path.join(tempfile.mkdtemp(), "data")
+        public_dir = os.path.join(tempfile.mkdtemp(), "pub")
+
+        def boom(_conn):
+            raise RuntimeError("node 없음")
+
+        result = export_speeches.export_speeches(db, data_dir, public_dir, topic_aggregator=boom)
+        self.assertFalse(result["skipped"])
+        with open(os.path.join(data_dir, "speech-stats.json"), encoding="utf-8") as handle:
+            stats = json.load(handle)
+        self.assertNotIn("topic_coverage", stats)
+        self.assertEqual(stats["coverage"]["meetings"], 1)
+
+    def test_topic_axis_can_be_disabled(self):
+        db = self._db()
+        data_dir = os.path.join(tempfile.mkdtemp(), "data")
+        public_dir = os.path.join(tempfile.mkdtemp(), "pub")
+        export_speeches.export_speeches(db, data_dir, public_dir, topic_aggregator=False)
+        with open(os.path.join(data_dir, "speech-stats.json"), encoding="utf-8") as handle:
+            stats = json.load(handle)
+        self.assertNotIn("topic_coverage", stats)
+
+    def test_node_input_has_only_long_speeches_and_no_body_in_output(self):
+        db = self._db()
+        conn = sqlite3.connect(db)
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            src, out = cmd[-2], cmd[-1]
+            with open(src, encoding="utf-8") as handle:
+                captured["rows"] = [json.loads(line) for line in handle if line.strip()]
+            with open(out, "w", encoding="utf-8") as handle:
+                json.dump({"coverage": {}, "members": {}}, handle)
+            return type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+        original = export_speeches.subprocess.run
+        export_speeches.subprocess.run = fake_run
+        try:
+            axis = export_speeches.aggregate_topics_with_node(conn)
+        finally:
+            export_speeches.subprocess.run = original
+            conn.close()
+        self.assertEqual([row["mona_cd"] for row in captured["rows"]], ["A1", "A1", "A2"])
+        self.assertTrue(all(row["chars"] >= 50 for row in captured["rows"]))
+        self.assertNotIn("body", json.dumps(axis, ensure_ascii=False))
+
+
 class PipelineHookTest(unittest.TestCase):
     """dlt_collect의 호출부: 실패해도 예외를 밖으로 내보내지 않는다(이슈 #43)."""
 
