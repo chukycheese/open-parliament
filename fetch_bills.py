@@ -29,6 +29,7 @@ load_dotenv()
 
 BASE_URL = "https://open.assembly.go.kr/portal/openapi"
 DOWNLOAD_URL = "https://likms.assembly.go.kr/bill/bi/bill/detail/downloadDtlZip.do"
+DETAIL_PAGE_URL = "https://likms.assembly.go.kr/bill/billDetail.do"
 
 # 법률안 심사 및 처리(의안검색) — 발의 주체를 가리지 않고 22대 법률안 전체를 준다.
 # 기존 nzmimeepazxkubdpn(국회의원 발의법률안)만으로는 정부 제출안·위원장 대안이 빠진다 (이슈 #22).
@@ -241,11 +242,66 @@ def ext_of(name: str) -> str:
     return low.rsplit(".", 1)[-1] if "." in low else ""
 
 
+def _extract_summary_from_detail_html(raw_html: str, max_chars: int = 3500) -> str:
+    """의안 상세 HTML에서 제안이유 및 주요내용 영역의 본문 텍스트를 추출한다."""
+    if not raw_html:
+        return ""
+    match = re.search(
+        r'<div[^>]*id=["\']summaryContentDiv["\'][^>]*>(.*?)</div>',
+        raw_html,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if not match:
+        match = re.search(
+            r'<div[^>]*class=["\'][^"\']*textType02[^"\']*["\'][^>]*>(.*?)</div>',
+            raw_html,
+            re.IGNORECASE | re.DOTALL,
+        )
+    if not match:
+        return ""
+
+    block = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", match.group(1), flags=re.I | re.S)
+    block = re.sub(r"<br\s*/?>", "\n", block, flags=re.I)
+    block = re.sub(r"</p\s*>", "\n", block, flags=re.I)
+    block = re.sub(r"<[^>]+>", " ", block)
+    return normalize_text(html.unescape(block))[:max_chars]
+
+
+def _fetch_detail_page_summary(bill_id: str, max_chars: int = 3500) -> Optional[str]:
+    """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트를 폴백 추출한다."""
+    try:
+        response = httpx.get(
+            DETAIL_PAGE_URL,
+            params={"billId": bill_id},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=15.0,
+            follow_redirects=True,
+        )
+    except Exception:
+        return None
+    if response.status_code != 200:
+        return None
+    extracted = _extract_summary_from_detail_html(response.text, max_chars=max_chars)
+    return extracted if len(extracted) >= MIN_TEXT_CHARS else None
+
+
+def _try_html_fallback(bill_id: str, result: ExtractResult, max_chars: int) -> bool:
+    """상세 HTML 제안이유 추출이 성공하면 result를 채우고 True를 반환한다."""
+    fallback_text = _fetch_detail_page_summary(bill_id, max_chars=max_chars)
+    if not fallback_text:
+        return False
+    result.tried.append("html_summary")
+    result.text = fallback_text
+    result.source = "html_summary"
+    result.error = ""
+    return True
+
+
 def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
     """
     국회 LIKMS 에서 의안 원문 ZIP 을 받아 텍스트를 추출한다.
 
-    지원 형식: .hwp(hwp5txt) / .hwpx(내장 XML) / .pdf(pdftotext 또는 pypdf)
+    지원 형식: .hwp(hwp5txt) / .hwpx(내장 XML) / .pdf(pdftotext 또는 pypdf) / HTML 제안이유 폴백
     실패 시 result.error 에 사유가, logs/parse_failures.jsonl 에 진단 정보가 남는다.
     """
     result = ExtractResult()
@@ -259,6 +315,8 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
             follow_redirects=True,
         )
     except Exception as exc:
+        if _try_html_fallback(bill_id, result, max_chars):
+            return result
         result.error = f"다운로드 실패: {exc}"
         _log_failure(bill_id, result)
         return result
@@ -268,10 +326,14 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
     result.byte_size = len(response.content)
 
     if response.status_code != 200:
+        if _try_html_fallback(bill_id, result, max_chars):
+            return result
         result.error = f"다운로드 HTTP {response.status_code}"
         _log_failure(bill_id, result)
         return result
     if result.byte_size < 1000:
+        if _try_html_fallback(bill_id, result, max_chars):
+            return result
         result.error = f"응답이 너무 작습니다 ({result.byte_size} bytes)"
         _log_failure(bill_id, result)
         return result
@@ -294,6 +356,8 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
         result.error = f"알 수 없는 응답 형식 (content-type={result.content_type})"
 
     if not candidates:
+        if _try_html_fallback(bill_id, result, max_chars):
+            return result
         if not result.error:
             result.error = "원문 파일을 찾지 못했습니다"
         _log_failure(bill_id, result)
@@ -328,6 +392,8 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
             elif text:
                 result.errors.append(f"{kind}: 텍스트가 너무 짧음({len(normalized)}자)")
 
+    if _try_html_fallback(bill_id, result, max_chars):
+        return result
     result.error = " / ".join(result.errors) or "원문 텍스트를 추출하지 못했습니다"
     _log_failure(bill_id, result)
     return result
