@@ -61,8 +61,10 @@ HEADERS = {
 }
 
 # 첫 실행은 소량으로. 파이프라인에서 env로 조절한다.
-# 첫 배포에서는 14일 창으로 한 번 돌려 CI 소요 시간을 재고, 그 뒤에 늘린다.
-DEFAULT_WINDOW_DAYS = int(os.getenv("SPEECH_WINDOW_DAYS", "14"))
+# 2026-12-06 첫 CI 실행: 14일 창(58회의 목록)에서 회의록 수집 155초·40회의·16,858발언,
+# 6개월 창 목록은 27초(517회의)라 창을 넓혀도 실행 시간 부담이 작다 → 182일(6개월)로 둔다.
+# 이미 받은 회의는 건너뛰므로 40회의/실행 기준 약 13일이면 6개월치가 채워진다.
+DEFAULT_WINDOW_DAYS = int(os.getenv("SPEECH_WINDOW_DAYS", "182"))
 DEFAULT_MAX_MEETINGS = int(os.getenv("SPEECH_MAX_MEETINGS", "40"))
 DEFAULT_MAX_SECONDS = int(os.getenv("SPEECH_MAX_SECONDS", "900"))
 
