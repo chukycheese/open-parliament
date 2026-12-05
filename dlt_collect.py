@@ -94,6 +94,26 @@ def collect_attendance() -> None:
         print(f"⚠️ 출결 수집 실패 (계속 진행): {exc}")
 
 
+def collect_speeches() -> None:
+    """회의록 발언도 같은 수집 단계에서 받는다 (이슈 #43).
+
+    표결·회기·출결과 같은 이유로 워크플로 step 대신 여기서 호출한다. 회의록 원문은
+    법안 API보다 훨씬 커서 기간 창(SPEECH_WINDOW_DAYS)과 회의 수 상한
+    (SPEECH_MAX_MEETINGS)을 두고 조금씩 채운다. 실패해도 나머지 수집·배포는 계속된다.
+    """
+    if os.getenv("SKIP_SPEECH_COLLECT") == "1":
+        print("SKIP_SPEECH_COLLECT=1 — 회의록 수집 건너뜀")
+        return
+    try:
+        from fetch_speeches import collect
+
+        summary = collect()
+        print(f"회의록 발언: 회의 {summary['collected']}건 · 발언 {summary['speeches']:,}건 "
+              f"· 실패 {len(summary['failed'])}건")
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 회의록 수집 실패 (계속 진행): {exc}")
+
+
 def main():
     db_path = Path(__file__).resolve().parent / "bills_dlt.duckdb"
     pipeline = dlt.pipeline(
@@ -122,6 +142,7 @@ def main():
     collect_votes()
     collect_session_data()
     collect_attendance()
+    collect_speeches()
 
 
 if __name__ == "__main__":

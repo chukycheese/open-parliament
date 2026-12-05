@@ -862,6 +862,14 @@ def export_seminars(window_months: int = 12):
         f"exported {len(events)} seminars ({start}~{latest}, db {len(rows)}) "
         f"의원 매칭 {matched}건 · 동명이인 미매칭 {ambiguous}건 · 이름 후보 미확인 {unmatched_names}건"
     )
+def export_speech_stats() -> None:
+    """회의록 발언 집계 (#43). 실패해도 법안·의원 내보내기를 막지 않는다."""
+    try:
+        from export_speeches import export_speeches
+
+        export_speeches()
+    except Exception as exc:  # noqa: BLE001 - 내보내기 전체를 실패시키지 않는다
+        print(f"⚠️ 발언 집계 내보내기 실패 (계속 진행): {exc}")
 
 
 def main() -> int:
@@ -872,6 +880,7 @@ def main() -> int:
     export_sessions()
     export_member_proposals()
     export_seminars()
+    export_speech_stats()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0
