@@ -67,6 +67,118 @@ export function toIndexEntry(bill, chunkIndex, isStatic, partyLookup = null) {
   };
 }
 
+const HTTPS_DETAIL_PREFIX = "https://likms.assembly.go.kr/bill/billDetail.do?billId=";
+const HTTP_DETAIL_PREFIX = "http://likms.assembly.go.kr/bill/billDetail.do?billId=";
+const AGE_SUFFIX = "&ageFrom=22&ageTo=22";
+
+function encodeDetailLink(link, billId) {
+  if (!link) return 0;
+  if (billId) {
+    if (link === `${HTTPS_DETAIL_PREFIX}${billId}`) return 1;
+    if (link === `${HTTP_DETAIL_PREFIX}${billId}`) return 2;
+    if (link === `${HTTP_DETAIL_PREFIX}${billId}${AGE_SUFFIX}`) return 3;
+    if (link === `${HTTPS_DETAIL_PREFIX}${billId}${AGE_SUFFIX}`) return 4;
+  }
+  return link;
+}
+
+function decodeDetailLink(codeOrUrl, billId) {
+  if (codeOrUrl === 0 || codeOrUrl == null || codeOrUrl === "") return null;
+  if (codeOrUrl === 1) return `${HTTPS_DETAIL_PREFIX}${billId}`;
+  if (codeOrUrl === 2) return `${HTTP_DETAIL_PREFIX}${billId}`;
+  if (codeOrUrl === 3) return `${HTTP_DETAIL_PREFIX}${billId}${AGE_SUFFIX}`;
+  if (codeOrUrl === 4) return `${HTTPS_DETAIL_PREFIX}${billId}${AGE_SUFFIX}`;
+  return String(codeOrUrl);
+}
+
+/**
+ * Encode `toIndexEntry` objects into compact v2 dictionary + tuple rows for smaller JSON payloads.
+ */
+export function encodeCompactBillIndex(entries = []) {
+  const dictIndex = (list, map, val) => {
+    if (val == null || val === "") return -1;
+    let idx = map.get(val);
+    if (idx === undefined) {
+      idx = list.length;
+      list.push(val);
+      map.set(val, idx);
+    }
+    return idx;
+  };
+
+  const committees = [];
+  const committeeMap = new Map();
+  const parties = [];
+  const partyMap = new Map();
+  const kinds = [];
+  const kindMap = new Map();
+  const results = [];
+  const resultMap = new Map();
+
+  const rows = (entries ?? []).map((e) => [
+    e.bill_id,
+    e.bill_no ?? null,
+    e.bill_name ?? "",
+    e.proposer ?? "",
+    dictIndex(parties, partyMap, e.proposer_party),
+    dictIndex(kinds, kindMap, e.proposer_kind),
+    dictIndex(committees, committeeMap, e.committee),
+    e.propose_date ?? "",
+    dictIndex(results, resultMap, e.proc_result),
+    e.proc_dt ?? null,
+    e.one_line_summary ?? "",
+    Array.isArray(e.tags) ? e.tags : [],
+    encodeDetailLink(e.detail_link, e.bill_id),
+    e.c ?? 0,
+    e.s ? 1 : 0,
+  ]);
+
+  return {
+    v: 2,
+    committees,
+    parties,
+    kinds,
+    results,
+    rows,
+  };
+}
+
+/**
+ * Decode compact v2 payload (or pass through legacy v1 array) into bill index entries.
+ */
+export function decodeCompactBillIndex(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || payload.v !== 2 || !Array.isArray(payload.rows)) return [];
+
+  const committees = Array.isArray(payload.committees) ? payload.committees : [];
+  const parties = Array.isArray(payload.parties) ? payload.parties : [];
+  const kinds = Array.isArray(payload.kinds) ? payload.kinds : [];
+  const results = Array.isArray(payload.results) ? payload.results : [];
+
+  const at = (list, idx) => (typeof idx === "number" && idx >= 0 ? list[idx] ?? null : null);
+
+  return payload.rows.map((r) => {
+    const billId = r[0];
+    return {
+      bill_id: billId,
+      bill_no: r[1] ?? null,
+      bill_name: r[2] ?? "",
+      proposer: r[3] ?? "",
+      proposer_party: at(parties, r[4]),
+      proposer_kind: at(kinds, r[5]),
+      committee: at(committees, r[6]),
+      propose_date: r[7] ?? "",
+      proc_result: at(results, r[8]),
+      proc_dt: r[9] ?? null,
+      one_line_summary: r[10] ?? "",
+      tags: Array.isArray(r[11]) ? r[11] : [],
+      detail_link: decodeDetailLink(r[12], billId),
+      c: r[13] ?? 0,
+      s: r[14] ? 1 : 0,
+    };
+  });
+}
+
 /**
  * Resolve the detail page URL for a bill (static path or client-side viewer).
  */
