@@ -11,6 +11,10 @@
 의원 비교(이슈 #1)용 정적 파일 (public/data — 브라우저가 직접 fetch):
 - public/data/members-index.json      비교 화면의 의원 선택 목록 (요약)
 - public/data/members/{mona_cd}.json  의원별 표결(찬성/반대/기권) + 공동발의 파트너 집계
+
+주제 분류용(이슈: 의원 주최 국회 행사):
+- seminars.json          의원 주최 세미나·토론회 (최근 12개월, 주최 원문 + 매칭된 의원 id)
+- member-proposals.json  의원별 대표발의 bill_id 목록 (제목 주제 분류는 web/lib/topicTags.mjs)
 """
 import json
 import os
@@ -25,6 +29,7 @@ sys.path.insert(0, BASE)
 
 from db import init_vote_tables  # noqa: E402
 from db_duckdb import get_all_bills as get_all_bills_duck  # noqa: E402
+from seminar_hosts import build_name_index, looks_like_member_name, match_members  # noqa: E402
 
 DATA_DIR = os.path.join(BASE, "web", "data")
 PUBLIC_DATA_DIR = os.path.join(BASE, "web", "public", "data")
@@ -731,12 +736,142 @@ def export_attendance():
     )
 
 
+def export_member_proposals():
+    """의원별 대표발의 bill_id 목록을 내보낸다 (활동 주제 분포 계산용).
+
+    bill_proposers가 없는 DB(초기 수집 상태)에서는 기존 파일을 건드리지 않는다.
+    제목 → 주제 분류는 빌드 단계의 web/lib/topicTags.mjs가 같은 기준으로 한다.
+    """
+    path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(path):
+        return
+    conn = sqlite3.connect(path)
+    try:
+        rows = conn.execute(
+            "SELECT p.mona_cd, p.bill_id FROM bill_proposers p "
+            "JOIN assembly_bills b ON b.bill_id = p.bill_id "
+            "WHERE p.role = '대표발의' ORDER BY b.propose_dt DESC"
+        ).fetchall()
+    except sqlite3.OperationalError as exc:
+        print(f"member-proposals 건너뜀: {exc}")
+        conn.close()
+        return
+    conn.close()
+    if not rows:
+        print("member-proposals 건너뜀: 대표발의 기록 없음")
+        return
+    proposals: Dict[str, list] = defaultdict(list)
+    for mona_cd, bill_id in rows:
+        proposals[mona_cd].append(bill_id)
+    _dump(os.path.join(DATA_DIR, "member-proposals.json"), proposals)
+    print(f"exported member-proposals — {len(proposals)}명 {len(rows)}건")
+
+
+def _window_start(latest: str, months: int) -> str:
+    """'2026-12-04'에서 months개월 전 날짜(문자열)."""
+    year, month, day = (int(part) for part in latest.split("-"))
+    month -= months
+    while month <= 0:
+        month += 12
+        year -= 1
+    return f"{year:04d}-{month:02d}-{day:02d}"
+
+
+def export_seminars(window_months: int = 12):
+    """의원 주최 세미나·토론회를 web/data/seminars.json으로 내보낸다.
+
+    주최 원문(host)은 그대로 두고, 이름이 정확히 한 의원에게만 해당할 때만
+    member_ids에 담는다(동명이인은 ambiguous_names으로 남긴다).
+    seminars 테이블이 없거나 비어 있으면 저장소에 커밋된 파일을 유지한다.
+    """
+    path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(path):
+        return
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT event_id, sdate, stime, etime, title, location, host_raw, link, source "
+                "FROM seminars ORDER BY sdate DESC, stime"
+            )
+        ]
+        members = [dict(r) for r in conn.execute("SELECT mona_cd, hg_nm FROM members")]
+    except sqlite3.OperationalError as exc:
+        print(f"seminars 내보내기 건너뜀 ({exc}) — 기존 web/data/seminars.json 유지")
+        conn.close()
+        return
+    conn.close()
+    if not rows:
+        print("seminars 내보내기 건너뜀 (수집 0건) — 기존 web/data/seminars.json 유지")
+        return
+
+    latest = max(r["sdate"] for r in rows)
+    # 앞으로의 일정도 들어오므로 시작일은 오늘 기준으로 잡는다 (최신 날짜 기준이면
+    # 최근 지난 행사가 창 밖으로 밀려난다).
+    start = _window_start(datetime.now().strftime("%Y-%m-%d"), window_months)
+    name_to_ids = build_name_index(members)
+
+    events = []
+    matched = 0
+    ambiguous = 0
+    unmatched_names = 0
+    for r in rows:
+        if r["sdate"] < start:
+            continue
+        match = match_members(r["host_raw"], name_to_ids)
+        if match["matched"]:
+            matched += 1
+        if match["ambiguous"]:
+            ambiguous += 1
+        unmatched_names += sum(
+            1 for name in match["unmatched"] if looks_like_member_name(name)
+        )
+        events.append(
+            {
+                "id": r["event_id"],
+                "date": r["sdate"],
+                "time": r["stime"],
+                "end_time": r["etime"],
+                "title": r["title"],
+                "place": r["location"],
+                "host": r["host_raw"],
+                "link": r["link"],
+                "member_ids": match["matched"],
+                "ambiguous_names": match["ambiguous"],
+            }
+        )
+
+    sources = sorted({r["source"] for r in rows if r.get("source")})
+    source_label = {
+        "openapi": "국회도서관 「국회의원 세미나 일정」 (열린국회정보 Open API)",
+        "nanet-list": "국회도서관 「국회의원 세미나 일정」 (세미나일정 공개 목록)",
+    }.get(sources[0], "국회도서관 「국회의원 세미나 일정」") if len(sources) == 1 else "국회도서관 「국회의원 세미나 일정」"
+
+    payload = {
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": source_label,
+        "window": {"from": start, "to": latest},
+        "count": len(events),
+        "db_total": len(rows),
+        "events": events,
+    }
+    _dump(os.path.join(DATA_DIR, "seminars.json"), payload)
+    print(
+        f"exported {len(events)} seminars ({start}~{latest}, db {len(rows)}) "
+        f"의원 매칭 {matched}건 · 동명이인 미매칭 {ambiguous}건 · 이름 후보 미확인 {unmatched_names}건"
+    )
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
     attendance = export_attendance()
     export_members_and_votes(attendance)
     export_sessions()
+    export_member_proposals()
+    export_seminars()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0

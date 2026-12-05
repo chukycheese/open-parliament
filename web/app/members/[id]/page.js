@@ -2,7 +2,8 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
 import MemberPartners from "@/components/MemberPartners";
-import { getAllMembers, getMember, staticParamsOrFallback } from "@/lib/data";
+import { MemberSeminarSection, MemberTopicProfile } from "@/components/MemberSeminarTopics";
+import { getAllMembers, getMember, getSeminarTopics, staticParamsOrFallback } from "@/lib/data";
 import { formatDate, normalizeDateText } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
@@ -76,6 +77,7 @@ export default async function MemberPage({ params }) {
   }
   const { member, votes, proposals = [], partners = [] } = data;
   const trials = getTrialsByMemberName(member.hg_nm);
+  const seminarStats = getSeminarTopics();
   const counts = member.vote_counts;
   const recent = votes.slice(0, RECENT_LIMIT);
   const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
@@ -239,6 +241,10 @@ export default async function MemberPage({ params }) {
                 <p className="subtle">수집된 대표발의 기록이 없습니다.</p>
               )}
             </section>
+
+            <MemberSeminarSection memberId={member.mona_cd} stats={seminarStats} />
+
+            <MemberTopicProfile memberId={member.mona_cd} stats={seminarStats} />
 
             <section className="section" id="partners">
               <h2>자주 함께 발의한 의원</h2>
