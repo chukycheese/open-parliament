@@ -4,6 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import StatsCommitteeTable from "@/components/StatsCommitteeTable";
 import StatsMonthlyChart from "@/components/StatsMonthlyChart";
 import StatsPartyLine from "@/components/StatsPartyLine";
+import StatsProposers from "@/components/StatsProposers";
 import StatsVoteParticipation from "@/components/StatsVoteParticipation";
 import { PROC_STATUS_GROUPS } from "@/lib/billStatus.mjs";
 import { getStats } from "@/lib/data";
@@ -11,7 +12,7 @@ import { getStats } from "@/lib/data";
 export const metadata = {
   title: "의정 통계",
   description:
-    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 월별 발의·처리 추이, 본회의 표결 참여율과 당론 이탈표, 입법 절차 흐름을 한 화면에 모았습니다.",
+    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 발의 주체(의원·정부·위원장 대안)별 분포, 월별 발의·처리 추이, 본회의 표결 참여율과 당론 이탈표, 입법 절차 흐름을 한 화면에 모았습니다.",
 };
 
 const number = (value) => Number(value ?? 0).toLocaleString("ko-KR");
@@ -49,6 +50,7 @@ export default function StatsPage() {
     monthly,
     party_line: partyLine,
     vote_participation: voteParticipation,
+    proposers,
     bills,
     low_coverage: lowCoverage,
   } = stats;
@@ -168,6 +170,17 @@ export default function StatsPage() {
               ))}
             </ul>
           </div>
+        </section>
+
+        <section className="section stats-section" aria-labelledby="stats-proposers">
+          <h2 id="stats-proposers">발의 주체별 분포</h2>
+          <p className="section-lead">
+            같은 본회의 문턱에서도 의원 발의, 정부 제안, 위원장 대안의 처리 흐름은
+            다릅니다. 22대 국회 법안을 발의 주체로 나눠 건수와 처리 상태를 함께
+            놓았습니다.
+          </p>
+
+          <StatsProposers proposers={proposers} lowCoverage={lowCoverage} />
         </section>
 
         <section className="section stats-section" aria-labelledby="stats-process">

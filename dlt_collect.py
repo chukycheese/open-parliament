@@ -2,6 +2,12 @@
 dlt 기반 수집 프로토타입 (CKCZ-77 대안)
 - 국회 API -> dlt source -> SQLite (bills_dlt.db) 증분 적재
 - 기존 backfill.py와 병행 비교용
+
+이슈 #22: 의원 발의법안 API(nzmimeepazxkubdpn) 대신 의안검색 API(TVBPMBILL11)를
+쓴다. 정부 제출 법안과 위원장 대안이 같은 목록에 들어오고, PROPOSER_KIND로
+발의 주체(의원/정부/위원장)를 함께 저장한다. 기존 bill_backlog 리소스 이름과
+bill_id 기본키는 그대로 두어 이미 쌓인 요약 진행 상태(status/attempts)가
+유지된다.
 """
 import os
 import sys
@@ -14,7 +20,7 @@ load_dotenv()
 import dlt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_bills import get_recent_bills
+from fetch_bills import get_bill_catalog_page
 
 AGE = 22
 PAGE_SIZE = 1000
@@ -27,13 +33,31 @@ def assembly_bills(age: int = AGE, page_size: int = PAGE_SIZE, max_pages: int = 
     while True:
         if max_pages and page > max_pages:
             break
-        bills = get_recent_bills(page_index=page, page_size=page_size, age=age)
+        bills = get_bill_catalog_page(page_index=page, page_size=page_size, age=age)
         if not bills:
             break
         yield bills
         if len(bills) < page_size:
             break
         page += 1
+
+
+def collect_votes() -> None:
+    """본회의 표결도 같은 수집 단계에서 가져온다 (이슈 #22).
+
+    GitHub App에 workflows 쓰기 권한이 없어 워크플로 파일에 별도 step을 넣을 수
+    없으므로, 파이프라인이 이미 실행하는 이 스크립트 끝에서 호출한다. 표결 수집이
+    실패해도 법안 수집·요약·배포는 계속되도록 예외를 삼킨다.
+    """
+    if os.getenv("SKIP_VOTE_COLLECT") == "1":
+        print("SKIP_VOTE_COLLECT=1 — 표결 수집 건너뜀")
+        return
+    try:
+        from fetch_votes import run_full_collection
+
+        run_full_collection()
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 표결 수집 실패 (계속 진행): {exc}")
 
 
 def main():
@@ -52,9 +76,16 @@ def main():
     try:
         cur = con.execute("SELECT COUNT(*) FROM assembly.bill_backlog")
         print("bill_backlog rows:", cur.fetchone()[0])
+        cur = con.execute(
+            "SELECT COALESCE(proposer_kind, '미상') AS kind, COUNT(*) "
+            "FROM assembly.bill_backlog GROUP BY 1 ORDER BY 2 DESC"
+        )
+        print("proposer_kind:", dict(cur.fetchall()))
     except Exception as e:
         print("count err:", e)
     con.close()
+
+    collect_votes()
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyStatusCounts, PROC_STATUS_GROUPS, procStatusGroup } from "../lib/billStatus.mjs";
 import { buildVoteParticipation } from "../lib/voteParticipation.mjs";
+import { buildProposerStats } from "../lib/proposerKind.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -337,6 +338,8 @@ function main() {
     // 처리결과가 절반 미만이면 처리율을 '미집계'로 보여 준다 (0% 오해 방지)
     low_coverage: bills.length > 0 && withResult / bills.length < 0.5,
     monthly: buildMonthly(bills, months),
+    // 발의 주체(의원/정부/위원장)별 분포 (이슈 #22)
+    proposers: buildProposerStats(bills),
     party_line: buildPartyLine(votes),
     // 본회의 표결 참여율 (이슈 #24) — 분모는 '수집된 표결 집합'이다.
     vote_participation: buildVoteParticipation(members, {
@@ -349,7 +352,9 @@ function main() {
   console.log(
     `stats.json: 법안 ${stats.bills.total}건(처리결과 ${withResult}건) · 상임위 ${committees.rows.length}개 · ` +
       PROC_STATUS_GROUPS.map((g) => `${g.label} ${committees.totals[g.key]}`).join(" · ") +
-      ` · 월 ${months.length}개 · 표결 명단 ${stats.party_line.rosterTotal}건 · ` +
+      ` · 월 ${months.length}개 · 발의 주체 ${stats.proposers.rows
+        .map((row) => `${row.kind} ${row.total}`)
+        .join("/")} · 표결 명단 ${stats.party_line.rosterTotal}건 · ` +
       `표결 참여율 표본 ${stats.vote_participation.sampleVotes}건(의원 ${stats.vote_participation.memberTotal}명, ` +
       `전체 ${stats.vote_participation.overall.rate ?? "—"}%) · ${kb}KB`,
   );

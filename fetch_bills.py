@@ -30,6 +30,13 @@ load_dotenv()
 BASE_URL = "https://open.assembly.go.kr/portal/openapi"
 DOWNLOAD_URL = "https://likms.assembly.go.kr/bill/bi/bill/detail/downloadDtlZip.do"
 
+# 법률안 심사 및 처리(의안검색) — 발의 주체를 가리지 않고 22대 법률안 전체를 준다.
+# 기존 nzmimeepazxkubdpn(국회의원 발의법률안)만으로는 정부 제출안·위원장 대안이 빠진다 (이슈 #22).
+BILL_SEARCH_SERVICE = "TVBPMBILL11"
+
+# PROPOSER_KIND 응답값 → 화면·통계에서 쓰는 발의 주체 구분
+PROPOSER_KINDS = ("의원", "정부", "위원장")
+
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 FAILURE_LOG = LOG_DIR / "parse_failures.jsonl"
 
@@ -329,6 +336,114 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
 def fetch_bill_text(bill_id: str, max_chars: int = 3500) -> str:
     """기존 호출부 호환용. 실패하면 빈 문자열."""
     return extract_bill_text(bill_id, max_chars=max_chars).text
+
+
+def normalize_proposer_kind(value: Optional[str]) -> Optional[str]:
+    """API의 PROPOSER_KIND를 '의원' | '정부' | '위원장'으로 정규화한다.
+
+    모르는 값이나 빈 값은 추정하지 않고 None으로 둔다 — 화면에서는 '미상'으로
+    표시하고 통계 비율의 분모에서 빼지 않는다.
+    """
+    text = (value or "").strip()
+    if not text:
+        return None
+    for kind in PROPOSER_KINDS:
+        if kind in text:
+            return kind
+    return None
+
+
+def _value(row: Dict[str, Any], key: str) -> Optional[str]:
+    """빈 문자열은 None으로 — DB·화면에서 '값 없음'과 구분되지 않게."""
+    value = row.get(key)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def map_catalog_row(row: Dict[str, Any], age: int = 22) -> Dict[str, Any]:
+    """의안검색 API(TVBPMBILL11) 응답 1행을 수집 스키마로 옮긴다.
+
+    필드 이름은 2026-12-05 실제 응답으로 확인한 것을 쓴다. 응답에 없는 값은
+    None으로 두고 다른 API 값으로 추정해 채우지 않는다.
+    """
+    return {
+        "bill_id": _value(row, "BILL_ID"),
+        "bill_no": _value(row, "BILL_NO"),
+        "bill_name": _value(row, "BILL_NAME"),
+        "age": str(row.get("AGE") or age),
+        "proposer": _value(row, "PROPOSER"),
+        "proposer_kind": normalize_proposer_kind(row.get("PROPOSER_KIND")),
+        "rst_proposer": _value(row, "RST_PROPOSER"),
+        "rst_mona_cd": _value(row, "RST_MONA_CD"),
+        "propose_date": _value(row, "PROPOSE_DT"),
+        "committee": _value(row, "CURR_COMMITTEE"),
+        "committee_id": _value(row, "CURR_COMMITTEE_ID"),
+        "detail_link": _value(row, "LINK_URL"),
+        "proc_result": _value(row, "PROC_RESULT_CD"),
+        "proc_dt": _value(row, "PROC_DT"),
+        "cmt_proc_result": _value(row, "CMT_PROC_RESULT_CD"),
+        "cmt_proc_dt": _value(row, "CMT_PROC_DT"),
+        "committee_dt": _value(row, "COMMITTEE_DT"),
+        "law_proc_dt": _value(row, "LAW_PROC_DT"),
+        "law_proc_result": _value(row, "LAW_PROC_RESULT_CD"),
+        "pass_gubun": _value(row, "PASS_GUBUN"),
+    }
+
+
+def get_bill_catalog_page(
+    api_key: Optional[str] = None,
+    page_index: int = 1,
+    page_size: int = 1000,
+    age: int = 22,
+) -> List[Dict[str, Any]]:
+    """의안검색 API 한 페이지를 발의 주체 구분과 함께 돌려준다 (이슈 #22)."""
+    key = api_key or os.getenv("ASSEMBLY_API_KEY")
+    if not key or key == "your_assembly_api_key_here":
+        raise ValueError("ASSEMBLY_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.")
+
+    response = httpx.get(
+        f"{BASE_URL}/{BILL_SEARCH_SERVICE}",
+        params={
+            "KEY": key,
+            "Type": "json",
+            "pIndex": page_index,
+            "pSize": page_size,
+            "AGE": age,
+        },
+        timeout=60.0,
+    )
+    response.raise_for_status()
+    data = response.json()
+    if BILL_SEARCH_SERVICE not in data:
+        result = data.get("RESULT", {})
+        if result.get("CODE") == "INFO-200":
+            return []
+        raise RuntimeError(f"국회 API 오류 [{result.get('CODE')}]: {result.get('MESSAGE')}")
+    rows = data[BILL_SEARCH_SERVICE][1].get("row", [])
+    return [map_catalog_row(r, age=age) for r in rows if r.get("BILL_ID")]
+
+
+def get_bill_catalog(age: int = 22, page_size: int = 1000,
+                     max_pages: int = 0, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    """22대 법률안 전체(의원·정부·위원장)를 페이지네이션으로 수집한다."""
+    bills: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        if max_pages and page > max_pages:
+            break
+        rows = get_bill_catalog_page(
+            api_key=api_key, page_index=page, page_size=page_size, age=age
+        )
+        if not rows:
+            break
+        bills.extend(rows)
+        if len(rows) < page_size:
+            break
+        page += 1
+        time.sleep(0.2)
+    return bills
 
 
 def get_recent_bills(

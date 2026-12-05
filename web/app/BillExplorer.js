@@ -12,6 +12,7 @@ import {
   filterAndSortBills,
 } from "@/lib/billFilter.mjs";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
+import { kindLabel, kindOf, UNKNOWN_KIND } from "@/lib/proposerKind.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import useBookmarks from "@/components/useBookmarks";
@@ -29,6 +30,7 @@ export default function BillExplorer({
   const [proposer, setProposer] = useState("전체");
   const [committee, setCommittee] = useState("전체");
   const [party, setParty] = useState("전체");
+  const [proposerKind, setProposerKind] = useState("전체");
   const [procStatus, setProcStatus] = useState("전체");
   const [sortBy, setSortBy] = useState("propose_desc");
   const [page, setPage] = useState(1);
@@ -78,6 +80,7 @@ export default function BillExplorer({
       proposers: initialProposers,
       committees: ["전체"],
       parties: ["전체"],
+      kinds: ["전체", "의원", "정부", "위원장"],
     };
   }, [allBills, initialFilters, initialProposers]);
 
@@ -91,9 +94,10 @@ export default function BillExplorer({
         committee,
         party,
         procStatus,
+        proposerKind,
         sortBy,
       }),
-    [activeBills, query, proposer, committee, party, procStatus, sortBy],
+    [activeBills, query, proposer, committee, party, procStatus, proposerKind, sortBy],
   );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -108,6 +112,7 @@ export default function BillExplorer({
     proposer !== "전체" ||
     committee !== "전체" ||
     party !== "전체" ||
+    proposerKind !== "전체" ||
     procStatus !== "전체";
 
   const displayCount = !allBills && !hasActiveFilters ? totalCount : filtered.length;
@@ -117,6 +122,7 @@ export default function BillExplorer({
     setProposer("전체");
     setCommittee("전체");
     setParty("전체");
+    setProposerKind("전체");
     setProcStatus("전체");
     setSortBy("propose_desc");
     setPage(1);
@@ -148,7 +154,7 @@ export default function BillExplorer({
               setQuery(event.target.value);
               setPage(1);
             }}
-            placeholder="법안명, 의원명, 상임위, 정당, 키워드"
+            placeholder="법안명, 의원명, 상임위, 정당, 발의 주체, 키워드"
             autoComplete="off"
           />
           {trimmedQuery ? (
@@ -218,6 +224,23 @@ export default function BillExplorer({
               {filterOptions.parties.map((name) => (
                 <option key={name} value={name}>
                   {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="bill-proposer-kind">발의 주체</label>
+            <select
+              id="bill-proposer-kind"
+              value={proposerKind}
+              onChange={(event) => {
+                setProposerKind(event.target.value);
+                setPage(1);
+              }}
+            >
+              {(filterOptions.kinds ?? ["전체", "의원", "정부", "위원장"]).map((kind) => (
+                <option key={kind} value={kind}>
+                  {kind === "전체" ? "전체" : kindLabel(kind)}
                 </option>
               ))}
             </select>
@@ -329,6 +352,14 @@ export default function BillExplorer({
                         : ""}
                     </span>
                     <span className="badge">{formatDate(bill.propose_date)} 발의</span>
+                    {["정부", "위원장"].includes(kindOf(bill)) ? (
+                      <span className="badge badge-kind">{kindLabel(kindOf(bill))}</span>
+                    ) : null}
+                    {kindOf(bill) === UNKNOWN_KIND ? (
+                      <span className="badge badge-kind" title="발의 주체 필드가 없는 예전 수집분">
+                        발의 주체 미상
+                      </span>
+                    ) : null}
                     <span className="badge">{bill.proposer}</span>
                     {bill.proposer_party ? (
                       <span className="badge">{bill.proposer_party}</span>

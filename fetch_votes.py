@@ -216,6 +216,56 @@ def get_all_passed_bills(age: int = 22, api_key: Optional[str] = None) -> List[D
     ]
 
 
+def map_voted_bill_row(row: Dict[str, Any], age: int = 22) -> Optional[Dict[str, Any]]:
+    """의안별 표결현황 응답 1행 → 표결 대상 법안 스키마."""
+    bill_id = row.get("BILL_ID")
+    if not bill_id:
+        return None
+    return {
+        "bill_id": bill_id,
+        "bill_no": row.get("BILL_NO"),
+        "bill_name": row.get("BILL_NAME"),
+        "age": str(row.get("AGE") or age),
+        "proc_result": row.get("PROC_RESULT_CD"),
+        "proc_dt": row.get("PROC_DT"),
+        "detail_link": row.get("LINK_URL"),
+        "bill_kind": row.get("BILL_KIND_CD"),
+        "member_total": row.get("MEMBER_TCNT"),
+        "vote_total": row.get("VOTE_TCNT"),
+    }
+
+
+def get_voted_bills(age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
+    """본회의 표결이 있었던 의안 전체를 의안별 표결현황 API에서 수집한다 (이슈 #22).
+
+    기존에는 의원 발의법안 API(nzmimeepazxkubdpn)의 가결 목록을 표결 대상으로
+    썼기 때문에 정부 제출안·위원장 대안·부결안의 표결이 빠졌다. 표결 원기록
+    (ncocpgfiaoituanbr)은 발의 주체와 처리 결과를 가리지 않고 본회의에서
+    표결된 의안을 모두 준다.
+    """
+    found: Dict[str, Dict[str, Any]] = {}
+    page = 1
+    while True:
+        rows = _get_rows(
+            VOTE_BILLS_SERVICE,
+            {"pIndex": page, "pSize": 100, "AGE": age},
+            api_key,
+        )
+        if not rows:
+            break
+        for r in rows:
+            mapped = map_voted_bill_row(r, age=age)
+            if mapped:
+                found[mapped["bill_id"]] = mapped
+        if len(rows) < 100:
+            break
+        page += 1
+        time.sleep(0.2)
+    bills = list(found.values())
+    bills.sort(key=lambda b: (b.get("proc_dt") or "", b.get("bill_no") or ""))
+    return bills
+
+
 def get_bill_votes(bill_id: str, age: int = 22, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """의안 1건의 의원별 표결 명단을 조회합니다. (현역 의원 전원: 찬성/반대/기권/불참)"""
     rows = _get_rows(
@@ -263,29 +313,31 @@ def resolve_vote_bill_id(bill_no: str, proc_dt: str = "", age: int = 22,
     return rows[0]["BILL_ID"]
 
 
-if __name__ == "__main__":
-    import sys
+def run_full_collection() -> Dict[str, int]:
+    """의원·이탈 의원 명단과 본회의 표결을 전부 수집한다 (멱등).
+
+    daily-pipeline의 수집 단계(dlt_collect.py)에서 호출한다. 이미 수집한 표결은
+    votes.bill_id로 건너뛰므로 매일 돌려도 새 표결만 가져온다.
+    """
     from collections import Counter
 
     from db import get_collected_vote_ids, init_vote_tables, save_members, save_vote
 
     init_vote_tables()
-    full = len(sys.argv) > 1 and sys.argv[1] == "all"
 
     members = get_members()
-    save_members(members if full else members[:10])
-    print(f"의원 {len(members)}명 조회 -> {len(members) if full else 10}명 저장", flush=True)
+    save_members(members)
+    print(f"의원 {len(members)}명 조회 -> 저장", flush=True)
 
-    if full:
-        former = get_former_members()
-        departed_extras = get_departed_photo_extras()
-        for m in former:
-            m.update(departed_extras.get(m["mona_cd"], {}))
-        save_members(former, status="이탈")
-        photos = sum(1 for m in former if m.get("photo_url"))
-        print(f"임기 중 이탈 의원 {len(former)}명 저장 (사진 {photos}명 확보)", flush=True)
+    former = get_former_members()
+    departed_extras = get_departed_photo_extras()
+    for m in former:
+        m.update(departed_extras.get(m["mona_cd"], {}))
+    save_members(former, status="이탈")
+    photos = sum(1 for m in former if m.get("photo_url"))
+    print(f"임기 중 이탈 의원 {len(former)}명 저장 (사진 {photos}명 확보)", flush=True)
 
-    bills = get_all_passed_bills() if full else get_recent_passed_bills(limit=5)
+    bills = get_voted_bills()
     collected = get_collected_vote_ids()
     saved = skipped = failed = 0
     for i, bill in enumerate(bills, 1):
@@ -305,20 +357,42 @@ if __name__ == "__main__":
                 failed += 1
                 print(f"[{i}/{len(bills)}] ⚠️ 표결 데이터 없음: {bill['bill_name'][:40]}", flush=True)
                 continue
-            if len(votes) != len(members):
-                # 과거 표결의 재적의원은 현재와 다를 수 있음 (사퇴·보궐) — 참고용 경고
-                pass
             save_vote(bill, votes)
             saved += 1
-            if full:
-                if saved % 25 == 0:
-                    print(f"[{i}/{len(bills)}] 진행: 저장 {saved} / 건너뜀 {skipped} / 실패 {failed}", flush=True)
-            else:
-                cnt = Counter(v["result_vote"] for v in votes)
-                print(f"표결 저장: [{bill['proc_dt']}] {bill['bill_name'][:40]} {dict(cnt)}", flush=True)
+            if saved % 25 == 0:
+                print(f"[{i}/{len(bills)}] 진행: 저장 {saved} / 건너뜀 {skipped} / 실패 {failed}", flush=True)
         except Exception as exc:
             failed += 1
             print(f"[{i}/{len(bills)}] ❌ {bill['bill_name'][:40]}: {exc}", flush=True)
         time.sleep(0.2)
 
-    print(f"완료 — 저장 {saved} / 건너뜀 {skipped} / 실패 {failed} (대상 {len(bills)}건)", flush=True)
+    print(f"표결 수집 완료 — 저장 {saved} / 건너뜀 {skipped} / 실패 {failed} (대상 {len(bills)}건)", flush=True)
+    return {"saved": saved, "skipped": skipped, "failed": failed, "targets": len(bills)}
+
+
+if __name__ == "__main__":
+    import sys
+    from collections import Counter
+
+    from db import init_vote_tables, save_members, save_vote
+
+    init_vote_tables()
+    full = len(sys.argv) > 1 and sys.argv[1] == "all"
+
+    if full:
+        run_full_collection()
+    else:
+        members = get_members()
+        save_members(members[:10])
+        print(f"의원 {len(members)}명 조회 -> 10명 저장", flush=True)
+        for bill in get_recent_passed_bills(limit=5):
+            try:
+                votes = get_bill_votes(bill["bill_id"])
+                if not votes:
+                    continue
+                save_vote(bill, votes)
+                cnt = Counter(v["result_vote"] for v in votes)
+                print(f"표결 저장: [{bill['proc_dt']}] {bill['bill_name'][:40]} {dict(cnt)}", flush=True)
+            except Exception as exc:
+                print(f"❌ {bill['bill_name'][:40]}: {exc}", flush=True)
+            time.sleep(0.2)
