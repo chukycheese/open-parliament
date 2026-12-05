@@ -35,8 +35,14 @@ jobs:
       - name: Install Python deps
         run: uv sync --frozen
 
+      - name: Run Python tests
+        run: uv run python -m unittest discover -s tests -v
+
       - name: Install Web deps
         run: cd web && npm ci
+
+      - name: Run Web unit tests
+        run: cd web && node --test lib/*.test.mjs
 
       - name: Download DB from R2 (if exists)
         run: |

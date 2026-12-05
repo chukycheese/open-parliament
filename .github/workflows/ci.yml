@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-tests:
+    name: Python unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python (uv)
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          activate-environment: true
+
+      - name: Install Python deps
+        run: uv sync --frozen
+
+      - name: Run Python tests
+        run: uv run python -m unittest discover -s tests -v
+
+  web-tests:
+    name: Web unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Install Web deps
+        run: cd web && npm ci
+
+      - name: Run Web unit tests
+        run: cd web && node --test lib/*.test.mjs
