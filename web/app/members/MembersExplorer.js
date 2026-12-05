@@ -4,9 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { partyColor } from "@/lib/parties";
 import { statusTone } from "@/lib/trialConstants";
 import { participationOf } from "@/lib/voteParticipation.mjs";
+import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 
 const ALL_PARTIES = "전체";
 const NO_MEMBERS = [];
+const MEMBER_URL_SCHEMA = {
+  q: { default: "" },
+  party: { default: ALL_PARTIES },
+  trials: { default: false },
+  departed: { default: true },
+};
 
 const byName = (a, b) => (a.hg_nm || "").localeCompare(b.hg_nm || "", "ko");
 
@@ -82,29 +89,32 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
   const [party, setParty] = useState(ALL_PARTIES);
   const [trialsOnly, setTrialsOnly] = useState(false);
   const [includeDeparted, setIncludeDeparted] = useState(true);
+  const [urlReady, setUrlReady] = useState(false);
   const searchRef = useRef(null);
 
-  // output: "export"라 서버 쿼리 처리가 없다. ?q=는 마운트 후 window.location에서 읽는다.
+  // output: "export"라 서버 쿼리 처리가 없다. 마운트 후 window.location에서 읽는다.
   useEffect(() => {
     const readQuery = () => {
-      const params = new URLSearchParams(window.location.search);
-      const value = params.get("q") ?? "";
-      setQuery(value);
+      const next = parseFilterParams(window.location.search, MEMBER_URL_SCHEMA);
+      setQuery(next.q);
+      setParty(next.party);
+      setTrialsOnly(next.trials);
+      setIncludeDeparted(next.departed);
+      setUrlReady(true);
     };
     readQuery();
     window.addEventListener("popstate", readQuery);
     return () => window.removeEventListener("popstate", readQuery);
   }, []);
 
-  // 검색어가 바뀌면 주소의 q를 갱신해 공유·새로고침에 대응한다.
+  // 필터/검색어가 바뀌면 주소를 갱신해 공유·뒤로가기·새로고침에 대응한다.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (query) params.set("q", query);
-    else params.delete("q");
-    const search = params.toString();
-    const url = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
-    window.history.replaceState(window.history.state, "", url);
-  }, [query]);
+    if (!urlReady) return;
+    syncUrlParams(
+      { q: query, party, trials: trialsOnly, departed: includeDeparted },
+      MEMBER_URL_SCHEMA,
+    );
+  }, [urlReady, query, party, trialsOnly, includeDeparted]);
 
   const tokens = useMemo(() => tokensOf(query), [query]);
 
