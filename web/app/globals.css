@@ -3573,6 +3573,28 @@ html[data-theme="dark"] {
   }
 }
 
+/* 헤더 한 줄 최소 폭은 약 388px(브랜드 125 + 메뉴 156 + 북마크 32 + 테마 30 + 간격·패딩).
+   그보다 좁은 화면(소형 폰)에서는 메뉴를 아랫줄로 내려 두 줄로 만든다. 브랜드명과
+   메뉴 라벨을 줄이지 않아도 320px에서 들어가고, 388px 이상은 지금과 같다. */
+@media (max-width: 387px) {
+  .site-header .shell {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding: 6px 14px;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+}
+
 
 /* ── 법안 목록 페이지네이션 (CKCZ-88) ── */
 .pagination {
