@@ -286,6 +286,32 @@ def _clear_public_compare_data():
             os.remove(path)
 
 
+def prune_stale_vote_rosters(dir_path: str, keep_ids) -> int:
+    """현재 표결 목록에 없는 표결 명단 파일(public/data/votes/*.json)을 지운다.
+
+    표결 수집이 실패하거나 DB를 복구하는 동안 votes 테이블이 비면 모든 명단을
+    지워 버릴 수 있으므로, keep_ids가 비어 있으면 아무것도 지우지 않는다.
+    반환값은 지운 파일 수.
+    """
+    keep = {str(bill_id) for bill_id in keep_ids if bill_id}
+    if not keep:
+        print("정리 건너뜀: 표결 목록이 비어 있어 잔여 명단을 지우지 않습니다")
+        return 0
+    if not os.path.isdir(dir_path):
+        return 0
+    removed = 0
+    for name in os.listdir(dir_path):
+        if not name.endswith(".json"):
+            continue
+        if name[: -len(".json")] in keep:
+            continue
+        os.remove(os.path.join(dir_path, name))
+        removed += 1
+    if removed:
+        print(f"정리: 현재 목록에 없는 표결 명단 {removed}개 삭제 (현재 {len(keep)}건 유지)")
+    return removed
+
+
 def _attendance_for(attendance, mona_cd):
     """의원 1명의 출석 집계(비율 포함). 자료가 없으면 None."""
     if not attendance:
@@ -510,6 +536,10 @@ def export_members_and_votes(attendance=None):
         ]
         # 정적 서빙용 (lazy load) — public/data/votes/에만 저장 (드리프트 방지)
         _dump(os.path.join(BASE, "web", "public", "data", "votes", f"{v['bill_id']}.json"), {"vote": v, "roster": roster})
+    # 예전 실행이 남긴 명단 파일 정리 (이슈 #39) — 현재 목록 밖 파일은 배포 자산에서 뺀다
+    prune_stale_vote_rosters(
+        os.path.join(PUBLIC_DATA_DIR, "votes"), [v["bill_id"] for v in votes]
+    )
     _dump(os.path.join(DATA_DIR, "votes.json"), votes)
     print(f"exported {len(votes)} votes (+ per-vote roster)")
     conn.close()
