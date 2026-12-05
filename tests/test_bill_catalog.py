@@ -4,12 +4,18 @@
 
 응답 필드 이름은 2026-12-05 열린국회정보 실제 응답에서 확인한 것을 그대로 쓴다.
 """
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import duckdb  # noqa: E402
+
+import export_json  # noqa: E402
 import fetch_bills  # noqa: E402
 import fetch_votes  # noqa: E402
 
@@ -116,6 +122,35 @@ class MapVotedBillTest(unittest.TestCase):
 
     def test_missing_bill_id_returns_none(self):
         self.assertIsNone(fetch_votes.map_voted_bill_row({"BILL_NO": "1"}))
+
+
+class RegistryMetaTest(unittest.TestCase):
+    """DuckDB bill_backlog에서 발의 주체를 읽어 오는지 (이슈 #22 회귀 방지).
+
+    2026-12-05 라이브에서 proposer_kind가 모두 미상으로 나왔다. PRAGMA table_info
+    행의 두 번째 열이 열 이름인데 첫 열(cid)을 읽고 있어 수집본을 통째로 건너뛰었다.
+    """
+
+    def test_reads_proposer_kind_from_duckdb(self):
+        tmp = tempfile.mkdtemp()
+        duck_path = os.path.join(tmp, "bills_dlt.duckdb")
+        con = duckdb.connect(duck_path)
+        con.execute("CREATE SCHEMA assembly")
+        con.execute(
+            "CREATE TABLE assembly.bill_backlog (bill_id TEXT, proc_result TEXT, proposer_kind TEXT)"
+        )
+        con.execute("INSERT INTO assembly.bill_backlog VALUES ('A', '원안가결', '위원장')")
+        con.close()
+
+        original = export_json.BASE
+        try:
+            export_json.BASE = tmp
+            meta = export_json._load_registry_meta()
+        finally:
+            export_json.BASE = original
+
+        self.assertEqual(meta["A"]["proposer_kind"], "위원장")
+        self.assertEqual(meta["A"]["proc_result"], "원안가결")
 
 
 if __name__ == "__main__":
