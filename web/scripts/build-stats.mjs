@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { emptyStatusCounts, PROC_STATUS_GROUPS, procStatusGroup } from "../lib/billStatus.mjs";
 import { buildVoteParticipation } from "../lib/voteParticipation.mjs";
 import { buildProposerStats } from "../lib/proposerKind.mjs";
+import { buildSessionStats } from "../lib/sessions.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -28,6 +29,7 @@ const VOTE_DIR = path.join(WEB_DIR, "public", "data", "votes");
 const BILLS_FILE = path.join(DATA_DIR, "bills.json");
 const VOTES_FILE = path.join(DATA_DIR, "votes.json");
 const MEMBERS_FILE = path.join(DATA_DIR, "members.json");
+const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
 const OUT_FILE = path.join(DATA_DIR, "stats.json");
 
 const START_MONTH = "2024-06"; // 22대 국회 개원
@@ -340,6 +342,8 @@ function main() {
     monthly: buildMonthly(bills, months),
     // 발의 주체(의원/정부/위원장)별 분포 (이슈 #22)
     proposers: buildProposerStats(bills),
+    // 회기별 활동량 (이슈 #23) — sessions.json이 없으면 available:false
+    sessions: buildSessionStats(readJson(SESSIONS_FILE, null), bills),
     party_line: buildPartyLine(votes),
     // 본회의 표결 참여율 (이슈 #24) — 분모는 '수집된 표결 집합'이다.
     vote_participation: buildVoteParticipation(members, {
@@ -352,7 +356,7 @@ function main() {
   console.log(
     `stats.json: 법안 ${stats.bills.total}건(처리결과 ${withResult}건) · 상임위 ${committees.rows.length}개 · ` +
       PROC_STATUS_GROUPS.map((g) => `${g.label} ${committees.totals[g.key]}`).join(" · ") +
-      ` · 월 ${months.length}개 · 발의 주체 ${stats.proposers.rows
+      ` · 월 ${months.length}개 · 회기 ${stats.sessions.available ? stats.sessions.totals.sessions : 0}개 · 발의 주체 ${stats.proposers.rows
         .map((row) => `${row.kind} ${row.total}`)
         .join("/")} · 표결 명단 ${stats.party_line.rosterTotal}건 · ` +
       `표결 참여율 표본 ${stats.vote_participation.sampleVotes}건(의원 ${stats.vote_participation.memberTotal}명, ` +

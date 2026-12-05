@@ -60,6 +60,24 @@ def collect_votes() -> None:
         print(f"⚠️ 표결 수집 실패 (계속 진행): {exc}")
 
 
+def collect_session_data() -> None:
+    """회기·본회의·상임위 일정도 같은 수집 단계에서 가져온다 (이슈 #23).
+
+    collect_votes()
+    collect_session_data()와 같은 이유로 워크플로 step 대신 이 스크립트에서 호출한다.
+    실패해도 나머지 수집·배포는 계속된다.
+    """
+    if os.getenv("SKIP_SESSION_COLLECT") == "1":
+        print("SKIP_SESSION_COLLECT=1 — 회기 수집 건너뜀")
+        return
+    try:
+        from fetch_sessions import collect
+
+        collect()
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 회기·일정 수집 실패 (계속 진행): {exc}")
+
+
 def main():
     db_path = Path(__file__).resolve().parent / "bills_dlt.duckdb"
     pipeline = dlt.pipeline(
@@ -86,6 +104,7 @@ def main():
     con.close()
 
     collect_votes()
+    collect_session_data()
 
 
 if __name__ == "__main__":

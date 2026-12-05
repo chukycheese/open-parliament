@@ -17,6 +17,7 @@ import os
 import sqlite3
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
@@ -490,10 +491,89 @@ def export_members_and_votes():
     conn.close()
 
 
+def export_sessions():
+    """회기·본회의·상임위 일정을 web/data/sessions.json으로 내보낸다 (이슈 #23).
+
+    집계(개회일수·회의일수·회기별 법안 처리)는 build-stats.mjs가 한다.
+    테이블이 없거나 비어 있으면 파일을 만들지 않는다 — 화면은 '미수집'으로 안내한다.
+    """
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        return
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        sessions = [dict(r) for r in conn.execute(
+            "SELECT sess_no, eraco, label, kind, kind_source, bg_dt, ed_dt "
+            "FROM sessions ORDER BY sess_no"
+        )]
+        if not sessions:
+            return
+        plenary = [dict(r) for r in conn.execute(
+            "SELECT sess_no, cha, meeting_date, meeting_time, title, link_url "
+            "FROM plenary_meetings ORDER BY meeting_date, sess_no, cha"
+        )]
+        committee = [dict(r) for r in conn.execute(
+            "SELECT sess_no, meeting_date, meeting_time, committee, degree, title "
+            "FROM committee_schedule ORDER BY meeting_date, committee"
+        )]
+    except sqlite3.Error as exc:
+        print(f"sessions export 건너뜀: {exc}")
+        conn.close()
+        return
+    conn.close()
+
+    for row in sessions:
+        row.pop("id", None)
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "age": 22,
+        "sessions": [
+            {
+                "no": r["sess_no"],
+                "label": r.get("label"),
+                "kind": r.get("kind"),
+                "kind_source": r.get("kind_source"),
+                "bg": r.get("bg_dt"),
+                "ed": r.get("ed_dt"),
+            }
+            for r in sessions
+        ],
+        "plenary": [
+            {
+                "session": r["sess_no"],
+                "cha": r.get("cha"),
+                "date": r.get("meeting_date"),
+                "time": r.get("meeting_time"),
+                "title": r.get("title"),
+                "link": r.get("link_url"),
+            }
+            for r in plenary
+        ],
+        "committee": [
+            {
+                "session": r["sess_no"],
+                "date": r.get("meeting_date"),
+                "time": r.get("meeting_time"),
+                "committee": r.get("committee"),
+                "degree": r.get("degree"),
+                "title": r.get("title"),
+            }
+            for r in committee
+        ],
+    }
+    _dump(os.path.join(DATA_DIR, "sessions.json"), payload)
+    print(
+        f"exported {len(payload['sessions'])} sessions "
+        f"({len(payload['plenary'])} plenary, {len(payload['committee'])} committee meetings)"
+    )
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
     export_members_and_votes()
+    export_sessions()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0
