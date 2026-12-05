@@ -157,8 +157,7 @@ export default function StatsVoteParticipation({ participation }) {
                   <th scope="col">순위</th>
                   <th scope="col">의원</th>
                   <th scope="col">정당</th>
-                  <th scope="col" className="num">대상 표결</th>
-                  <th scope="col" className="num">불참</th>
+                  <th scope="col" className="num">불참 / 대상</th>
                   <th scope="col" className="num">참여율</th>
                 </tr>
               </thead>
@@ -170,8 +169,9 @@ export default function StatsVoteParticipation({ participation }) {
                       <a href={`/members/${member.id}/`}>{member.name}</a>
                     </td>
                     <td>{member.party}</td>
-                    <td className="num">{number(member.total)}</td>
-                    <td className="num">{number(member.absent)}</td>
+                    <td className="num">
+                      {number(member.absent)} / {number(member.total)}
+                    </td>
                     <td className="num">{percent(member.rate)}</td>
                   </tr>
                 ))}

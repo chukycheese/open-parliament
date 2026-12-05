@@ -3684,6 +3684,15 @@ html[data-theme="dark"] {
   color: var(--text-faint);
 }
 
+.vp-table {
+  min-width: 0;
+}
+
+.vp-table td,
+.vp-table th {
+  white-space: nowrap;
+}
+
 .vp-table td.num,
 .vp-table th.num {
   text-align: right;
@@ -3732,5 +3741,12 @@ html[data-theme="dark"] {
 
   .vp-card-name {
     font-size: 18px;
+  }
+
+  /* 390px: 이름·정당이 한 글자씩 쪼개지지 않게 칸 폭을 줄이고 줄바꿈을 막았다 */
+  .vp-table th,
+  .vp-table td {
+    padding: 7px 6px;
+    font-size: 13px;
   }
 }
