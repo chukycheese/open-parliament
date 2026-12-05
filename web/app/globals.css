@@ -1210,6 +1210,9 @@ html[data-theme="dark"] .brand-mark {
 
 .trial-list {
   display: grid;
+  /* 열 정의가 없으면 단일 트랙이 카드의 min-content(좁은 화면에서 314px)까지
+     커져 320px 화면을 넘친다. 가용 폭에 맞춰 줄어들게 고정한다. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -2354,6 +2357,9 @@ html[data-theme="dark"] {
   display: block;
   margin-bottom: 5px;
   word-break: keep-all;
+  /* 공백 없는 긴 상임위명(예: 12.29여객기참사…특별위원회)이 카드 밖으로
+     넘치지 않도록, 칸을 넘길 때만 글자 단위로 끊는다. */
+  overflow-wrap: anywhere;
 }
 
 /* 출석률 (이슈 #25) */
@@ -2512,6 +2518,7 @@ html[data-theme="dark"] {
   font-weight: 400;
   color: var(--text-faint);
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .stack-bar {
