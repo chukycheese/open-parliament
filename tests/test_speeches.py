@@ -229,13 +229,13 @@ class MemberMatchTest(unittest.TestCase):
 
 
 class WindowTest(unittest.TestCase):
-    def test_months(self):
-        self.assertEqual(fetch_speeches._window_start(6, date(2026, 12, 6)), "2026-06-06")
-        self.assertEqual(fetch_speeches._window_start(12, date(2026, 12, 6)), "2025-12-06")
-        self.assertEqual(fetch_speeches._window_start(3, date(2026, 2, 28)), "2025-11-28")
+    def test_days(self):
+        self.assertEqual(fetch_speeches._window_start(14, date(2026, 12, 6)), "2026-11-22")
+        self.assertEqual(fetch_speeches._window_start(182, date(2026, 12, 6)), "2026-06-07")
+        self.assertEqual(fetch_speeches._window_start(30, date(2026, 3, 1)), "2026-01-30")
 
     def test_year_crossing(self):
-        self.assertEqual(fetch_speeches._window_start(6, date(2025, 2, 15)), "2024-08-15")
+        self.assertEqual(fetch_speeches._window_start(90, date(2025, 2, 15)), "2024-11-17")
 
 
 class SaveAndStatsTest(unittest.TestCase):

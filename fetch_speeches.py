@@ -61,7 +61,8 @@ HEADERS = {
 }
 
 # 첫 실행은 소량으로. 파이프라인에서 env로 조절한다.
-DEFAULT_WINDOW_MONTHS = int(os.getenv("SPEECH_WINDOW_MONTHS", "6"))
+# 첫 배포에서는 14일 창으로 한 번 돌려 CI 소요 시간을 재고, 그 뒤에 늘린다.
+DEFAULT_WINDOW_DAYS = int(os.getenv("SPEECH_WINDOW_DAYS", "14"))
 DEFAULT_MAX_MEETINGS = int(os.getenv("SPEECH_MAX_MEETINGS", "40"))
 DEFAULT_MAX_SECONDS = int(os.getenv("SPEECH_MAX_SECONDS", "900"))
 
@@ -467,24 +468,20 @@ def save_meeting(conn: sqlite3.Connection, meeting: Dict[str, Any],
 
 # ─── 수집 실행 ────────────────────────────────────────────
 
-def _window_start(months: int, today: Optional[date] = None) -> str:
+def _window_start(days: int, today: Optional[date] = None) -> str:
+    """수집 기간 창의 시작일. 기본 14일(첫 배포 측정용)."""
     today = today or datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=9))).date()
-    # 6개월 전 같은 날. (월말 보정은 28일로 고정)
-    year, month = today.year, today.month - months
-    while month <= 0:
-        month += 12
-        year -= 1
-    return date(year, month, min(today.day, 28)).isoformat()
+    return (today - timedelta(days=days)).isoformat()
 
 
-def collect(window_months: int = DEFAULT_WINDOW_MONTHS,
+def collect(window_days: int = DEFAULT_WINDOW_DAYS,
             max_meetings: int = DEFAULT_MAX_MEETINGS,
             max_seconds: int = DEFAULT_MAX_SECONDS,
             db_path: str = DB_PATH,
             since: Optional[str] = None,
             client: Optional[httpx.Client] = None) -> Dict[str, Any]:
     """회의록 발언 수집. 실패한 회의는 건너뛰고 계속한다."""
-    since = since or _window_start(window_months)
+    since = since or _window_start(window_days)
     init_speech_tables(db_path)
     done = collected_ids(db_path)
     own_client = client is None
@@ -538,8 +535,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="국회 회의록 발언 수집 (이슈 #43)")
-    parser.add_argument("--window", type=int, default=DEFAULT_WINDOW_MONTHS,
-                        help="수집 기간 창(개월). 기본 6")
+    parser.add_argument("--window", type=int, default=DEFAULT_WINDOW_DAYS,
+                        help="수집 기간 창(일). 기본 14")
     parser.add_argument("--max", type=int, default=DEFAULT_MAX_MEETINGS,
                         help="이번 실행에서 받을 회의 수 상한. 기본 40")
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
@@ -560,7 +557,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"  {month}: {by_month[month]}")
         return 0
 
-    summary = collect(window_months=args.window, max_meetings=args.max,
+    summary = collect(window_days=args.window, max_meetings=args.max,
                       max_seconds=args.max_seconds, db_path=args.db, since=args.since)
     print(f"기간 {summary['since']} 이후 · 목록 {summary['listed']}건 · 이미 수집 "
           f"{summary['skipped_existing']}건 · 이번 {summary['collected']}건 · 발언 "

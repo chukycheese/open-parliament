@@ -98,7 +98,7 @@ def collect_speeches() -> None:
     """회의록 발언도 같은 수집 단계에서 받는다 (이슈 #43).
 
     표결·회기·출결과 같은 이유로 워크플로 step 대신 여기서 호출한다. 회의록 원문은
-    법안 API보다 훨씬 커서 기간 창(SPEECH_WINDOW_MONTHS)과 회의 수 상한
+    법안 API보다 훨씬 커서 기간 창(SPEECH_WINDOW_DAYS)과 회의 수 상한
     (SPEECH_MAX_MEETINGS)을 두고 조금씩 채운다. 실패해도 나머지 수집·배포는 계속된다.
     """
     if os.getenv("SKIP_SPEECH_COLLECT") == "1":
