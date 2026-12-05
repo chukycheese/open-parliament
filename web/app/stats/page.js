@@ -8,7 +8,7 @@ import StatsProposers from "@/components/StatsProposers";
 import StatsAttendance from "@/components/StatsAttendance";
 import StatsVoteParticipation from "@/components/StatsVoteParticipation";
 import { PROC_STATUS_GROUPS } from "@/lib/billStatus.mjs";
-import { getStats } from "@/lib/data";
+import { getSeminarTopics, getStats } from "@/lib/data";
 
 export const metadata = {
   title: "의정 통계",
@@ -22,6 +22,7 @@ const percent = (part, whole) =>
 
 export default function StatsPage() {
   const stats = getStats();
+  const seminarStats = getSeminarTopics();
 
   if (!stats) {
     return (
@@ -131,6 +132,38 @@ export default function StatsPage() {
             </div>
           ))}
         </div>
+
+        <section className="section stats-section" aria-labelledby="stats-seminars">
+          <h2 id="stats-seminars">의원 주최 세미나·토론회</h2>
+          <p className="section-lead">
+            법안·표결만으로는 보이지 않는 의원실의 활동 — 국회도서관에 등록된
+            세미나·토론회 일정을 주제 키워드로 분류해, 같은 주제의 대표발의
+            법안 건수와 나란히 놓았습니다.
+          </p>
+          <div className="meta-line">
+            <span>
+              수집 행사{" "}
+              <strong>
+                {(seminarStats?.counts?.events ?? 0).toLocaleString("ko-KR")}건
+              </strong>
+            </span>
+            <span>
+              주최 의원{" "}
+              <strong>{seminarStats?.counts?.members_with_seminars ?? 0}명</strong>
+            </span>
+            <span>
+              주제 분류{" "}
+              <strong>
+                {seminarStats
+                  ? `${seminarStats.coverage.seminars.tagged}/${seminarStats.coverage.seminars.total}`
+                  : "—"}
+              </strong>
+            </span>
+            <a className="empty-reset" href="/seminars/">
+              세미나 주제 지형 보기
+            </a>
+          </div>
+        </section>
 
         <section className="section stats-section" aria-labelledby="stats-distribution">
           <h2 id="stats-distribution">처리 상태 분포</h2>

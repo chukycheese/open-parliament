@@ -40,10 +40,17 @@ export function getMeta(bills) {
   };
 }
 
+// 빌드 중에는 같은 파일을 페이지마다 다시 파싱하지 않는다 (321개 의원 페이지 ×
+// 1MB 세미나 JSON이면 빌드 시간이 그대로 늘어난다). 개발 모드에서는 캐시하지 않는다.
+const __jsonCache = new Map();
+
 function readJson(file) {
   const p = path.join(process.cwd(), "data", file);
+  if (CACHE_BILLS && __jsonCache.has(p)) return __jsonCache.get(p);
   if (!fs.existsSync(p)) return null;
-  return JSON.parse(fs.readFileSync(p, "utf8"));
+  const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+  if (CACHE_BILLS) __jsonCache.set(p, parsed);
+  return parsed;
 }
 
 export function getAllMembers() {
@@ -114,4 +121,14 @@ export function getBillFilterOptions() {
     proposer_party: resolveProposerParty(bill, partyLookup),
   }));
   return buildFilterOptions(bills);
+}
+
+/** 의원 주최 세미나·토론회 원본 (export_json.py 산출물). */
+export function getSeminarData() {
+  return readJson("seminars.json");
+}
+
+/** 세미나·대표발의 주제 집계 (scripts/build-topics.mjs 산출물). */
+export function getSeminarTopics() {
+  return readJson("seminar-topics.json");
 }

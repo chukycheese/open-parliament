@@ -18,6 +18,8 @@ web/data/sessions.json
 web/data/attendance.json
 web/data/members/
 web/data/votes/
+web/data/member-proposals.json
+web/data/seminar-topics.json
 
 # generated DuckDB / backups
 bills_dlt.duckdb
