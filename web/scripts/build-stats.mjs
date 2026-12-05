@@ -5,10 +5,11 @@
  * 입력
  *   data/bills.json                 법안 목록 (export_json.py 산출물)
  *   data/votes.json                 본회의 표결 목록 (없을 수 있음)
+ *   data/members.json               의원 목록 + 표결 집계 (없을 수 있음)
  *   public/data/votes/{id}.json     표결별 의원 명단 (없을 수 있음)
  *
  * 출력
- *   data/stats.json                 상임위 처리율·월별 추이·당론 이탈표 집계
+ *   data/stats.json                 상임위 처리율·월별 추이·당론 이탈표·표결 참여율 집계
  *
  * 집계는 빌드 시점에 끝내고 브라우저에는 결과만 넘긴다. 파이프라인 산출물이
  * 없어도 빌드가 깨지지 않도록 모든 입력은 선택적으로 읽고, 없는 묶음은
@@ -18,12 +19,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyStatusCounts, PROC_STATUS_GROUPS, procStatusGroup } from "../lib/billStatus.mjs";
+import { buildVoteParticipation } from "../lib/voteParticipation.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
 const VOTE_DIR = path.join(WEB_DIR, "public", "data", "votes");
 const BILLS_FILE = path.join(DATA_DIR, "bills.json");
 const VOTES_FILE = path.join(DATA_DIR, "votes.json");
+const MEMBERS_FILE = path.join(DATA_DIR, "members.json");
 const OUT_FILE = path.join(DATA_DIR, "stats.json");
 
 const START_MONTH = "2024-06"; // 22대 국회 개원
@@ -307,6 +310,7 @@ function buildPartyLine(votes) {
 function main() {
   const bills = readJson(BILLS_FILE, []);
   const votes = readJson(VOTES_FILE, null);
+  const members = readJson(MEMBERS_FILE, []);
 
   const latestPropose = bills.reduce(
     (latest, bill) => (monthOf(bill.propose_date) > latest ? monthOf(bill.propose_date) : latest),
@@ -334,6 +338,10 @@ function main() {
     low_coverage: bills.length > 0 && withResult / bills.length < 0.5,
     monthly: buildMonthly(bills, months),
     party_line: buildPartyLine(votes),
+    // 본회의 표결 참여율 (이슈 #24) — 분모는 '수집된 표결 집합'이다.
+    vote_participation: buildVoteParticipation(members, {
+      sampleVotes: Array.isArray(votes) ? votes.length : 0,
+    }),
   };
 
   fs.writeFileSync(OUT_FILE, `${JSON.stringify(stats)}\n`);
@@ -341,7 +349,9 @@ function main() {
   console.log(
     `stats.json: 법안 ${stats.bills.total}건(처리결과 ${withResult}건) · 상임위 ${committees.rows.length}개 · ` +
       PROC_STATUS_GROUPS.map((g) => `${g.label} ${committees.totals[g.key]}`).join(" · ") +
-      ` · 월 ${months.length}개 · 표결 명단 ${stats.party_line.rosterTotal}건 · ${kb}KB`,
+      ` · 월 ${months.length}개 · 표결 명단 ${stats.party_line.rosterTotal}건 · ` +
+      `표결 참여율 표본 ${stats.vote_participation.sampleVotes}건(의원 ${stats.vote_participation.memberTotal}명, ` +
+      `전체 ${stats.vote_participation.overall.rate ?? "—"}%) · ${kb}KB`,
   );
 }
 

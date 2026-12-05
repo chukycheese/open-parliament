@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
+import { MIN_MEMBER_SAMPLE, participationOf, rateOf } from "@/lib/voteParticipation.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
@@ -79,6 +80,8 @@ export default async function MemberPage({ params }) {
   const recent = votes.slice(0, RECENT_LIMIT);
   const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
   const partyLine = member.party_line ?? null;
+  const participation = participationOf(member);
+  const thinSample = !participation || participation.total < MIN_MEMBER_SAMPLE;
 
   return (
     <>
@@ -132,6 +135,11 @@ export default async function MemberPage({ params }) {
                     {trial.status_group} · {trial.charges.split("(")[0].trim()}
                   </span>
                 ))}
+                {participation && !thinSample ? (
+                  <span className="badge badge-accent">
+                    표결 참여 {rateOf(participation.cast, participation.total)}%
+                  </span>
+                ) : null}
               </div>
               <div className="member-compare-cta">
                 <MemberBookmarkButton
@@ -255,6 +263,34 @@ export default async function MemberPage({ params }) {
 
             <section className="section">
               <h2>본회의 표결 참여 ({member.vote_total}건)</h2>
+              {participation && participation.total ? (
+                <div className="party-line">
+                  <div className="party-line-summary">
+                    <span className="party-line-rate">
+                      {thinSample ? "—" : participation.rate}
+                      {thinSample ? null : <span className="party-line-unit">%</span>}
+                    </span>
+                    <span className="party-line-label">
+                      본회의 표결 참여율
+                      <span className="subtle">
+                        {" "}
+                        · 대상 {participation.total}건 중 {participation.cast}건 참여 · 불참{" "}
+                        {participation.absent}건
+                      </span>
+                    </span>
+                  </div>
+                  {thinSample ? null : (
+                    <div className="rate-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.min(participation.rate ?? 0, 100)}%` }} />
+                    </div>
+                  )}
+                  <p className="subtle">
+                    {thinSample
+                      ? `대상 표결이 ${participation.total}건뿐이라 비율을 보여 주지 않습니다. 표결이 더 수집되면 참여율이 계산됩니다.`
+                      : "찬성·반대·기권을 참여로, 불참을 불참으로 세었습니다. 출석부 전체가 아니라 수집된 본회의 표결 기록 기준이며, 정부 제출·위원장 대안 법안의 표결은 아직 수집 범위가 아닙니다."}
+                  </p>
+                </div>
+              ) : null}
               {partyLine && partyLine.rate != null ? (
                 <div className="party-line">
                   <div className="party-line-summary">

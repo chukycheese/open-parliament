@@ -4,13 +4,14 @@ import SiteHeader from "@/components/SiteHeader";
 import StatsCommitteeTable from "@/components/StatsCommitteeTable";
 import StatsMonthlyChart from "@/components/StatsMonthlyChart";
 import StatsPartyLine from "@/components/StatsPartyLine";
+import StatsVoteParticipation from "@/components/StatsVoteParticipation";
 import { PROC_STATUS_GROUPS } from "@/lib/billStatus.mjs";
 import { getStats } from "@/lib/data";
 
 export const metadata = {
   title: "의정 통계",
   description:
-    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 월별 발의·처리 추이, 표결별 당론 이탈표, 입법 절차 흐름을 한 화면에 모았습니다.",
+    "22대 국회 법안의 처리 상태(가결·대안반영·폐기·부결·철회·계류)와 상임위별 처리율, 월별 발의·처리 추이, 본회의 표결 참여율과 당론 이탈표, 입법 절차 흐름을 한 화면에 모았습니다.",
 };
 
 const number = (value) => Number(value ?? 0).toLocaleString("ko-KR");
@@ -43,7 +44,14 @@ export default function StatsPage() {
     );
   }
 
-  const { committees, monthly, party_line: partyLine, bills, low_coverage: lowCoverage } = stats;
+  const {
+    committees,
+    monthly,
+    party_line: partyLine,
+    vote_participation: voteParticipation,
+    bills,
+    low_coverage: lowCoverage,
+  } = stats;
   const { totals } = committees;
   const committeeCount = committees.rows.filter((row) => !row.unassigned).length;
 
@@ -68,9 +76,9 @@ export default function StatsPage() {
         <h1 className="page-title">의정 통계</h1>
         <p className="page-lead">
           22대 국회에 발의된 법안이 어느 상임위에 몰려 있고, 어떤 처리 상태로
-          끝났는지, 그리고 본회의 표결에서 당론과 다르게 투표한 의원이 얼마나
-          있었는지 한 화면에 모았습니다. 모든 집계는 빌드 시점에 끝내고 결과만
-          전달합니다.
+          끝났는지, 본회의 표결에 얼마나 참여했는지, 그리고 본회의 표결에서 당론과
+          다르게 투표한 의원이 얼마나 있었는지 한 화면에 모았습니다. 모든 집계는
+          빌드 시점에 끝내고 결과만 전달합니다.
         </p>
 
         <div className="meta-line">
@@ -87,6 +95,14 @@ export default function StatsPage() {
           <span>
             본회의 표결 <strong>{number(partyLine.voteTotal)}건</strong>
             {partyLine.rosterTotal ? ` · 명단 ${number(partyLine.rosterTotal)}건` : " · 명단 미수집"}
+          </span>
+          <span>
+            표결 참여율{" "}
+            <strong>
+              {voteParticipation?.available && voteParticipation.overall.rate != null
+                ? `${voteParticipation.overall.rate}%`
+                : "미집계"}
+            </strong>
           </span>
           <span>출처 국회 열린국회정보</span>
         </div>
@@ -207,6 +223,18 @@ export default function StatsPage() {
             parties={monthly.parties}
             hasParty={monthly.hasParty}
           />
+        </section>
+
+        <section className="section stats-section" aria-labelledby="stats-participation">
+          <h2 id="stats-participation">본회의 표결 참여율</h2>
+          <p className="section-lead">
+            의원이 본회의 표결에 얼마나 참여했는지 찬성·반대·기권을 &lsquo;참여&rsquo;로,
+            불참을 &lsquo;불참&rsquo;으로 나눠 셉니다. 회의 출석부가 아니라 표결
+            기록만 세므로, 회의에 나와도 표결에 이름을 올리지 않은 경우는 불참으로
+            잡힙니다.
+          </p>
+
+          <StatsVoteParticipation participation={voteParticipation} />
         </section>
 
         <section className="section stats-section" aria-labelledby="stats-defections">
