@@ -7,9 +7,10 @@
  *  - data/bills.json             법안 목록
  *  - data/members.json           의원 목록 (이름·정당)
  *  - data/member-proposals.json  의원별 대표발의 bill_id (없으면 법안 제목의 발의자 문자열로 대체)
+ *  - data/speech-stats.json      의원별 발언 주제 분포 (export_speeches.py 산출, 없으면 발언 축 생략)
  *
  * 출력
- *  - data/seminar-topics.json    주제 지형 + 의원별 주제 분포 + 분류 커버리지
+ *  - data/seminar-topics.json    주제 지형 + 의원별 주제 분포(법안·세미나·발언 3축) + 분류 커버리지
  *
  * 주제 분류는 web/lib/topicTags.mjs의 classifyTopics 하나만 쓴다. 세미나 제목과
  * 법안 제목에 같은 사전을 적용하되, 두 집계를 섞지 않는다(건수를 나란히 둘 뿐).
@@ -57,6 +58,7 @@ function main() {
   const bills = readJson("bills.json", []);
   const members = readJson("members.json", []);
   const proposals = readJson("member-proposals.json");
+  const speechStats = readJson("speech-stats.json");
 
   const memberById = new Map();
   const idsByName = new Map();
@@ -156,6 +158,8 @@ function main() {
   }
 
   const memberStats = {};
+  // 발언 축은 export_speeches.py가 의원별 주제 건수·글자 수로 이미 집계해 둔다(50자 미만 제외).
+  const speechByMember = speechStats?.members ?? {};
   for (const id of memberById.keys()) {
     const seminars = seminarByMember.get(id) ?? { total: 0, by_topic: emptyTopicCounts() };
     const memberProposals = proposalByMember.get(id) ?? { total: 0, by_topic: emptyTopicCounts() };
@@ -164,6 +168,7 @@ function main() {
       party: memberById.get(id).party,
       seminars: { ...seminars, recent: memberRecent.get(id) ?? [] },
       proposals: memberProposals,
+      speeches: speechByMember[id]?.topics ?? null,
       excluded_seminars: excludedByMember.get(id) ?? 0,
     };
   }
@@ -206,11 +211,15 @@ function main() {
       members_with_seminars: seminarByMember.size,
       members_with_proposals: proposalByMember.size,
       proposals: [...proposalByMember.values()].reduce((sum, item) => sum + item.total, 0),
+      speeches_tagged: speechStats?.topic_coverage?.tagged ?? 0,
+      members_with_speeches: Object.keys(speechByMember).length,
     },
     coverage: {
       seminars: taggingCoverage(decorated),
       bills: taggingCoverage(bills.map((bill) => ({ topics: billTopics.get(bill.bill_id) }))),
+      speeches: speechStats?.topic_coverage ?? null,
     },
+    speech_window: speechStats?.period ?? null,
     topics,
     members: memberStats,
   };
