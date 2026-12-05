@@ -63,8 +63,7 @@ def collect_votes() -> None:
 def collect_session_data() -> None:
     """회기·본회의·상임위 일정도 같은 수집 단계에서 가져온다 (이슈 #23).
 
-    collect_votes()
-    collect_session_data()와 같은 이유로 워크플로 step 대신 이 스크립트에서 호출한다.
+    collect_votes()와 같은 이유로 워크플로 step 대신 이 스크립트에서 호출한다.
     실패해도 나머지 수집·배포는 계속된다.
     """
     if os.getenv("SKIP_SESSION_COLLECT") == "1":
@@ -76,6 +75,23 @@ def collect_session_data() -> None:
         collect()
     except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
         print(f"⚠️ 회기·일정 수집 실패 (계속 진행): {exc}")
+
+
+def collect_attendance() -> None:
+    """본회의·위원회 출결 파일도 같은 수집 단계에서 받아 파싱한다 (이슈 #25).
+
+    API가 아니라 정보공개포털의 xlsx/pdf 파일이라 처음 실행은 파일 수만큼
+    내려받는다. 이미 파싱한 파일은 attendance_files로 건너뛴다.
+    """
+    if os.getenv("SKIP_ATTENDANCE_COLLECT") == "1":
+        print("SKIP_ATTENDANCE_COLLECT=1 — 출결 수집 건너뜀")
+        return
+    try:
+        from fetch_attendance import collect as collect_files
+
+        collect_files()
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 출결 수집 실패 (계속 진행): {exc}")
 
 
 def main():
@@ -105,6 +121,7 @@ def main():
 
     collect_votes()
     collect_session_data()
+    collect_attendance()
 
 
 if __name__ == "__main__":

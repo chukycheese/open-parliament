@@ -287,7 +287,52 @@ export default async function MemberPage({ params }) {
                   <p className="subtle">
                     {thinSample
                       ? `대상 표결이 ${participation.total}건뿐이라 비율을 보여 주지 않습니다. 표결이 더 수집되면 참여율이 계산됩니다.`
-                      : "찬성·반대·기권을 참여로, 불참을 불참으로 세었습니다. 출석부 전체가 아니라 수집된 본회의 표결 기록 기준이며, 정부 제출·위원장 대안 법안의 표결은 아직 수집 범위가 아닙니다."}
+                      : "찬성·반대·기권을 참여로, 불참을 불참으로 세었습니다. 출석부 전체가 아니라 수집된 본회의 표결 기록 기준입니다. 아래 출석률은 다른 자료이므로 두 값을 섞어 읽지 마세요."}
+                  </p>
+                </div>
+              ) : null}
+              {member.attendance ? (
+                <div className="party-line att-member">
+                  <div className="party-line-summary">
+                    <span className="party-line-rate">
+                      {member.attendance.plenary?.rate ?? "—"}
+                      {member.attendance.plenary?.rate == null ? null : (
+                        <span className="party-line-unit">%</span>
+                      )}
+                    </span>
+                    <span className="party-line-label">
+                      본회의 출석률
+                      <span className="subtle">
+                        {" "}
+                        · 회의 {member.attendance.plenary?.meetings ?? 0}일 중 출석{" "}
+                        {member.attendance.plenary?.attended ?? 0}일 · 결석{" "}
+                        {member.attendance.plenary?.absent ?? 0} · 청가{" "}
+                        {member.attendance.plenary?.leave ?? 0} · 출장{" "}
+                        {member.attendance.plenary?.trip ?? 0}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="party-line-summary">
+                    <span className="party-line-rate">
+                      {member.attendance.committee?.rate ?? "—"}
+                      {member.attendance.committee?.rate == null ? null : (
+                        <span className="party-line-unit">%</span>
+                      )}
+                    </span>
+                    <span className="party-line-label">
+                      상임위·특위 출석률
+                      <span className="subtle">
+                        {" "}
+                        · 회의 {member.attendance.committee?.meetings ?? 0}일 중 출석{" "}
+                        {member.attendance.committee?.attended ?? 0}일
+                      </span>
+                    </span>
+                  </div>
+                  <p className="subtle">
+                    회의 출결부(본회의 회기별·상임위 월별) 기준입니다. 위의 표결 참여율과는
+                    다른 지표로, 표결 명단이 아니라 회의일수와 출석 일수를 셉니다. 출결 자료는
+                    회기·월이 끝난 뒤 1~2개월 늦게 공개되며, 최신 기준일은{" "}
+                    <a href="/stats/#stats-attendance">의정 통계의 출석률</a>에서 확인할 수 있습니다.
                   </p>
                 </div>
               ) : null}

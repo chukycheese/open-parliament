@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 bills.db
+.venv/
 logs/
 
 # web
@@ -14,6 +15,7 @@ web/data/stats.json
 web/data/members.json
 web/data/votes.json
 web/data/sessions.json
+web/data/attendance.json
 web/data/members/
 web/data/votes/
 
