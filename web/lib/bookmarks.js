@@ -1,13 +1,14 @@
 /**
- * 관심 의원·키워드 북마크 저장소 (이슈 #4)
+ * 관심 의원·키워드·법안 북마크 저장소 (이슈 #4, CKCZ-79)
  *
  * 서버·로그인 없이 브라우저 localStorage 만 쓴다. 스키마가 바뀔 수 있으니
  * 키에 버전(op.bookmarks.v1)을 붙이고, 읽을 때 항상 형태를 검증한다.
  *
- * 저장 형태
+ * 저장 형태 (v1 — bills 는 나중에 추가된 선택 필드라 기존 저장분과 호환된다)
  *   {
  *     members:  [{ mona_cd, hg_nm, poly_nm, savedAt }],
- *     keywords: [{ q, savedAt }]
+ *     keywords: [{ q, savedAt }],
+ *     bills:    [{ bill_id, bill_name, proposer, ..., s, savedAt }]
  *   }
  *
  * 정적 export에서는 서버 렌더 시점에 localStorage 가 없으므로, 이 모듈은
@@ -17,10 +18,10 @@
 export const BOOKMARK_KEY = "op.bookmarks.v1";
 export const BOOKMARK_EVENT = "op:bookmarks-changed";
 
-const EMPTY = { members: [], keywords: [] };
+const EMPTY = { members: [], keywords: [], bills: [] };
 
 function emptyBookmarks() {
-  return { members: [], keywords: [] };
+  return { members: [], keywords: [], bills: [] };
 }
 
 function hasWindow() {
@@ -48,6 +49,43 @@ function normalizeMember(raw) {
     poly_nm: String(raw.poly_nm ?? "").trim(),
     savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
   };
+}
+
+/**
+ * 법안 북마크는 목록을 그리기에 충분한 스냅샷만 저장한다. bill_id 만 있으면
+ * 되고, 나머지 표시용 필드는 없으면 빈 문자열로 둔다.
+ */
+function normalizeBillBookmark(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const bill_id = String(raw.bill_id ?? "").trim();
+  if (!bill_id) return null;
+  return {
+    bill_id,
+    bill_name: String(raw.bill_name ?? "").trim(),
+    bill_no: String(raw.bill_no ?? "").trim(),
+    proposer: String(raw.proposer ?? "").trim(),
+    proposer_party: String(raw.proposer_party ?? "").trim(),
+    committee: String(raw.committee ?? "").trim(),
+    propose_date: String(raw.propose_date ?? "").trim(),
+    proc_result: String(raw.proc_result ?? "").trim(),
+    proc_dt: String(raw.proc_dt ?? "").trim(),
+    one_line_summary: String(raw.one_line_summary ?? "").trim(),
+    // 정적 상세 페이지(/bills/[id]/)가 있는 법안인지. 없으면 /bills/view/ 로 보낸다.
+    s: raw.s === 1 || raw.s === true ? 1 : 0,
+    savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
+  };
+}
+
+/**
+ * 법안 목록 항목(색인 엔트리)이나 상세 법안을 저장용 스냅샷으로 바꾼다.
+ * `staticDetail` 은 정적 상세 페이지에서 저장할 때 true 로 넘긴다.
+ */
+export function toBookmarkEntry(bill, { staticDetail = false } = {}) {
+  if (!bill || typeof bill !== "object") return null;
+  return normalizeBillBookmark({
+    ...bill,
+    s: staticDetail || bill.s === 1 || bill.s === true ? 1 : 0,
+  });
 }
 
 /**
@@ -88,7 +126,17 @@ export function normalizeBookmarks(raw) {
     });
   }
 
-  return { members, keywords };
+  // bills 필드가 없는 기존 저장분(의원·키워드만)도 그대로 읽힌다.
+  const bills = [];
+  const seenBills = new Set();
+  for (const item of Array.isArray(parsed.bills) ? parsed.bills : []) {
+    const bill = normalizeBillBookmark(item);
+    if (!bill || seenBills.has(bill.bill_id)) continue;
+    seenBills.add(bill.bill_id);
+    bills.push(bill);
+  }
+
+  return { members, keywords, bills };
 }
 
 /** localStorage 에서 읽는다. 브라우저 밖(서버)에서는 빈 북마크. */
@@ -119,7 +167,11 @@ export function writeBookmarks(next) {
 
 export function bookmarkCount(bookmarks) {
   const value = bookmarks ?? EMPTY;
-  return (value.members?.length ?? 0) + (value.keywords?.length ?? 0);
+  return (
+    (value.members?.length ?? 0) +
+    (value.keywords?.length ?? 0) +
+    (value.bills?.length ?? 0)
+  );
 }
 
 export function isMemberBookmarked(bookmarks, mona_cd) {
@@ -131,6 +183,12 @@ export function isKeywordBookmarked(bookmarks, keyword) {
   const key = keywordKey(keyword);
   if (!key) return false;
   return (bookmarks?.keywords ?? []).some((k) => keywordKey(k.q) === key);
+}
+
+export function isBillBookmarked(bookmarks, billId) {
+  const id = String(billId ?? "").trim();
+  if (!id) return false;
+  return (bookmarks?.bills ?? []).some((b) => b.bill_id === id);
 }
 
 /** 관심 의원 저장/해제. 저장했으면 true, 해제했으면 false. */
@@ -174,6 +232,32 @@ export function removeKeywordBookmark(keyword) {
   writeBookmarks({
     ...current,
     keywords: current.keywords.filter((k) => keywordKey(k.q) !== key),
+  });
+}
+
+/**
+ * 개별 법안 저장/해제. 저장했으면 true, 해제했으면 false.
+ * `options.staticDetail` 은 정적 상세 페이지에서 저장할 때 넘긴다.
+ */
+export function toggleBillBookmark(bill, options = {}) {
+  const target = toBookmarkEntry(bill, options);
+  if (!target) return false;
+  const current = readBookmarks();
+  const exists = current.bills.some((b) => b.bill_id === target.bill_id);
+  const bills = exists
+    ? current.bills.filter((b) => b.bill_id !== target.bill_id)
+    : [{ ...target, savedAt: new Date().toISOString() }, ...current.bills];
+  writeBookmarks({ ...current, bills });
+  return !exists;
+}
+
+export function removeBillBookmark(billId) {
+  const id = String(billId ?? "").trim();
+  if (!id) return;
+  const current = readBookmarks();
+  writeBookmarks({
+    ...current,
+    bills: current.bills.filter((b) => b.bill_id !== id),
   });
 }
 
