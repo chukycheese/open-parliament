@@ -63,7 +63,7 @@ export default async function VotePage({ params }) {
       <>
         <SiteHeader />
         <main className="shell page">
-          <a href="/votes" className="breadcrumb">
+          <a href="/votes/" className="breadcrumb">
             ← 표결 목록으로
           </a>
           <div className="empty">
@@ -72,7 +72,7 @@ export default async function VotePage({ params }) {
               <code>web/data/votes.json</code>을 내보낸 뒤 다시 빌드하면 표결
               페이지가 생성됩니다.
             </p>
-            <a className="empty-reset" href="/votes">
+            <a className="empty-reset" href="/votes/">
               표결 목록으로
             </a>
           </div>
@@ -92,7 +92,7 @@ export default async function VotePage({ params }) {
       <main className="shell page">
         {/* RSC .txt 제거(CKCZ-78)로 인해 클라이언트 네비게이션이 404를 유발하므로
             일반 <a>로 전환 — 전체 리로드가 발생하지만 정적 사이트에서 안전한 선택 */}
-        <a href="/votes" className="breadcrumb">
+        <a href="/votes/" className="breadcrumb">
           ← 표결 목록으로
         </a>
 

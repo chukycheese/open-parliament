@@ -13,9 +13,18 @@ import { searchEntities } from "@/lib/globalSearch.mjs";
 export default function GlobalSearchModal({ open, onClose, onToggle }) {
   const [query, setQuery] = useState("");
   const [data, setData] = useState({ bills: null, members: null, votes: null });
-  const [loading, setLoading] = useState(false);
+  const [billsLoading, setBillsLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef(null);
+  const mountedRef = useRef(true);
+  const startedRef = useRef({ bills: false, members: false, votes: false });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleGlobalKey = (event) => {
@@ -34,27 +43,51 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
   useEffect(() => {
     if (!open) return;
     requestAnimationFrame(() => inputRef.current?.focus());
-    if (data.bills !== null) return;
 
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([loadBillsIndex(), loadMembersIndex(), loadVotesIndex()])
-      .then(([bills, members, votes]) => {
-        if (cancelled) return;
-        setData({
-          bills: Array.isArray(bills) ? bills : [],
+    if (data.members === null && !startedRef.current.members) {
+      startedRef.current.members = true;
+      loadMembersIndex().then((members) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
           members: Array.isArray(members) ? members : [],
-          votes: Array.isArray(votes) ? votes : [],
-        });
-        setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) setLoading(false);
+        }));
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, data.bills]);
+    }
+
+    if (data.votes === null && !startedRef.current.votes) {
+      startedRef.current.votes = true;
+      loadVotesIndex().then((votes) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
+          votes: Array.isArray(votes) ? votes : [],
+        }));
+      });
+    }
+
+    if (data.bills === null && !startedRef.current.bills) {
+      startedRef.current.bills = true;
+      setBillsLoading(true);
+      loadBillsIndex()
+        .then((bills) => {
+          if (!mountedRef.current) return;
+          setData((prev) => ({
+            ...prev,
+            bills: Array.isArray(bills) ? bills : [],
+          }));
+          setBillsLoading(false);
+        })
+        .catch(() => {
+          startedRef.current.bills = false;
+          if (!mountedRef.current) return;
+          setData((prev) => ({ ...prev, bills: prev.bills ?? [] }));
+          setBillsLoading(false);
+        });
+    }
+  }, [open, data.bills, data.members, data.votes]);
+
+  const quickLoading = data.members === null && data.votes === null;
 
   const grouped = useMemo(
     () =>
@@ -158,35 +191,49 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         </div>
 
         <div className="global-search-body">
-          {loading ? (
+          {quickLoading ? (
             <p className="global-search-empty">검색 인덱스를 불러오는 중…</p>
           ) : !trimmed ? (
-            <p className="global-search-empty">
-              법안명, 의원명, 상임위 또는 표결명을 입력해 바로 이동하세요. (ESC로 닫기)
-            </p>
+            <div className="global-search-empty">
+              <p>
+                법안명, 의원명, 상임위 또는 표결명을 입력해 바로 이동하세요. (ESC로 닫기)
+              </p>
+              {billsLoading ? (
+                <p className="global-search-status">
+                  법안 검색 인덱스를 백그라운드에서 불러오는 중…
+                </p>
+              ) : null}
+            </div>
           ) : flatItems.length === 0 ? (
             <p className="global-search-empty">
-              &ldquo;{trimmed}&rdquo;에 일치하는 법안·의원·표결이 없습니다.
+              {billsLoading
+                ? "법안 검색 인덱스를 불러오는 중…"
+                : `“${trimmed}”에 일치하는 법안·의원·표결이 없습니다.`}
             </p>
           ) : (
-            <ul className="global-search-list" role="listbox">
-              {flatItems.map((item, idx) => (
-                <li key={item.key}>
-                  <a
-                    href={item.href}
-                    className={`global-search-item${idx === activeIdx ? " is-active" : ""}`}
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={() => onClose()}
-                  >
-                    <span className="global-search-badge">{item.group}</span>
-                    <span className="global-search-text">
-                      <strong>{item.title}</strong>
-                      {item.meta ? <span className="global-search-meta">{item.meta}</span> : null}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="global-search-list" role="listbox">
+                {flatItems.map((item, idx) => (
+                  <li key={item.key}>
+                    <a
+                      href={item.href}
+                      className={`global-search-item${idx === activeIdx ? " is-active" : ""}`}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onClick={() => onClose()}
+                    >
+                      <span className="global-search-badge">{item.group}</span>
+                      <span className="global-search-text">
+                        <strong>{item.title}</strong>
+                        {item.meta ? <span className="global-search-meta">{item.meta}</span> : null}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {billsLoading ? (
+                <p className="global-search-status">법안 검색 결과 불러오는 중…</p>
+              ) : null}
+            </>
           )}
         </div>
 

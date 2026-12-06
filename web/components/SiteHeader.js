@@ -96,12 +96,12 @@ export default function SiteHeader() {
         </a>
         <nav className="site-nav" aria-label="주요 메뉴">
           <a href="/">법안</a>
-          <a href="/votes">표결</a>
-          <a href="/members">의원</a>
-          <a href="/sessions">회기</a>
-          <a href="/seminars">행사</a>
-          <a href="/trials">재판</a>
-          <a href="/stats">통계</a>
+          <a href="/votes/">표결</a>
+          <a href="/members/">의원</a>
+          <a href="/sessions/">회기</a>
+          <a href="/seminars/">행사</a>
+          <a href="/trials/">재판</a>
+          <a href="/stats/">통계</a>
         </nav>
         <button
           type="button"

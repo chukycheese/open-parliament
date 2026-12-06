@@ -85,11 +85,14 @@ function main() {
     .filter((v) => v?.bill_id)
     .map((v) => ({
       bill_id: v.bill_id,
+      bill_no: v.bill_no ?? null,
       bill_name: v.bill_name ?? "",
       proc_dt: v.proc_dt ?? null,
       proc_result: v.proc_result ?? null,
       yes_cnt: v.yes_cnt ?? 0,
       no_cnt: v.no_cnt ?? 0,
+      abstain_cnt: v.abstain_cnt ?? 0,
+      absent_cnt: v.absent_cnt ?? 0,
     }));
   fs.writeFileSync(votesIndexPath, `${JSON.stringify(compactVotes)}\n`);
 
