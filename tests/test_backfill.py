@@ -27,10 +27,38 @@ class RunExitCodeTest(unittest.TestCase):
 
     def test_major_failures_fail_the_job(self):
         self.assertEqual(backfill.run_exit_code(200, 120), 1)
-        self.assertEqual(backfill.run_exit_code(10, 10), 1)
+        self.assertEqual(backfill.run_exit_code(10, 10), 0)  # 표본 20건 미만은 게이트 없음
+        self.assertEqual(backfill.run_exit_code(40, 40), 1)
 
     def test_nothing_processed(self):
         self.assertEqual(backfill.run_exit_code(0, 0), 0)
+
+    def test_rate_limited_failures_are_not_permanent(self):
+        # 429 만으로 실패한 실행은 쿼터 문제 — job 을 실패시키지 않는다 (이슈 #61)
+        self.assertEqual(backfill.run_exit_code(100, 80, rate_limited=80), 0)
+        self.assertEqual(backfill.run_exit_code(100, 100, rate_limited=95), 0)
+        # 429 가 아닌 영구 실패가 절반을 넘으면 그대로 실패
+        self.assertEqual(backfill.run_exit_code(100, 70, rate_limited=10), 1)
+        self.assertEqual(backfill.run_exit_code(100, 50, rate_limited=10), 0)
+
+    def test_tiny_sample_never_trips_the_gate(self):
+        # 진단용 limit=1 실행에서 1건 실패 = 100% 로 ci(alert) 이슈가 열렸다
+        self.assertEqual(backfill.run_exit_code(1, 1), 0)
+        self.assertEqual(backfill.run_exit_code(backfill.MIN_SAMPLE_FOR_GATE - 1, 20), 0)
+        self.assertEqual(backfill.run_exit_code(backfill.MIN_SAMPLE_FOR_GATE, 20), 1)
+
+
+class RateLimitDetectTest(unittest.TestCase):
+    def test_recognises_quota_errors(self):
+        self.assertTrue(backfill.is_rate_limit_error("Error code: 429 - quota"))
+        self.assertTrue(backfill.is_rate_limit_error("summary: RateLimitError('slow down')"))
+        self.assertTrue(backfill.is_rate_limit_error("Too Many Requests"))
+        self.assertTrue(backfill.is_rate_limit_error("rate limit exceeded"))
+
+    def test_ignores_other_errors(self):
+        self.assertFalse(backfill.is_rate_limit_error("parse: 파일 없음"))
+        self.assertFalse(backfill.is_rate_limit_error(""))
+        self.assertFalse(backfill.is_rate_limit_error(None))
 
 
 class DefaultsTest(unittest.TestCase):
@@ -170,6 +198,59 @@ class BackfillRunControlTest(unittest.TestCase):
         logged = m_log.call_args.args[0]
         self.assertTrue(logged["timed_out"])
         self.assertLess(logged["saved"], 6)
+
+    def test_429_only_failures_do_not_fail_the_run(self):
+        bills = [{"bill_id": f"R{i}", "bill_name": f"법안{i}"} for i in range(30)]
+
+        def fake_batch(_status, limit=10):
+            return [bills.pop(0) for _ in range(min(limit, len(bills)))]
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 30, "summarized": 0, "failed": 0}),
+            mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
+            mock.patch(
+                "backfill.process_one",
+                return_value={"ok": False, "stage": "summary",
+                              "error": "Error code: 429 - quota exceeded", "seconds": 0.01, "usage": []},
+            ),
+            mock.patch("backfill.mark_backlog"),
+            mock.patch("backfill.log_run") as m_log,
+        ):
+            code = backfill.run(limit=30, workers=1, max_seconds=60)
+
+        self.assertEqual(code, 0)
+        logged = m_log.call_args.args[0]
+        self.assertEqual(logged["rate_limited"], logged["failed"])
+        self.assertEqual(logged["permanent_failed"], 0)
+
+    def test_permanent_failures_still_fail_the_run(self):
+        bills = [{"bill_id": f"P{i}", "bill_name": f"법안{i}"} for i in range(30)]
+
+        def fake_batch(_status, limit=10):
+            return [bills.pop(0) for _ in range(min(limit, len(bills)))]
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 30, "summarized": 0, "failed": 0}),
+            mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
+            mock.patch(
+                "backfill.process_one",
+                return_value={"ok": False, "stage": "parse", "error": "파일 없음",
+                              "seconds": 0.01, "usage": []},
+            ),
+            mock.patch("backfill.mark_backlog"),
+            mock.patch("backfill.log_run"),
+        ):
+            code = backfill.run(limit=30, workers=1, max_seconds=60)
+
+        self.assertEqual(code, 1)
 
 
 if __name__ == "__main__":
