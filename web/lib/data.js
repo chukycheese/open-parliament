@@ -13,6 +13,7 @@ import { buildFilterOptions } from "./billFilter.mjs";
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
 let __billsCache = null; // 빌드 중에는 같은 JSON을 페이지마다 다시 파싱하지 않는다
+let __billMapCache = null;
 const CACHE_BILLS = process.env.NEXT_PHASE === "phase-production-build";
 
 export function getAllBills() {
@@ -25,8 +26,15 @@ export function getAllBills() {
   return sorted;
 }
 
+export function getBillMap() {
+  if (CACHE_BILLS && __billMapCache) return __billMapCache;
+  const map = new Map(getAllBills().map((bill) => [bill.bill_id, bill]));
+  if (CACHE_BILLS) __billMapCache = map;
+  return map;
+}
+
 export function getBill(id) {
-  return getAllBills().find((bill) => bill.bill_id === id) ?? null;
+  return getBillMap().get(id) ?? null;
 }
 
 export function getMeta(bills) {
@@ -131,4 +139,10 @@ export function getSeminarData() {
 /** 세미나·대표발의 주제 집계 (scripts/build-topics.mjs 산출물). */
 export function getSeminarTopics() {
   return readJson("seminar-topics.json");
+}
+
+/** 의원별 대표발의 bill_id 목록 (export_json.py 산출물). */
+export function getMemberProposalIds(monaCd) {
+  const all = readJson("member-proposals.json");
+  return all?.[monaCd] ?? null;
 }

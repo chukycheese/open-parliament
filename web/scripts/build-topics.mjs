@@ -26,11 +26,13 @@ import {
   taggingCoverage,
   topicLabel,
 } from "../lib/topicTags.mjs";
+import { selectTopicBills } from "../lib/memberBills.mjs";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const OUT_FILE = path.join(DATA_DIR, "seminar-topics.json");
 const TOP_HOSTS_PER_TOPIC = 10;
 const RECENT_PER_MEMBER = 8;
+const TOP_BILLS_PER_TOPIC = 3;
 
 function readJson(file, fallback = null) {
   const filePath = path.join(DATA_DIR, file);
@@ -78,10 +80,12 @@ function main() {
     topics: classifyTopics(event.title),
   }));
 
-  // 법안 제목 → 주제 (한 번만 분류해 재사용)
+  // 법안 제목 → 주제 및 메타 Lookup (한 번만 구축해 재사용)
   const billTopics = new Map();
+  const billById = new Map();
   for (const bill of bills) {
     billTopics.set(bill.bill_id, classifyTopics(bill.bill_name));
+    billById.set(bill.bill_id, bill);
   }
 
   const seminarByMember = new Map();
@@ -125,15 +129,25 @@ function main() {
 
   // 의원별 대표발의: bill_proposers 내보내기가 있으면 그것을, 없으면 발의자 문자열 첫 이름으로.
   const proposalByMember = new Map();
+  const recordProposalBill = (bucket, billId, topics) => {
+    bucket.total += 1;
+    addTopics(bucket.by_topic, topics);
+    const bill = billById.get(billId);
+    if (!bill) return;
+    for (const topicId of topics) {
+      if (!bucket.billsByTopic.has(topicId)) bucket.billsByTopic.set(topicId, []);
+      bucket.billsByTopic.get(topicId).push(bill);
+    }
+  };
+
   if (proposals) {
     for (const [id, billIds] of Object.entries(proposals)) {
       if (!memberById.has(id)) continue;
-      const bucket = { total: 0, by_topic: emptyTopicCounts() };
+      const bucket = { total: 0, by_topic: emptyTopicCounts(), billsByTopic: new Map() };
       for (const billId of billIds) {
         const topics = billTopics.get(billId);
         if (!topics) continue;
-        bucket.total += 1;
-        addTopics(bucket.by_topic, topics);
+        recordProposalBill(bucket, billId, topics);
       }
       proposalByMember.set(id, bucket);
     }
@@ -149,12 +163,20 @@ function main() {
       const id = match ? idsByUniqueName.get(match[1])?.[0] : null;
       if (!id) continue;
       if (!proposalByMember.has(id)) {
-        proposalByMember.set(id, { total: 0, by_topic: emptyTopicCounts() });
+        proposalByMember.set(id, { total: 0, by_topic: emptyTopicCounts(), billsByTopic: new Map() });
       }
       const bucket = proposalByMember.get(id);
-      bucket.total += 1;
-      addTopics(bucket.by_topic, billTopics.get(bill.bill_id) ?? [OTHER_TOPIC.id]);
+      recordProposalBill(bucket, bill.bill_id, billTopics.get(bill.bill_id) ?? [OTHER_TOPIC.id]);
     }
+  }
+
+  for (const bucket of proposalByMember.values()) {
+    const topBillsByTopic = {};
+    for (const [topicId, list] of bucket.billsByTopic.entries()) {
+      topBillsByTopic[topicId] = selectTopicBills(list, TOP_BILLS_PER_TOPIC).map((b) => b.bill_id);
+    }
+    bucket.top_bills_by_topic = topBillsByTopic;
+    delete bucket.billsByTopic;
   }
 
   const memberStats = {};
@@ -162,7 +184,11 @@ function main() {
   const speechByMember = speechStats?.members ?? {};
   for (const id of memberById.keys()) {
     const seminars = seminarByMember.get(id) ?? { total: 0, by_topic: emptyTopicCounts() };
-    const memberProposals = proposalByMember.get(id) ?? { total: 0, by_topic: emptyTopicCounts() };
+    const memberProposals = proposalByMember.get(id) ?? {
+      total: 0,
+      by_topic: emptyTopicCounts(),
+      top_bills_by_topic: {},
+    };
     memberStats[id] = {
       name: memberById.get(id).name,
       party: memberById.get(id).party,

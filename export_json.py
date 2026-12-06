@@ -38,6 +38,12 @@ RESULTS = ("찬성", "반대", "기권", "불참")
 # 표결 '의사 표시'로 집계하는 값 (불참은 참여로 보지 않는다)
 CAST_RESULTS = ("찬성", "반대", "기권")
 TOP_PARTNERS = 10  # 의원 상세에 노출할 공동발의 파트너 수(전체 상위·교차정당 상위 각각)
+KEY_PROPOSAL_PRIORITY = {
+    "원안가결": 0,
+    "수정가결": 0,
+    "대안반영폐기": 1,
+    "수정안반영폐기": 1,
+}
 # analyzed_bills에 없거나 비어 있는 처리결과 메타데이터 (이슈 #2 — /stats 집계용)
 PROC_FIELDS = (
     "proc_result", "proc_dt", "committee", "cmt_proc_result", "cmt_proc_dt",
@@ -339,6 +345,67 @@ def _attendance_for(attendance, mona_cd):
     return {"plenary": plenary, "committee": committee}
 
 
+def select_member_proposals(rows, recent_limit=8, key_limit=5):
+    """의원별 최근 대표발의와 주요 통과·대안반영 법안을 추린다.
+
+    반환: (recent_by_member, key_by_member, outcome_counts)
+    - recent_by_member: 발의일 내림차순 상위 recent_limit건
+    - key_by_member: 가결(원안·수정가결) 우선, 다음 대안반영 순으로 최대 key_limit건
+    - outcome_counts: {mona_cd: {"passed": int, "alternative": int}} (전체 대표발의 기준)
+    """
+    by_member = defaultdict(list)
+    for raw in rows:
+        r = dict(raw)
+        mona_cd = r.get("mona_cd")
+        if not mona_cd:
+            continue
+        by_member[mona_cd].append({
+            "bill_id": r.get("bill_id"),
+            "bill_name": r.get("bill_name") or "",
+            "propose_dt": _text(r.get("propose_dt")) or "",
+            "proc_result": _text(r.get("proc_result")),
+            "proc_dt": _text(r.get("proc_dt")),
+            "detail_link": _text(r.get("detail_link")),
+            "one_line_summary": _text(r.get("one_line_summary")),
+        })
+
+    recent_by_member = {}
+    key_by_member = {}
+    outcome_counts = {}
+
+    for mona_cd, items in by_member.items():
+        recent_sorted = sorted(
+            items,
+            key=lambda x: (x["propose_dt"], x["bill_id"] or ""),
+            reverse=True,
+        )
+        recent_by_member[mona_cd] = recent_sorted[:max(0, recent_limit)]
+
+        passed_count = 0
+        alt_count = 0
+        key_candidates = []
+        for item in items:
+            normalized = "".join((item["proc_result"] or "").split())
+            tier = KEY_PROPOSAL_PRIORITY.get(normalized)
+            if tier is None:
+                continue
+            if tier == 0:
+                passed_count += 1
+            else:
+                alt_count += 1
+            sort_date = item["proc_dt"] or item["propose_dt"] or ""
+            key_candidates.append((tier, sort_date, item["propose_dt"], item["bill_id"] or "", item))
+
+        # 같은 우선순위 내에서는 최신 처리일·발의일 순, 그다음 가결(0) → 대안반영(1) 순
+        key_candidates.sort(key=lambda c: (c[1], c[2], c[3]), reverse=True)
+        key_candidates.sort(key=lambda c: c[0])
+
+        key_by_member[mona_cd] = [c[4] for c in key_candidates[:max(0, key_limit)]]
+        outcome_counts[mona_cd] = {"passed": passed_count, "alternative": alt_count}
+
+    return recent_by_member, key_by_member, outcome_counts
+
+
 def export_members_and_votes(attendance=None):
     conn = sqlite3.connect(os.path.join(BASE, "bills.db"))
     conn.row_factory = sqlite3.Row
@@ -370,20 +437,34 @@ def export_members_and_votes(attendance=None):
     for r in cur.execute("SELECT mona_cd, role, COUNT(*) AS n FROM bill_proposers GROUP BY 1, 2"):
         proposer_tally[r["mona_cd"]][r["role"]] = r["n"]
 
-    recent_proposals = defaultdict(list)  # mona_cd -> 최근 대표발의 목록
-    for r in cur.execute("""
-        SELECT p.mona_cd AS mona_cd, b.bill_name AS bill_name, b.propose_dt AS propose_dt,
-               b.proc_result AS proc_result
-        FROM bill_proposers p JOIN assembly_bills b ON b.bill_id = p.bill_id
-        WHERE p.role = '대표발의'
-        ORDER BY b.propose_dt DESC
-    """):
-        if len(recent_proposals[r["mona_cd"]]) < 8:
-            recent_proposals[r["mona_cd"]].append({
-                "bill_name": r["bill_name"],
-                "propose_dt": r["propose_dt"],
-                "proc_result": r["proc_result"],
-            })
+    # 의원별 최근 대표발의 + 주요 통과·대안반영 법안 (요약·링크 포함)
+    has_analyzed = cur.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='analyzed_bills'"
+    ).fetchone() is not None
+    if has_analyzed:
+        lead_sql = """
+            SELECT p.mona_cd AS mona_cd, b.bill_id AS bill_id, b.bill_name AS bill_name,
+                   b.propose_dt AS propose_dt, b.proc_result AS proc_result,
+                   b.proc_dt AS proc_dt, b.detail_link AS detail_link,
+                   ab.one_line_summary AS one_line_summary
+            FROM bill_proposers p
+            JOIN assembly_bills b ON b.bill_id = p.bill_id
+            LEFT JOIN analyzed_bills ab ON ab.bill_id = b.bill_id
+            WHERE p.role = '대표발의'
+            ORDER BY b.propose_dt DESC
+        """
+    else:
+        lead_sql = """
+            SELECT p.mona_cd AS mona_cd, b.bill_id AS bill_id, b.bill_name AS bill_name,
+                   b.propose_dt AS propose_dt, b.proc_result AS proc_result,
+                   b.proc_dt AS proc_dt, b.detail_link AS detail_link,
+                   NULL AS one_line_summary
+            FROM bill_proposers p
+            JOIN assembly_bills b ON b.bill_id = p.bill_id
+            WHERE p.role = '대표발의'
+            ORDER BY b.propose_dt DESC
+        """
+    recent_proposals, key_proposals, outcome_counts = select_member_proposals(cur.execute(lead_sql))
 
     # 공동발의 파트너 집계 + 표결 성향 (이슈 #1: 의원 비교·공동발의 관계도)
     partner_counts, proposers_by_bill, bills_by_member = build_partner_counts(conn)
@@ -482,6 +563,7 @@ def export_members_and_votes(attendance=None):
             "vote_total": sum(counts.values()),
             "vote_participation": vote_participation,
             "propose_counts": propose_counts,
+            "proposal_outcomes": outcome_counts.get(mona_cd, {"passed": 0, "alternative": 0}),
             "party_line": line,
             "partner_total": len(partner_counts[mona_cd]),
         }
@@ -491,6 +573,7 @@ def export_members_and_votes(attendance=None):
             "member": summary,
             "votes": hist,
             "proposals": recent_proposals.get(mona_cd, []),
+            "key_proposals": key_proposals.get(mona_cd, []),
             "partners": partners,
         })
 

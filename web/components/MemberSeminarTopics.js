@@ -1,4 +1,7 @@
-import { OTHER_TOPIC, TOPIC_COLORS, TOPIC_ORDER, topicLabel } from "@/lib/topicTags.mjs";
+import { TOPIC_COLORS, topicLabel } from "@/lib/topicTags.mjs";
+import { describeProcStatus } from "@/lib/billStatus.mjs";
+import { formatDate } from "@/lib/format";
+import { rankMemberTopics } from "@/lib/memberBills.mjs";
 import {
   PROPOSAL_SAMPLE_MIN,
   SPEECH_SAMPLE_MIN,
@@ -10,6 +13,120 @@ import {
 } from "@/lib/seminars.mjs";
 
 const DISTRIBUTION_TOPICS = 7;
+
+/**
+ * 의원 대표발의 법안 목록 (내부/원문 링크 + 상태 배지 + 날짜 + 한 줄 요약).
+ */
+export function MemberBillList({
+  bills = [],
+  listClassName = "member-bill-list",
+  itemClassName = "member-bill-item",
+  summaryClassName = "member-bill-summary",
+}) {
+  if (!bills.length) return null;
+  return (
+    <ul className={listClassName}>
+      {bills.map((bill, idx) => {
+        const status = bill.proc_result ? describeProcStatus(bill.proc_result) : null;
+        return (
+          <li key={bill.bill_id || `${bill.bill_name}-${idx}`} className={itemClassName}>
+            <div className="member-bill-head">
+              {bill.href ? (
+                bill.isInternal ? (
+                  <a href={bill.href} className="member-bill-title">
+                    {bill.bill_name}
+                  </a>
+                ) : (
+                  <a
+                    href={bill.href}
+                    className="member-bill-title"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {bill.bill_name} ↗
+                  </a>
+                )
+              ) : (
+                <span className="member-bill-title">{bill.bill_name}</span>
+              )}
+              <span className="member-bill-meta">
+                {status ? (
+                  <span className={`badge vote-badge ${status.tone}`}>{status.label}</span>
+                ) : null}
+                {bill.propose_dt ? (
+                  <span className="subtle">{formatDate(bill.propose_dt)}</span>
+                ) : null}
+              </span>
+            </div>
+            {bill.one_line_summary ? (
+              <p className={summaryClassName}>{bill.one_line_summary}</p>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * 의원 상세 상단 「주요 활동 주제」 — 상위 3개 활동 주제 배지와 3축 요약.
+ * 점수·평가어 없이 건수와 팩트 문구만 보여 준다.
+ */
+export function MemberTopicSummary({ memberId, stats }) {
+  const data = stats?.members?.[memberId];
+  if (!data) return null;
+
+  const { topTopics } = rankMemberTopics(data, { limit: DISTRIBUTION_TOPICS, topLimit: 3 });
+  if (topTopics.length === 0) return null;
+
+  const proposalTotal = data.proposals?.total ?? 0;
+  const summary = profileSummary({
+    proposals: data.proposals?.by_topic,
+    seminars: data.seminars,
+    speeches: data.speeches,
+    proposalTotal,
+  });
+
+  return (
+    <section
+      className="section member-topic-overview"
+      aria-labelledby="member-topic-overview-heading"
+    >
+      <div className="member-topic-overview-head">
+        <h2 id="member-topic-overview-heading">주요 활동 주제</h2>
+        <a className="member-topic-jump" href="#member-topics">
+          3축 분포 자세히 보기 ↓
+        </a>
+      </div>
+
+      <ul className="member-top-topics">
+        {topTopics.map((row) => {
+          const parts = [];
+          if (row.proposalCount > 0) parts.push(`발의 ${row.proposalCount}`);
+          if (row.seminarCount > 0) parts.push(`세미나 ${row.seminarCount}`);
+          if (row.speechCount > 0) parts.push(`발언 ${row.speechCount}`);
+          return (
+            <li key={row.id} className="member-top-topic-chip">
+              <span
+                className="topic-dot"
+                style={{ background: TOPIC_COLORS[row.id] }}
+                aria-hidden="true"
+              />
+              <strong>{topicLabel(row.id)}</strong>
+              {parts.length > 0 ? (
+                <span className="subtle">· {parts.join(" · ")}</span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+
+      {summary.kind !== "small-sample" ? (
+        <p className="profile-summary">{summary.text}</p>
+      ) : null}
+    </section>
+  );
+}
 
 /**
  * 「주최 세미나와 입법」 — 주제별로 세미나 건수와 대표발의 건수를 나란히 둔다.
@@ -136,7 +253,7 @@ export function MemberSeminarSection({ memberId, stats }) {
  * 같은 주제 순서·색으로 나란히 둔다. 평가어 없이 건수와 비율만.
  * 표본이 작은 축은 비율 대신 건수로 보여 준다.
  */
-export function MemberTopicProfile({ memberId, stats }) {
+export function MemberTopicProfile({ memberId, stats, topicBills = {} }) {
   const data = stats?.members?.[memberId];
   if (!data) return null;
 
@@ -152,36 +269,11 @@ export function MemberTopicProfile({ memberId, stats }) {
   const summary = profileSummary({
     proposals: data.proposals?.by_topic,
     seminars: data.seminars,
+    speeches: speech,
     proposalTotal,
   });
 
-  // 세 축의 비중을 각각 0~100%로 정규화해 더한 값으로 순서를 정한다.
-  // 축마다 단위(건수·글자 수)가 달라 원값을 더하면 발언이 다른 축을 압도한다.
-  const topicIds = new Set([
-    ...Object.keys(data.proposals?.by_topic ?? {}),
-    ...Object.keys(data.seminars?.by_topic ?? {}),
-    ...Object.keys(speech?.by_topic ?? {}),
-  ]);
-  const rows = TOPIC_ORDER.filter((id) => topicIds.has(id))
-    .map((id) => ({
-      id,
-      proposalCount: data.proposals?.by_topic?.[id] ?? 0,
-      seminarCount: data.seminars?.by_topic?.[id] ?? 0,
-      speechCount: speech?.by_topic?.[id]?.n ?? 0,
-      speechCharCount: speech?.by_topic?.[id]?.chars ?? 0,
-    }))
-    .map((row) => ({
-      ...row,
-      score:
-        (share(row.proposalCount, proposalTotal) ?? 0) +
-        (share(row.seminarCount, seminarTotal) ?? 0) +
-        (share(row.speechCharCount, speechChars) ?? 0),
-    }))
-    .filter((row) => row.proposalCount + row.seminarCount + row.speechCount > 0)
-    .sort((a, b) => b.score - a.score || TOPIC_ORDER.indexOf(a.id) - TOPIC_ORDER.indexOf(b.id));
-
-  const main = rows.filter((row) => row.id !== OTHER_TOPIC.id).slice(0, DISTRIBUTION_TOPICS);
-  const rest = rows.filter((row) => !main.some((item) => item.id === row.id));
+  const { main, rest } = rankMemberTopics(data, { limit: DISTRIBUTION_TOPICS });
   const speechWindow = stats?.speech_window;
 
   return (
@@ -244,6 +336,7 @@ export function MemberTopicProfile({ memberId, stats }) {
           <ProfileTopicRow
             key={row.id}
             row={row}
+            bills={topicBills[row.id] ?? []}
             proposalTotal={proposalTotal}
             seminarTotal={seminarTotal}
             speechChars={speechChars}
@@ -262,6 +355,7 @@ export function MemberTopicProfile({ memberId, stats }) {
               <ProfileTopicRow
                 key={row.id}
                 row={row}
+                bills={topicBills[row.id] ?? []}
                 proposalTotal={proposalTotal}
                 seminarTotal={seminarTotal}
                 speechChars={speechChars}
@@ -295,6 +389,7 @@ export function MemberTopicProfile({ memberId, stats }) {
 
 function ProfileTopicRow({
   row,
+  bills = [],
   proposalTotal,
   seminarTotal,
   speechChars,
@@ -308,70 +403,83 @@ function ProfileTopicRow({
   const speechShare = share(row.speechCharCount, speechChars);
 
   return (
-    <div className="profile-topic-row">
-      <div className="profile-topic-label">
-        <span className="topic-dot" style={{ background: color }} aria-hidden="true" />
-        {topicLabel(row.id)}
-      </div>
-      <div className="profile-bars">
-        <div className="profile-bar-row">
-          <div className="bar-track">
-            <div
-              className="bar-fill"
-              style={{
-                width: `${proposalTotal ? Math.max((row.proposalCount / proposalTotal) * 100, row.proposalCount ? 2 : 0) : 0}%`,
-                background: color,
-                opacity: 0.95,
-              }}
-            />
-          </div>
-          <span className="profile-bar-value">
-            {row.proposalCount}건
-            {!thinProposals && proposalShare !== null && row.proposalCount > 0
-              ? ` (${proposalShare}%)`
-              : ""}
-          </span>
+    <div className="profile-topic-item">
+      <div className="profile-topic-row">
+        <div className="profile-topic-label">
+          <span className="topic-dot" style={{ background: color }} aria-hidden="true" />
+          {topicLabel(row.id)}
         </div>
-        <div className="profile-bar-row">
-          <div className="bar-track">
-            <div
-              className="bar-fill bar-fill-seminar"
-              style={{
-                width: `${seminarTotal ? Math.max((row.seminarCount / seminarTotal) * 100, row.seminarCount ? 2 : 0) : 0}%`,
-                background: color,
-                opacity: 0.55,
-              }}
-            />
-          </div>
-          <span className="profile-bar-value">
-            {row.seminarCount}건
-            {seminarTotal && row.seminarCount > 0 ? ` (${seminarShare}%)` : ""}
-          </span>
-        </div>
-        {hasSpeech ? (
+        <div className="profile-bars">
           <div className="profile-bar-row">
             <div className="bar-track">
               <div
-                className="bar-fill bar-fill-speech"
+                className="bar-fill"
                 style={{
-                  width: `${speechChars ? Math.max((row.speechCharCount / speechChars) * 100, row.speechCharCount ? 2 : 0) : 0}%`,
+                  width: `${proposalTotal ? Math.max((row.proposalCount / proposalTotal) * 100, row.proposalCount ? 2 : 0) : 0}%`,
                   background: color,
-                  opacity: 0.3,
+                  opacity: 0.95,
                 }}
               />
             </div>
-            <span
-              className="profile-bar-value"
-              title={`${row.speechCharCount.toLocaleString()}자`}
-            >
-              {row.speechCount}건
-              {!thinSpeeches && speechShare !== null && row.speechCount > 0
-                ? ` (${speechShare}%)`
+            <span className="profile-bar-value">
+              {row.proposalCount}건
+              {!thinProposals && proposalShare !== null && row.proposalCount > 0
+                ? ` (${proposalShare}%)`
                 : ""}
             </span>
           </div>
-        ) : null}
+          <div className="profile-bar-row">
+            <div className="bar-track">
+              <div
+                className="bar-fill bar-fill-seminar"
+                style={{
+                  width: `${seminarTotal ? Math.max((row.seminarCount / seminarTotal) * 100, row.seminarCount ? 2 : 0) : 0}%`,
+                  background: color,
+                  opacity: 0.55,
+                }}
+              />
+            </div>
+            <span className="profile-bar-value">
+              {row.seminarCount}건
+              {seminarTotal && row.seminarCount > 0 ? ` (${seminarShare}%)` : ""}
+            </span>
+          </div>
+          {hasSpeech ? (
+            <div className="profile-bar-row">
+              <div className="bar-track">
+                <div
+                  className="bar-fill bar-fill-speech"
+                  style={{
+                    width: `${speechChars ? Math.max((row.speechCharCount / speechChars) * 100, row.speechCharCount ? 2 : 0) : 0}%`,
+                    background: color,
+                    opacity: 0.3,
+                  }}
+                />
+              </div>
+              <span
+                className="profile-bar-value"
+                title={`${row.speechCharCount.toLocaleString()}자`}
+              >
+                {row.speechCount}건
+                {!thinSpeeches && speechShare !== null && row.speechCount > 0
+                  ? ` (${speechShare}%)`
+                  : ""}
+              </span>
+            </div>
+          ) : null}
+        </div>
       </div>
+      {bills.length > 0 ? (
+        <details className="profile-topic-bills">
+          <summary>대표 법안 {bills.length}건 보기</summary>
+          <MemberBillList
+            bills={bills}
+            listClassName="topic-bill-list"
+            itemClassName="topic-bill-item"
+            summaryClassName="topic-bill-summary"
+          />
+        </details>
+      ) : null}
     </div>
   );
 }
