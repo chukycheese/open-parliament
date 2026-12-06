@@ -115,27 +115,77 @@ def get_former_members(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
             break
         page += 1
 
-    # PROFILE_SJ 예: "제22대 더불어민주당 충남 아산시을" → 정당·지역구 추출
     PARTY_KEYWORDS = (
         "더불어민주당", "더불어민주연합", "국민의힘", "국민의미래", "조국혁신당",
         "개혁신당", "진보당", "기본소득당", "사회민주당", "무소속",
     )
-    former = []
-    for r in rows_all:
-        sj = r.get("PROFILE_SJ") or ""
-        poly = next((p for p in PARTY_KEYWORDS if p in sj), "무소속")
-        region = sj.replace("제22대", "").replace(poly, "").strip() or "비례대표"
-        former.append({
-            "mona_cd": r["MONA_CD"],
-            "hg_nm": r.get("HG_NM"),
-            "poly_nm": poly,
-            "orig_nm": region,
-            "elect_gbn_nm": "비례대표" if "비례대표" in sj else "지역구",
-            "units": r.get("PROFILE_UNIT_NM") or "제22대",
-            "status": "이탈",
-            "active_period": r.get("FRTO_DATE"),
-        })
-    return former
+
+
+_FORMER_PARTY_KEYWORDS = (
+    "더불어민주당", "더불어민주연합", "국민의힘", "국민의미래", "조국혁신당",
+    "개혁신당", "진보당", "기본소득당", "사회민주당", "무소속",
+)
+
+
+def parse_former_member_row(
+    row: Dict[str, Any],
+    latest_vote_parties: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """역대 국회의원 의원이력 1행을 의원 스키마로 변환한다.
+
+    PROFILE_SJ("제22대 더불어민주연합 비례대표")에서 원문 정당 문자열을 먼저
+    제거해 지역구(`orig_nm`)를 추출한 뒤, 실제 22대 표결 이력 정당이나
+    본정당 정규화(`국민의미래`→`국민의힘`, `더불어민주연합`→`더불어민주당`)를 적용한다.
+    """
+    from db import normalize_party
+
+    sj = row.get("PROFILE_SJ") or ""
+    raw_party = next((p for p in _FORMER_PARTY_KEYWORDS if p in sj), "무소속")
+    region = sj.replace("제22대", "").replace(raw_party, "").strip() or "비례대표"
+    mona_cd = row["MONA_CD"]
+    resolved_party = (latest_vote_parties or {}).get(mona_cd) or normalize_party(raw_party)
+    return {
+        "mona_cd": mona_cd,
+        "hg_nm": row.get("HG_NM"),
+        "poly_nm": resolved_party,
+        "orig_nm": region,
+        "elect_gbn_nm": "비례대표" if "비례대표" in sj else "지역구",
+        "units": row.get("PROFILE_UNIT_NM") or "제22대",
+        "status": "이탈",
+        "active_period": row.get("FRTO_DATE"),
+    }
+
+
+def get_former_members_from_rows(
+    rows_all: List[Dict[str, Any]],
+    latest_vote_parties: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    return [parse_former_member_row(r, latest_vote_parties=latest_vote_parties) for r in rows_all]
+
+
+def get_former_members(
+    api_key: Optional[str] = None,
+    latest_vote_parties: Optional[Dict[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    """22대에서 이탈한 의원(사퇴·제명·상실·승계 후보 등)의 이력을 조회합니다.
+
+    '역대 국회의원 의원이력' API는 재직자를 제외하고 반환하므로, 현역 목록과 합치면
+    22대에서 한 번이라도 의원이었던 사람 전원이 됩니다.
+    """
+    rows_all: List[Dict[str, Any]] = []
+    page = 1
+    while True:
+        rows = _get_rows(
+            FORMER_SERVICE,
+            {"pIndex": page, "pSize": 100, "PROFILE_UNIT_CD": UNIT_CD_22},
+            api_key,
+        )
+        rows_all += rows
+        if len(rows) < 100:
+            break
+        page += 1
+
+    return get_former_members_from_rows(rows_all, latest_vote_parties=latest_vote_parties)
 
 
 def get_departed_photo_extras(api_key: Optional[str] = None) -> Dict[str, Dict[str, str]]:
@@ -321,7 +371,7 @@ def run_full_collection() -> Dict[str, int]:
     """
     from collections import Counter
 
-    from db import get_collected_vote_ids, init_vote_tables, save_members, save_vote
+    from db import get_collected_vote_ids, get_latest_vote_parties, init_vote_tables, save_members, save_vote
 
     init_vote_tables()
 
@@ -329,7 +379,8 @@ def run_full_collection() -> Dict[str, int]:
     save_members(members)
     print(f"의원 {len(members)}명 조회 -> 저장", flush=True)
 
-    former = get_former_members()
+    latest_vote_parties = get_latest_vote_parties()
+    former = get_former_members(latest_vote_parties=latest_vote_parties)
     departed_extras = get_departed_photo_extras()
     for m in former:
         m.update(departed_extras.get(m["mona_cd"], {}))

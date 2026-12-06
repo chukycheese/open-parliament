@@ -27,7 +27,7 @@ from typing import Any, Dict
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from db import init_vote_tables  # noqa: E402
+from db import init_vote_tables, normalize_party  # noqa: E402
 from db_duckdb import get_all_bills as get_all_bills_duck  # noqa: E402
 from seminar_hosts import build_name_index, looks_like_member_name, match_members  # noqa: E402
 
@@ -149,7 +149,7 @@ def _proposer_party_by_bill():
             "JOIN members m ON m.mona_cd = p.mona_cd "
             "WHERE p.role = '대표발의'"
         ):
-            party = _text(r["poly_nm"])
+            party = normalize_party(_text(r["poly_nm"]))
             if party:
                 parties[r["bill_id"]] = party
         conn.close()
@@ -247,7 +247,7 @@ def build_party_majority(conn):
     tally = defaultdict(lambda: defaultdict(Counter))
     for r in conn.execute("SELECT bill_id, poly_nm, result_vote FROM member_votes"):
         if r["result_vote"] in CAST_RESULTS:
-            tally[r["bill_id"]][r["poly_nm"]][r["result_vote"]] += 1
+            tally[r["bill_id"]][normalize_party(r["poly_nm"])][r["result_vote"]] += 1
     majority = {}
     for bill_id, parties in tally.items():
         row = {}
@@ -271,7 +271,7 @@ def build_party_line_stats(conn, majority):
     for r in conn.execute("SELECT bill_id, mona_cd, poly_nm, result_vote FROM member_votes"):
         if r["result_vote"] not in CAST_RESULTS:
             continue
-        decided = majority.get(r["bill_id"], {}).get(r["poly_nm"])
+        decided = majority.get(r["bill_id"], {}).get(normalize_party(r["poly_nm"]))
         if not decided:
             continue
         entry = stats[r["mona_cd"]]
@@ -414,6 +414,7 @@ def export_members_and_votes(attendance=None):
     members = [dict(r) for r in cur.execute("SELECT * FROM members ORDER BY hg_nm")]
     public_dir = os.path.join(DATA_DIR, "..", "public", "members")
     for m in members:
+        m["poly_nm"] = normalize_party(m.get("poly_nm"))
         url = m.get("photo_url") or ""
         if url:
             ext = os.path.splitext(url)[1].lower() or ".jpg"
@@ -615,7 +616,8 @@ def export_members_and_votes(attendance=None):
 
     for v in votes:
         roster = [
-            {"mona_cd": r["mona_cd"], "hg_nm": r["hg_nm"], "poly_nm": r["poly_nm"],
+            {"mona_cd": r["mona_cd"], "hg_nm": r["hg_nm"],
+             "poly_nm": normalize_party(r["poly_nm"]),
              "result_vote": r["result_vote"]}
             for r in cur.execute(
                 "SELECT mv.mona_cd, mv.hg_nm, mv.poly_nm, mv.result_vote "
@@ -743,6 +745,7 @@ def export_attendance():
 
     by_name: Dict[str, list] = {}
     for m in member_rows:
+        m["poly_nm"] = normalize_party(m.get("poly_nm"))
         name = (m.get("hg_nm") or "").strip()
         if name:
             by_name.setdefault(name, []).append(m)
@@ -754,8 +757,9 @@ def export_attendance():
             return None, False
         if len(candidates) == 1:
             return candidates[0], False
-        if party:
-            matched = [c for c in candidates if (c.get("poly_nm") or "") == party]
+        normalized_party = normalize_party(party) or ""
+        if normalized_party:
+            matched = [c for c in candidates if (c.get("poly_nm") or "") == normalized_party]
             if len(matched) == 1:
                 return matched[0], False
         return None, True
