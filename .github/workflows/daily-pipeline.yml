@@ -72,10 +72,36 @@ jobs:
           web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite, starting fresh"; }
 
       - name: Collect (dlt -> DuckDB)
+        env:
+          SKIP_VOTE_COLLECT: "1"
+          SKIP_SESSION_COLLECT: "1"
+          SKIP_SEMINAR_COLLECT: "1"
+          SKIP_ATTENDANCE_COLLECT: "1"
+          SKIP_SPEECH_COLLECT: "1"
         run: uv run python dlt_collect.py
 
       - name: Sync DuckDB -> SQLite
         run: uv run python sync_duckdb_to_sqlite.py
+
+      - name: Collect votes (plenary)
+        continue-on-error: true
+        run: uv run python fetch_votes.py all
+
+      - name: Collect sessions & schedule
+        continue-on-error: true
+        run: uv run python fetch_sessions.py
+
+      - name: Collect seminars & forums
+        continue-on-error: true
+        run: uv run python fetch_seminars.py
+
+      - name: Collect attendance (plenary/committee)
+        continue-on-error: true
+        run: uv run python fetch_attendance.py
+
+      - name: Collect speeches (minutes)
+        continue-on-error: true
+        run: uv run python fetch_speeches.py
 
       - name: Backfill (summarize pending)
         id: backfill
