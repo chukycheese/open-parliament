@@ -63,5 +63,60 @@ class PruneStaleVoteRostersTest(unittest.TestCase):
             self.assertEqual(removed, 0)
 
 
+class SelectMemberProposalsTest(unittest.TestCase):
+    def _row(
+        self,
+        bill_id,
+        propose_dt,
+        proc_result=None,
+        proc_dt=None,
+        one_line_summary="한 줄 요약",
+        mona_cd="M001",
+    ):
+        return {
+            "mona_cd": mona_cd,
+            "bill_id": bill_id,
+            "bill_name": f"법안 {bill_id}",
+            "propose_dt": propose_dt,
+            "proc_result": proc_result,
+            "proc_dt": proc_dt,
+            "detail_link": f"https://likms.assembly.go.kr/bill/billDetail.do?billId={bill_id}",
+            "one_line_summary": one_line_summary,
+        }
+
+    def test_prioritizes_passed_then_alternative_and_caps_lists(self):
+        rows = [
+            self._row("P1", "2026-01-01", "대안반영폐기", "2026-06-01"),
+            self._row("P2", "2026-02-01", "원안가결", "2026-03-01"),
+            self._row("P3", "2026-02-15", "수정가결", "2026-05-01"),
+            self._row("P4", "2026-03-01", "수정안반영폐기", "2026-07-01"),
+            self._row("P5", "2026-04-01", "대안반영폐기", "2026-08-01"),
+            self._row("P6", "2026-05-01", "대안반영폐기", "2026-09-01"),
+            self._row("P7", "2026-10-01", None, None),
+            self._row("P8", "2026-11-01", "철회", "2026-11-15"),
+            self._row("P9", "2026-12-01", "폐기", "2026-12-05"),
+        ]
+        recent, key, outcomes = export_json.select_member_proposals(rows, recent_limit=8, key_limit=5)
+
+        self.assertEqual(len(recent["M001"]), 8)
+        self.assertEqual(recent["M001"][0]["bill_id"], "P9")
+        self.assertEqual(recent["M001"][0]["one_line_summary"], "한 줄 요약")
+
+        self.assertEqual(
+            [item["bill_id"] for item in key["M001"]],
+            ["P3", "P2", "P6", "P5", "P4"],
+        )
+        self.assertEqual(outcomes["M001"], {"passed": 2, "alternative": 4})
+
+    def test_handles_whitespace_and_empty_summary(self):
+        rows = [
+            self._row("A1", "2026-05-01", "수정 가결", None, one_line_summary="  "),
+        ]
+        recent, key, outcomes = export_json.select_member_proposals(rows)
+        self.assertEqual(key["M001"][0]["bill_id"], "A1")
+        self.assertIsNone(recent["M001"][0]["one_line_summary"])
+        self.assertEqual(outcomes["M001"], {"passed": 1, "alternative": 0})
+
+
 if __name__ == "__main__":
     unittest.main()

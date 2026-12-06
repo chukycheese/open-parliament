@@ -2,9 +2,27 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
 import MemberPartners from "@/components/MemberPartners";
-import { MemberSeminarSection, MemberTopicProfile } from "@/components/MemberSeminarTopics";
-import { getAllMembers, getMember, getSeminarTopics, staticParamsOrFallback } from "@/lib/data";
+import {
+  MemberBillList,
+  MemberSeminarSection,
+  MemberTopicProfile,
+  MemberTopicSummary,
+} from "@/components/MemberSeminarTopics";
+import {
+  getAllMembers,
+  getBillMap,
+  getMember,
+  getMemberProposalIds,
+  getSeminarTopics,
+  getStaticBillIds,
+  staticParamsOrFallback,
+} from "@/lib/data";
 import { formatDate, normalizeDateText } from "@/lib/format";
+import {
+  countProposalOutcomes,
+  enrichMemberProposal,
+  selectKeyProposals,
+} from "@/lib/memberBills.mjs";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
@@ -78,6 +96,43 @@ export default async function MemberPage({ params }) {
   const { member, votes, proposals = [], partners = [] } = data;
   const trials = getTrialsByMemberName(member.hg_nm);
   const seminarStats = getSeminarTopics();
+  const billMap = getBillMap();
+  const staticBillIds = getStaticBillIds();
+
+  const enrichedRecent = proposals
+    .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .filter(Boolean);
+
+  const needsProposalFallback =
+    member.proposal_outcomes === undefined || data.key_proposals === undefined;
+  const fallbackIds = needsProposalFallback ? getMemberProposalIds(member.mona_cd) : null;
+  const fallbackBills = fallbackIds
+    ? fallbackIds.map((bid) => billMap.get(bid)).filter(Boolean)
+    : null;
+
+  const keyProposals = (
+    data.key_proposals !== undefined
+      ? data.key_proposals
+      : selectKeyProposals(fallbackBills ?? proposals, 5)
+  )
+    .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .filter(Boolean);
+
+  const outcomeCounts =
+    member.proposal_outcomes ?? countProposalOutcomes(fallbackBills ?? proposals);
+
+  const rawTopicBills = seminarStats?.members?.[member.mona_cd]?.proposals?.top_bills_by_topic ?? {};
+  const topicBills = Object.fromEntries(
+    Object.entries(rawTopicBills).map(([topicId, billIds]) => [
+      topicId,
+      (billIds ?? [])
+        .map((bid) => billMap.get(bid))
+        .filter(Boolean)
+        .map((b) => enrichMemberProposal(b, billMap, staticBillIds))
+        .filter(Boolean),
+    ]),
+  );
+
   const counts = member.vote_counts;
   const recent = votes.slice(0, RECENT_LIMIT);
   const proposeCounts = member.propose_counts ?? { 대표발의: 0, 공동발의: 0 };
@@ -159,6 +214,8 @@ export default async function MemberPage({ params }) {
           </header>
 
           <div className="article-body">
+            <MemberTopicSummary memberId={member.mona_cd} stats={seminarStats} />
+
             <section className="section">
               <h2>소속 위원회</h2>
               <p>{member.cmits || "정보 없음"}</p>
@@ -209,22 +266,31 @@ export default async function MemberPage({ params }) {
                 <span className="vote-chip">
                   공동발의 {proposeCounts["공동발의"] ?? 0}건
                 </span>
+                {outcomeCounts.passed > 0 ? (
+                  <span className="vote-chip vote-yes">
+                    가결 {outcomeCounts.passed}건
+                  </span>
+                ) : null}
+                {outcomeCounts.alternative > 0 ? (
+                  <span className="vote-chip">
+                    대안반영 {outcomeCounts.alternative}건
+                  </span>
+                ) : null}
               </div>
-              {proposals.length ? (
+              {keyProposals.length ? (
+                <>
+                  <h3 className="block-title">주요 통과·대안반영 법안</h3>
+                  <MemberBillList bills={keyProposals} />
+                  <p className="subtle">
+                    대표발의 중 본회의 가결(원안·수정가결) 법안을 우선하고, 다음으로
+                    위원회 대안·수정안 반영 법안을 최신순으로 최대 5건 표시합니다.
+                  </p>
+                </>
+              ) : null}
+              {enrichedRecent.length ? (
                 <>
                   <h3 className="block-title">최근 대표발의</h3>
-                  <ul className="bullets">
-                    {proposals.map((p, i) => (
-                      <li key={`${p.bill_name}-${i}`}>
-                        {p.bill_name}
-                        <span className="subtle">
-                          {" "}
-                          · {formatDate(p.propose_dt)}
-                          {p.proc_result ? ` · ${p.proc_result}` : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <MemberBillList bills={enrichedRecent} />
                   <p className="subtle">
                     제22대 전체 발의법률안 기준 최근 8건입니다. 전체 목록은{" "}
                     <a
@@ -244,7 +310,11 @@ export default async function MemberPage({ params }) {
 
             <MemberSeminarSection memberId={member.mona_cd} stats={seminarStats} />
 
-            <MemberTopicProfile memberId={member.mona_cd} stats={seminarStats} />
+            <MemberTopicProfile
+              memberId={member.mona_cd}
+              stats={seminarStats}
+              topicBills={topicBills}
+            />
 
             <section className="section" id="partners">
               <h2>자주 함께 발의한 의원</h2>

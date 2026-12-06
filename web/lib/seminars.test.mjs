@@ -128,6 +128,55 @@ test("비교 요약은 건수만 말한다 (평가어 없음)", () => {
   }
 });
 
+test("발언 축 표본이 충분하면 3축 통합 요약에 발언 최다 주제를 함께 쓴다", () => {
+  const summary = profileSummary({
+    proposals: { health: 7, labor: 2 },
+    seminars: { total: 3, by_topic: { labor: 2, health: 1 } },
+    speeches: {
+      tagged: 12,
+      by_topic: {
+        labor: { n: 8, chars: 4200 },
+        health: { n: 4, chars: 1500 },
+      },
+    },
+    proposalTotal: 9,
+  });
+  assert.equal(summary.kind, "summary");
+  assert.match(summary.text, /대표발의는 「의료·보건」 7건/);
+  assert.match(summary.text, /주최 세미나는 「노동」 2건/);
+  assert.match(summary.text, /회의록 발언은 「노동」 8건/);
+  for (const banned of ["관심", "역량", "성실", "우수", "미흡"]) {
+    assert.ok(!summary.text.includes(banned), banned);
+  }
+
+  const noSem = profileSummary({
+    proposals: { health: 9 },
+    seminars: { total: 0, by_topic: {} },
+    speeches: {
+      tagged: 10,
+      by_topic: { "ai-digital": { n: 6, chars: 2000 } },
+    },
+    proposalTotal: 9,
+  });
+  assert.equal(noSem.kind, "no-seminar");
+  assert.match(noSem.text, /회의록 발언은 「AI·디지털」 6건/);
+  assert.match(noSem.text, /주최 세미나는 수집 기간에 없습니다/);
+});
+
+test("발언 축 표본이 부족하면 2축 요약만 유지한다", () => {
+  const summary = profileSummary({
+    proposals: { health: 7 },
+    seminars: { total: 2, by_topic: { labor: 2 } },
+    speeches: {
+      tagged: 5,
+      by_topic: { "ai-digital": { n: 5, chars: 3000 } },
+    },
+    proposalTotal: 7,
+  });
+  assert.equal(summary.kind, "summary");
+  assert.ok(!summary.text.includes("회의록 발언은"));
+});
+
 test("비율 계산", () => {
   assert.equal(share(1, 3), 33.3);
   assert.equal(share(0, 0), null);

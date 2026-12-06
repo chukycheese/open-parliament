@@ -5,7 +5,7 @@
  * - 주제 분류는 topicTags.mjs 하나만 쓴다 (세미나 제목·법안 제목 동일 기준).
  * - 점수·평가 없이 건수만 다룬다.
  */
-import { classifyTopics, TOPIC_ORDER, OTHER_TOPIC, topicLabel } from "./topicTags.mjs";
+import { classifyTopics, TOPICS, TOPIC_ORDER, OTHER_TOPIC, topicLabel } from "./topicTags.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
@@ -136,25 +136,64 @@ export const PROPOSAL_SAMPLE_MIN = 5;
  */
 export const SPEECH_SAMPLE_MIN = 10;
 
+/** 발언 축 최다 주제 하나(글자 수 우선, 동률이면 건수·TOPICS 순서). 미분류(other)는 다른 주제가 없을 때만. */
+export function dominantSpeechTopic(speeches) {
+  const byTopic = speeches?.by_topic;
+  if (!byTopic) return null;
+  let best = null;
+  for (const topic of TOPICS) {
+    const entry = byTopic[topic.id];
+    const chars = entry?.chars ?? 0;
+    const n = entry?.n ?? 0;
+    if (chars <= 0 && n <= 0) continue;
+    if (!best || chars > best.chars || (chars === best.chars && n > best.n)) {
+      best = { id: topic.id, n, chars };
+    }
+  }
+  if (best) return best;
+  const other = byTopic[OTHER_TOPIC.id];
+  if (other && ((other.chars ?? 0) > 0 || (other.n ?? 0) > 0)) {
+    return { id: OTHER_TOPIC.id, n: other.n ?? 0, chars: other.chars ?? 0 };
+  }
+  return null;
+}
+
 /**
  * 의원 상세의 한 줄 요약. 판단어 없이 건수만 나열한다.
  * 표본이 부족하면 요약 대신 안내 문구를 돌려준다.
+ * speeches가 주어지고 태깅 발언이 SPEECH_SAMPLE_MIN 이상이면 발언 축도 함께 적는다.
  */
-export function profileSummary({ proposals, seminars, proposalTotal }) {
+export function profileSummary({ proposals, seminars, speeches = null, proposalTotal }) {
   if (!proposalTotal || proposalTotal < PROPOSAL_SAMPLE_MIN) {
     return {
       kind: "small-sample",
       text: `대표발의 ${proposalTotal ?? 0}건으로 표본이 부족해 비율 요약은 생략합니다.`,
     };
   }
+  const topProposal = dominantTopic(proposals);
+  const speechEligible = speeches && (speeches.tagged ?? 0) >= SPEECH_SAMPLE_MIN;
+  const topSpeech = speechEligible ? dominantSpeechTopic(speeches) : null;
+
   if (!seminars?.total) {
+    if (topSpeech) {
+      return {
+        kind: "no-seminar",
+        text: `대표발의는 「${topicLabel(topProposal?.id ?? OTHER_TOPIC.id)}」 ${topProposal?.count ?? 0}건, 회의록 발언은 「${topicLabel(topSpeech.id)}」 ${topSpeech.n}건이 가장 많고, 주최 세미나는 수집 기간에 없습니다.`,
+      };
+    }
     return {
       kind: "no-seminar",
-      text: `대표발의 주제는 「${topicLabel(dominantTopic(proposals)?.id ?? OTHER_TOPIC.id)}」이 가장 많고, 주최 세미나는 수집 기간에 없습니다.`,
+      text: `대표발의 주제는 「${topicLabel(topProposal?.id ?? OTHER_TOPIC.id)}」이 가장 많고, 주최 세미나는 수집 기간에 없습니다.`,
     };
   }
-  const topProposal = dominantTopic(proposals);
+
   const topSeminar = dominantTopic(seminars.by_topic ?? seminars);
+  if (topSpeech) {
+    return {
+      kind: "summary",
+      text: `대표발의는 「${topicLabel(topProposal.id)}」 ${topProposal.count}건, 주최 세미나는 「${topicLabel(topSeminar.id)}」 ${topSeminar.count}건, 회의록 발언은 「${topicLabel(topSpeech.id)}」 ${topSpeech.n}건이 가장 많습니다.`,
+    };
+  }
   return {
     kind: "summary",
     text: `대표발의는 「${topicLabel(topProposal.id)}」 ${topProposal.count}건, 주최 세미나는 「${topicLabel(topSeminar.id)}」 ${topSeminar.count}건이 가장 많습니다.`,
