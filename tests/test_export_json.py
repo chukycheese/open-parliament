@@ -118,5 +118,51 @@ class SelectMemberProposalsTest(unittest.TestCase):
         self.assertEqual(outcomes["M001"], {"passed": 1, "alternative": 0})
 
 
+class SatellitePartyNormalizationTest(unittest.TestCase):
+    def test_normalize_party_maps_satellite_parties(self):
+        import db
+
+        self.assertEqual(db.normalize_party("국민의미래"), "국민의힘")
+        self.assertEqual(db.normalize_party(" 더불어민주연합 "), "더불어민주당")
+        self.assertEqual(db.normalize_party("국민의힘"), "국민의힘")
+        self.assertEqual(db.normalize_party("더불어민주당"), "더불어민주당")
+        self.assertEqual(db.normalize_party("조국혁신당"), "조국혁신당")
+        self.assertEqual(db.normalize_party(""), "")
+        self.assertIsNone(db.normalize_party(None))
+
+    def test_parse_former_member_row_strips_raw_party_and_normalizes(self):
+        import fetch_votes
+
+        row_ppp = {
+            "MONA_CD": "B7789327",
+            "HG_NM": "인요한",
+            "PROFILE_SJ": "제22대 국민의미래 비례대표",
+            "PROFILE_UNIT_NM": "제22대",
+            "FRTO_DATE": "2024.05.30 ~ 2026.01.09",
+        }
+        parsed_ppp = fetch_votes.parse_former_member_row(row_ppp)
+        self.assertEqual(parsed_ppp["poly_nm"], "국민의힘")
+        self.assertEqual(parsed_ppp["orig_nm"], "비례대표")
+        self.assertEqual(parsed_ppp["status"], "이탈")
+
+        row_dp = {
+            "MONA_CD": "Q129715Y",
+            "HG_NM": "강유정",
+            "PROFILE_SJ": "제22대 더불어민주연합 비례대표",
+            "PROFILE_UNIT_NM": "제22대",
+            "FRTO_DATE": "2024.05.30 ~ 2025.06.04",
+        }
+        parsed_dp = fetch_votes.parse_former_member_row(row_dp)
+        self.assertEqual(parsed_dp["poly_nm"], "더불어민주당")
+        self.assertEqual(parsed_dp["orig_nm"], "비례대표")
+
+        # 실제 22대 본회의 표결 정당이 있으면 이를 우선한다 (예: 진보당 등 소수정당 복귀 케이스)
+        parsed_minor = fetch_votes.parse_former_member_row(
+            row_dp, latest_vote_parties={"Q129715Y": "진보당"}
+        )
+        self.assertEqual(parsed_minor["poly_nm"], "진보당")
+        self.assertEqual(parsed_minor["orig_nm"], "비례대표")
+
+
 if __name__ == "__main__":
     unittest.main()

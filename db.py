@@ -8,6 +8,41 @@ from typing import List, Dict, Any, Optional
 
 DB_PATH = "bills.db"
 
+SATELLITE_PARTY_MAP = {
+    "국민의미래": "국민의힘",
+    "더불어민주연합": "더불어민주당",
+}
+
+
+def normalize_party(party: Optional[str]) -> Optional[str]:
+    """비례 위성정당 표기를 합당 이후 본정당 이름으로 정규화한다."""
+    if party is None:
+        return None
+    cleaned = party.strip()
+    if not cleaned:
+        return ""
+    return SATELLITE_PARTY_MAP.get(cleaned, cleaned)
+
+
+def get_latest_vote_parties(db_path: str = DB_PATH) -> Dict[str, str]:
+    """member_votes에서 의원별 가장 최근 본회의 표결 소속 정당을 조회한다."""
+    conn = sqlite3.connect(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT mona_cd, poly_nm FROM member_votes "
+            "WHERE mona_cd IS NOT NULL AND poly_nm IS NOT NULL AND poly_nm != '' "
+            "ORDER BY vote_date DESC, bill_id DESC"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        conn.close()
+        return {}
+    conn.close()
+    parties: Dict[str, str] = {}
+    for mona_cd, poly_nm in rows:
+        if mona_cd not in parties:
+            parties[mona_cd] = normalize_party(poly_nm) or poly_nm
+    return parties
+
 def init_db(db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
