@@ -9,8 +9,14 @@
     python backfill.py retry-failed
 
 `run` 은 시간 예산(--max-seconds, 기본 3.5시간)을 넘기면 지금까지 저장분을 남기고
-정상 종료합니다. 실패율이 50%를 넘을 때만 exit code 1 로 job 을 실패시켜,
+정상 종료합니다. **영구 실패율**이 50%를 넘을 때만 exit code 1 로 job 을 실패시켜,
 소수 실패로 파이프라인의 R2 업로드·배포가 멈추지 않게 합니다.
+
+게이트 규칙 (이슈 #61):
+- 429(요청 한도) 실패는 영구 실패와 분리해 세지 않는다. 쿼터가 떨어지면 다음 실행의
+  `retry-failed` 가 pending 으로 되돌리므로 구조적 실패가 아니다.
+- 처리 건수가 MIN_SAMPLE_FOR_GATE 보다 적은 실행(진단용 limit=1 등)은 비율이
+  의미가 없어 게이트를 열지 않는다.
 
 진행 상태는 bills.db 의 bill_backlog 테이블에 남습니다.
 요약 완료본은 기존 analyzed_bills 에 저장됩니다.
@@ -52,8 +58,11 @@ RUN_LOG = LOG_DIR / "backfill_runs.jsonl"
 DEFAULT_LIMIT = 200
 DEFAULT_WORKERS = 4
 DEFAULT_MAX_SECONDS = 3.5 * 3600  # 12,600초: 330분 job 안에서 내보내기·배포까지 남기는 예산
-# 실패율이 이 값을 넘을 때만 job 실패로 본다 (429 폭주 등 구조적 실패 신호)
+# 영구 실패율이 이 값을 넘을 때만 job 실패로 본다 (파싱·LLM 호출이 통째로 깨진 신호)
 FAILURE_THRESHOLD = 0.5
+# 이보다 적게 처리한 실행은 표본이 작아 실패율을 게이트로 쓰지 않는다 (이슈 #61:
+# 진단용 limit=1 실행에서 1건 실패 = 100% 로 잡혀 ci(alert) 이슈가 계속 열렸다)
+MIN_SAMPLE_FOR_GATE = 20
 
 
 def log_run(payload: dict) -> None:
@@ -230,16 +239,36 @@ def estimate(sample: int, workers: int) -> int:
     return 0
 
 
-def run_exit_code(processed: int, failed: int) -> int:
-    """백필 실행의 exit code.
+def is_rate_limit_error(error: str) -> bool:
+    """429(요청 한도) 때문에 생긴 실패인지 판별한다.
+
+    openai.RateLimitError 의 메시지는 'Error code: 429 - ...' 형태이고, 서버에 따라
+    'rate limit' / 'too many requests' 로만 올 수도 있어 둘 다 본다.
+    """
+    text = (error or "").lower()
+    return (
+        "429" in text
+        or "rate limit" in text
+        or "ratelimit" in text
+        or "too many requests" in text
+    )
+
+
+def run_exit_code(processed: int, failed: int, rate_limited: int = 0) -> int:
+    """백필 실행의 exit code — 영구 실패만 게이트로 센다 (이슈 #61).
 
     건별 실패(원문 파싱 실패 등)로 job 전체가 실패하면 뒤 단계(내보내기·배포·R2 업로드)까지
-    멈춰 진행분을 잃는다. 소수 실패는 경고로 남기고, 실패율이 절반을 넘을 때만
-    구조적 실패로 보고 job 을 실패시킨다.
+    멈춰 진행분을 잃는다. 그래서 **영구 실패율**이 절반을 넘을 때만 구조적 실패로 본다.
+
+    - 429 실패는 쿼터 문제라 다음 실행에서 다시 시도되므로 영구 실패에서 뺀다.
+    - 처리 건수가 MIN_SAMPLE_FOR_GATE 미만이면 비율이 의미가 없어 실패로 보지 않는다.
     """
     if processed <= 0:
         return 0
-    return 1 if failed / processed > FAILURE_THRESHOLD else 0
+    permanent = max(failed - max(rate_limited, 0), 0)
+    if processed < MIN_SAMPLE_FOR_GATE:
+        return 0
+    return 1 if permanent / processed > FAILURE_THRESHOLD else 0
 
 
 def _run_checkpoint(checkpoint_cmd: str) -> bool:
@@ -337,7 +366,7 @@ def run(
                     consecutive_rate_limit = 0
                 else:
                     failed += 1
-                    if "429" in (res.get("error") or ""):
+                    if is_rate_limit_error(res.get("error") or ""):
                         rate_limited += 1
                         consecutive_rate_limit += 1
                     else:
@@ -386,13 +415,29 @@ def run(
     print(f"현재 상태: {json.dumps(backlog_stats(), ensure_ascii=False)}")
     print("─" * 60)
 
-    code = run_exit_code(processed, failed)
+    code = run_exit_code(processed, failed, rate_limited)
+    permanent_failed = max(failed - rate_limited, 0)
+    if failed and rate_limited:
+        print(f"ℹ️ 429(요청 한도) 실패 {rate_limited:,}건은 영구 실패가 아닙니다 — "
+              f"다음 실행의 retry-failed 가 pending 으로 되돌립니다.")
+    if failed and processed < MIN_SAMPLE_FOR_GATE:
+        print(f"ℹ️ 처리 {processed}건은 표본이 작아(기준 {MIN_SAMPLE_FOR_GATE}건) "
+              f"실패율을 게이트로 쓰지 않습니다.")
+    if code:
+        print(f"::error::영구 실패율 {permanent_failed}/{processed}건"
+              f" ({permanent_failed / max(processed, 1) * 100:.0f}%) — 임계값"
+              f" {FAILURE_THRESHOLD * 100:.0f}% 초과")
+    elif failed:
+        print(f"::warning::백필 실패 {failed:,}건 (429 {rate_limited:,}건) — "
+              f"영구 실패율이 임계값 이하라 다음 단계로 진행합니다.")
     log_run({
         "command": "run",
         "target": target,
         "saved": saved,
         "failed": failed,
         "rate_limited": rate_limited,
+        "permanent_failed": permanent_failed,
+        "min_sample_for_gate": MIN_SAMPLE_FOR_GATE,
         "rate_per_sec": round(rate_per_sec, 3),
         "timed_out": timed_out,
         "checkpoints_run": checkpoints_run,
