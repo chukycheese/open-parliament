@@ -34,7 +34,7 @@ export default function MembersPage() {
         <p className="page-lead">
           22대 국회의원의 기본 정보와 본회의 표결 참여 기록을 확인하세요. 표결
           기록은 국회 본회의 표결정보를 그대로 옮긴 것입니다. 수사·재판 중인
-          의원에게는 <a href="/trials">재판</a> 탭의 사건 상태 배지가 함께
+          의원에게는 <a href="/trials/">재판</a> 탭의 사건 상태 배지가 함께
           표시됩니다.
         </p>
 

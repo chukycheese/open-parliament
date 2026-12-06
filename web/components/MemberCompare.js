@@ -130,7 +130,7 @@ export default function MemberCompare() {
           <code>public/data/members-index.json</code>을 내보낸 뒤 다시
           배포되면 이 화면이 채워집니다.
         </p>
-        <a className="empty-reset" href="/members">
+        <a className="empty-reset" href="/members/">
           의원 목록으로
         </a>
       </div>
@@ -147,7 +147,7 @@ export default function MemberCompare() {
     return (
       <div className="empty">
         <p>아직 수집된 의원 데이터가 없습니다.</p>
-        <a className="empty-reset" href="/members">
+        <a className="empty-reset" href="/members/">
           의원 목록으로
         </a>
       </div>

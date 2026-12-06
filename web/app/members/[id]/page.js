@@ -75,7 +75,7 @@ export default async function MemberPage({ params }) {
       <>
         <SiteHeader />
         <main className="shell page">
-          <a href="/members" className="breadcrumb">
+          <a href="/members/" className="breadcrumb">
             ← 의원 목록으로
           </a>
           <div className="empty">
@@ -84,7 +84,7 @@ export default async function MemberPage({ params }) {
               <code>web/data/members.json</code>을 내보낸 뒤 다시 빌드하면 의원
               페이지가 생성됩니다.
             </p>
-            <a className="empty-reset" href="/members">
+            <a className="empty-reset" href="/members/">
               의원 목록으로
             </a>
           </div>
@@ -145,7 +145,7 @@ export default async function MemberPage({ params }) {
       <SiteHeader />
 
       <main className="shell page">
-        <a href="/members" className="breadcrumb">
+        <a href="/members/" className="breadcrumb">
           ← 의원 목록으로
         </a>
 
