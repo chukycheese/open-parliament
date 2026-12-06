@@ -959,6 +959,48 @@ def export_speech_stats() -> None:
         print(f"⚠️ 발언 집계 내보내기 실패 (계속 진행): {exc}")
 
 
+def export_member_profiles() -> None:
+    """의원 학력·당선 전 경력(member_profiles)을 web/data/member-profiles.json으로 내보낸다.
+
+    테이블이 없거나 비어 있으면 저장소에 커밋된 web/data/member-profiles.json을 유지한다.
+    """
+    path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(path):
+        return
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT mona_cd, nec_job, nec_edu_raw, nec_election, "
+                "education_json, pre_careers_json FROM member_profiles ORDER BY mona_cd"
+            )
+        ]
+    except sqlite3.OperationalError as exc:
+        print(f"member-profiles 내보내기 건너뜀 ({exc}) — 기존 web/data/member-profiles.json 유지")
+        conn.close()
+        return
+    conn.close()
+    if not rows:
+        print("member-profiles 내보내기 건너뜀 (0건) — 기존 web/data/member-profiles.json 유지")
+        return
+
+    from fetch_member_profiles import build_profiles_payload
+
+    profiles = {}
+    for r in rows:
+        profiles[r["mona_cd"]] = {
+            "nec_job": r["nec_job"],
+            "nec_edu_raw": r["nec_edu_raw"],
+            "nec_election": r["nec_election"],
+            "education": json.loads(r["education_json"] or "[]"),
+            "pre_careers": json.loads(r["pre_careers_json"] or "[]"),
+        }
+    _dump(os.path.join(DATA_DIR, "member-profiles.json"), build_profiles_payload(profiles))
+    print(f"exported {len(profiles)} member profiles")
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
@@ -968,6 +1010,7 @@ def main() -> int:
     export_member_proposals()
     export_seminars()
     export_speech_stats()
+    export_member_profiles()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0

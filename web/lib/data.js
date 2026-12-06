@@ -146,3 +146,12 @@ export function getMemberProposalIds(monaCd) {
   const all = readJson("member-proposals.json");
   return all?.[monaCd] ?? null;
 }
+
+/** 의원별 학력·당선 전 경력 (fetch_member_profiles.py / export_json.py 산출물). */
+export function getMemberProfiles() {
+  return readJson("member-profiles.json");
+}
+
+export function getMemberProfile(monaCd) {
+  return getMemberProfiles()?.members?.[monaCd] ?? null;
+}

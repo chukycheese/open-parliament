@@ -2,6 +2,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
 import MemberPartners from "@/components/MemberPartners";
+import MemberProfileSection from "@/components/MemberProfileSection";
 import {
   MemberBillList,
   MemberSeminarSection,
@@ -12,6 +13,7 @@ import {
   getAllMembers,
   getBillMap,
   getMember,
+  getMemberProfile,
   getMemberProposalIds,
   getSeminarTopics,
   getStaticBillIds,
@@ -96,6 +98,7 @@ export default async function MemberPage({ params }) {
   const { member, votes, proposals = [], partners = [] } = data;
   const trials = getTrialsByMemberName(member.hg_nm);
   const seminarStats = getSeminarTopics();
+  const profile = getMemberProfile(member.mona_cd);
   const billMap = getBillMap();
   const staticBillIds = getStaticBillIds();
 
@@ -223,6 +226,8 @@ export default async function MemberPage({ params }) {
                 위원회·정당 정보는 수집 시점 기준이며, 임기 중 변동될 수 있습니다.
               </p>
             </section>
+
+            <MemberProfileSection profile={profile} />
 
             {trials.length ? (
               <section className="section" id="trials">

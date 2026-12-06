@@ -103,6 +103,10 @@ jobs:
         continue-on-error: true
         run: uv run python fetch_speeches.py
 
+      - name: Collect member profiles (education & career)
+        continue-on-error: true
+        run: uv run python fetch_member_profiles.py
+
       - name: Backfill (summarize pending)
         id: backfill
         continue-on-error: true
