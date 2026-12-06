@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatDate } from "@/lib/format";
 import { billHref } from "@/lib/billPartition.mjs";
-import { procStatusTone } from "@/lib/billStatus.mjs";
+import { describeProcStatus, procStatusTone } from "@/lib/billStatus.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import useBookmarks from "@/components/useBookmarks";
 import {
   bookmarkCount,
   clearBookmarks,
   filterBillsByKeywords,
+  removeBillBookmark,
   removeKeywordBookmark,
   removeMemberBookmark,
 } from "@/lib/bookmarks";
@@ -61,6 +62,50 @@ function MemberCards({ members }) {
           </button>
         </li>
       ))}
+    </ul>
+  );
+}
+
+function SavedBills({ bills }) {
+  return (
+    <ul className="bill-list saved-bill-list">
+      {bills.map((bill) => {
+        const href = billHref(bill);
+        const status = bill.proc_result ? describeProcStatus(bill.proc_result) : null;
+        return (
+          <li className="card" key={bill.bill_id}>
+            <h2 className="card-title">
+              <a href={href}>{bill.bill_name || "법안"}</a>
+            </h2>
+            <div className="badges">
+              {status ? (
+                <span className={`badge vote-badge ${status.tone}`}>{status.label}</span>
+              ) : null}
+              {bill.propose_date ? (
+                <span className="badge">{formatDate(bill.propose_date)} 발의</span>
+              ) : null}
+              {bill.proposer ? <span className="badge">{bill.proposer}</span> : null}
+              {bill.committee ? <span className="badge">{bill.committee}</span> : null}
+            </div>
+            {bill.one_line_summary ? (
+              <p className="summary">{bill.one_line_summary}</p>
+            ) : null}
+            <div className="card-footer">
+              <a href={href}>상세 보기 →</a>
+              <button
+                type="button"
+                className="bookmark-toggle bookmark-toggle-sm is-saved"
+                aria-pressed="true"
+                aria-label={`${bill.bill_name || "이 법안"} 저장 해제`}
+                onClick={() => removeBillBookmark(bill.bill_id)}
+              >
+                <span aria-hidden="true">★</span>
+                저장 해제
+              </button>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -159,6 +204,7 @@ export default function BookmarksView() {
   const loading = bookmarks === null;
   const members = bookmarks?.members ?? [];
   const keywords = bookmarks?.keywords ?? [];
+  const savedBills = bookmarks?.bills ?? [];
   const total = bookmarks ? bookmarkCount(bookmarks) : 0;
 
   useEffect(() => {
@@ -188,9 +234,10 @@ export default function BookmarksView() {
     return (
       <div className="empty" role="status">
         <p>
-          아직 저장한 북마크가 없습니다. 의원 상세에서 <strong>관심 의원 저장</strong>
-          을, 법안 목록에서 <strong>이 검색어 저장</strong>이나 태그(키워드)를 눌러
-          보세요.
+          아직 저장한 북마크가 없습니다. 법안 목록이나 상세에서{" "}
+          <strong>이 법안 저장</strong>을, 의원 상세에서{" "}
+          <strong>관심 의원 저장</strong>을, 법안 목록에서{" "}
+          <strong>이 검색어 저장</strong>이나 태그(키워드)를 눌러 보세요.
         </p>
         <div className="empty-actions">
           <a className="empty-reset" href="/members/">
@@ -208,7 +255,8 @@ export default function BookmarksView() {
     <div className="bookmarks-view">
       <div className="bookmarks-summary">
         <p className="result-count" role="status" aria-live="polite">
-          저장 {total}개 · 관심 의원 {members.length}명 · 키워드 {keywords.length}개
+          저장 {total}개 · 저장한 법안 {savedBills.length}건 · 관심 의원{" "}
+          {members.length}명 · 키워드 {keywords.length}개
         </p>
         {confirming ? (
           <div className="clear-confirm">
@@ -241,6 +289,18 @@ export default function BookmarksView() {
           </button>
         )}
       </div>
+
+      <section className="section">
+        <h2>저장한 법안 ({savedBills.length})</h2>
+        {savedBills.length ? (
+          <SavedBills bills={savedBills} />
+        ) : (
+          <p className="subtle">
+            저장한 법안이 없습니다. 법안 목록이나 상세에서{" "}
+            <strong>이 법안 저장</strong>을 눌러 보세요.
+          </p>
+        )}
+      </section>
 
       <section className="section">
         <h2>관심 의원 ({members.length})</h2>

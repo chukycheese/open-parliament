@@ -119,7 +119,7 @@ export default function SiteHeader() {
           href="/bookmarks/"
           className="bookmark-link"
           aria-label={`북마크 ${savedCount}개`}
-          title="관심 의원·키워드 북마크"
+          title="저장한 법안·관심 의원·키워드 북마크"
         >
           <span className="bookmark-link-icon" aria-hidden="true">
             ★

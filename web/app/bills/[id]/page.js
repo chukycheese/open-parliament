@@ -50,7 +50,7 @@ export default async function BillPage({ params }) {
     <>
       <SiteHeader />
       <main className="shell page">
-        <BillArticle bill={bill} />
+        <BillArticle bill={bill} staticDetail />
       </main>
       <SiteFooter />
     </>

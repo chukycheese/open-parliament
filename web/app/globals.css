@@ -3376,6 +3376,29 @@ html[data-theme="dark"] {
   margin-bottom: 6px;
 }
 
+/* 법안 상세 헤더의 저장 버튼 */
+.article-bookmark-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+.article-bookmark-row .subtle {
+  font-size: 13px;
+}
+
+/* 법안 목록 카드에서 저장 버튼을 오른쪽으로 */
+.card-footer .card-bookmark-btn {
+  margin-left: auto;
+}
+
+/* /bookmarks 저장한 법안 */
+.saved-bill-list {
+  margin-top: 16px;
+}
+
 .search-save-row {
   display: flex;
   flex-wrap: wrap;

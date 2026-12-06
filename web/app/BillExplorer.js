@@ -16,6 +16,7 @@ import { kindLabel, kindOf, UNKNOWN_KIND } from "@/lib/proposerKind.mjs";
 import { loadBillsIndex } from "@/lib/billsClient";
 import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 import TagBookmarkList from "@/components/TagBookmarkList";
+import BillBookmarkButton from "@/components/BillBookmarkButton";
 import useBookmarks from "@/components/useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
 
@@ -458,6 +459,10 @@ export default function BillExplorer({
 
                   <div className="card-footer">
                     <a href={href}>상세 보기 →</a>
+                    <BillBookmarkButton
+                      bill={bill}
+                      className="card-bookmark-btn"
+                    />
                     {bill.detail_link ? (
                       <a
                         href={bill.detail_link}

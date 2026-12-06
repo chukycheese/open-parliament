@@ -1,4 +1,5 @@
 import TagBookmarkList from "@/components/TagBookmarkList";
+import BillBookmarkButton from "@/components/BillBookmarkButton";
 import { formatDate } from "@/lib/format";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
 
@@ -30,7 +31,7 @@ function buildTimeline(bill) {
   return events.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
-export default function BillArticle({ bill }) {
+export default function BillArticle({ bill, staticDetail = false }) {
   const status = describeProcStatus(bill.proc_result);
   const statusLabel = status.isPending
     ? "계류 (위원회·본회의 심사 전)"
@@ -65,6 +66,12 @@ export default function BillArticle({ bill }) {
             {bill.committee ? (
               <span className="badge">소관 {bill.committee}</span>
             ) : null}
+          </div>
+          <div className="article-bookmark-row">
+            <BillBookmarkButton bill={bill} staticDetail={staticDetail} />
+            <a href="/bookmarks/" className="subtle">
+              저장한 법안 모아 보기 →
+            </a>
           </div>
         </header>
 
