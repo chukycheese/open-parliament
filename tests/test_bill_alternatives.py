@@ -254,6 +254,73 @@ class ExportBillAlternativesTest(unittest.TestCase):
             finally:
                 export_json.BASE, export_json.DATA_DIR, export_json.PUBLIC_DATA_DIR = old
 
+    def test_merges_existing_json_with_sqlite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = os.path.join(tmp, "web", "data")
+            os.makedirs(data_dir)
+            baseline = fba.build_payload(
+                [
+                    {
+                        "bill_id": "PRC_HIST",
+                        "bill_no": "2220100",
+                        "bill_name": "과거법(대안)(복지위원장)",
+                        "committee": "보건복지위원회",
+                        "decision_date": "2025-11-01",
+                        "reflected": [
+                            {
+                                "bill_id": "PRC_ORIG_HIST",
+                                "bill_no": "2210001",
+                                "bill_name": "과거원안",
+                                "propose_date": "2025-05-01",
+                            }
+                        ],
+                    }
+                ]
+            )
+            path = os.path.join(data_dir, "bill-alternatives.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(baseline, f)
+
+            db = os.path.join(tmp, "bills.db")
+            conn = sqlite3.connect(db)
+            conn.executescript(
+                """
+                CREATE TABLE bill_alternatives (
+                    bill_id TEXT PRIMARY KEY, bill_no TEXT, bill_name TEXT,
+                    committee TEXT, decision_date TEXT
+                );
+                CREATE TABLE bill_alternative_links (
+                    alt_bill_id TEXT, bill_id TEXT, bill_no TEXT,
+                    bill_name TEXT, propose_date TEXT,
+                    PRIMARY KEY (alt_bill_id, bill_id)
+                );
+                INSERT INTO bill_alternatives VALUES
+                    ('PRC_ALT1', 'DD21244', '부패방지법(대안)(정무위원장)', '정무위원회', '2026-12-03');
+                INSERT INTO bill_alternative_links VALUES
+                    ('PRC_ALT1', 'PRC_ORIG1', '2220798', '부패방지법', '2026-08-26');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            old = (export_json.BASE, export_json.DATA_DIR, export_json.PUBLIC_DATA_DIR)
+            export_json.BASE = tmp
+            export_json.DATA_DIR = data_dir
+            export_json.PUBLIC_DATA_DIR = os.path.join(tmp, "web", "public", "data")
+            try:
+                originals = export_json._alternative_originals()
+                self.assertIn("PRC_ORIG_HIST", originals)
+                self.assertIn("PRC_ORIG1", originals)
+
+                export_json.export_bill_alternatives()
+                with open(path, encoding="utf-8") as f:
+                    payload = json.load(f)
+                self.assertEqual(payload["counts"], {"substitutes": 2, "reflected": 2})
+                self.assertIn("PRC_HIST", payload["substitutes"])
+                self.assertIn("PRC_ALT1", payload["substitutes"])
+            finally:
+                export_json.BASE, export_json.DATA_DIR, export_json.PUBLIC_DATA_DIR = old
+
 
 class IncrementalDbCollectTest(unittest.TestCase):
     """DB의 의결 (대안) 법안 탐색 및 기존 JSON 누적 보존."""

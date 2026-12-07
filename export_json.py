@@ -165,11 +165,21 @@ def _proposer_party_by_bill():
 def _alternative_originals() -> Dict[str, Dict[str, Any]]:
     """대안반영폐기 원안 → {decision_date}. (이슈 #80)
 
-    수집 단계가 채운 SQLite 연결 테이블을 먼저 보고, 없으면 저장소에 커밋된
-    web/data/bill-alternatives.json을 쓴다. 원안의 처리결과가 비어 있는 경우
+    저장소에 커밋된 web/data/bill-alternatives.json(전체 기준선)을 먼저 읽고,
+    SQLite 연결 테이블(수집 단계 최신분)로 덮어쓴다. 원안의 처리결과가 비어 있는 경우
     이 색인으로 '대안반영폐기'를 채워 상태 배지와 연결 안내가 어긋나지 않게 한다.
     """
     originals: Dict[str, Dict[str, Any]] = {}
+    path = os.path.join(DATA_DIR, "bill-alternatives.json")
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                payload = json.load(f)
+            for bill_id, entry in (payload.get("by_original") or {}).items():
+                originals[bill_id] = {"decision_date": (entry or {}).get("decision_date")}
+        except (OSError, ValueError):
+            pass
+
     db_path = os.path.join(BASE, "bills.db")
     if os.path.exists(db_path):
         try:
@@ -182,16 +192,6 @@ def _alternative_originals() -> Dict[str, Dict[str, Any]]:
             conn.close()
         except sqlite3.Error:
             pass
-    if not originals:
-        path = os.path.join(DATA_DIR, "bill-alternatives.json")
-        if os.path.exists(path):
-            try:
-                with open(path, encoding="utf-8") as f:
-                    payload = json.load(f)
-                for bill_id, entry in (payload.get("by_original") or {}).items():
-                    originals[bill_id] = {"decision_date": (entry or {}).get("decision_date")}
-            except (OSError, ValueError):
-                pass
     return originals
 
 
@@ -208,10 +208,10 @@ def _fill_alternative_results(bills, originals: Dict[str, Dict[str, Any]]) -> in
 
 
 def export_bill_alternatives() -> None:
-    """bills.db의 대안 연결 테이블 → web/data/bill-alternatives.json (이슈 #80).
+    """bills.db의 대안 연결 테이블 + 기존 기준선 JSON → web/data/bill-alternatives.json (이슈 #80).
 
-    fetch_bill_alternatives.py가 채운 bill_alternatives·bill_alternative_links를
-    웹이 바로 쓰는 두 색인(대안→원안, 원안→대안)으로 내보낸다. 테이블이 없거나
+    fetch_bill_alternatives.py가 채운 bill_alternatives·bill_alternative_links와
+    저장소에 커밋된 web/data/bill-alternatives.json을 병합해 내보낸다. 테이블이 없거나
     비어 있으면 저장소에 커밋된 기존 파일을 그대로 둔다(빌드가 데이터 없이도 돈다).
     """
     db_path = os.path.join(BASE, "bills.db")
@@ -219,47 +219,28 @@ def export_bill_alternatives() -> None:
         print("bill-alternatives 내보내기 건너뜀 (bills.db 없음) — 기존 파일 유지")
         return
     conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
     try:
-        substitutes = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT bill_id, bill_no, bill_name, committee, decision_date "
-                "FROM bill_alternatives ORDER BY bill_id"
-            )
-        ]
-        links = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT alt_bill_id, bill_id, bill_no, bill_name, propose_date "
-                "FROM bill_alternative_links ORDER BY alt_bill_id, bill_id"
-            )
-        ]
+        alt_count = conn.execute("SELECT COUNT(*) FROM bill_alternatives").fetchone()[0]
     except sqlite3.OperationalError as exc:
         print(f"bill-alternatives 내보내기 건너뜀 ({exc}) — 기존 파일 유지")
         conn.close()
         return
     conn.close()
-    if not substitutes:
+    if not alt_count:
         print("bill-alternatives 내보내기 건너뜀 (0건) — 기존 파일 유지")
         return
 
-    from fetch_bill_alternatives import build_payload
+    from fetch_bill_alternatives import build_payload, load_existing_substitutes
 
-    reflected_by_alt = defaultdict(list)
-    for row in links:
-        reflected_by_alt[row["alt_bill_id"]].append({
-            "bill_id": row["bill_id"],
-            "bill_no": row["bill_no"],
-            "bill_name": row["bill_name"],
-            "propose_date": row["propose_date"],
-        })
-    for sub in substitutes:
-        sub["reflected"] = reflected_by_alt.get(sub["bill_id"], [])
-
-    payload = build_payload(substitutes)
-    _dump(os.path.join(DATA_DIR, "bill-alternatives.json"), payload)
-    _dump(os.path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"), payload)
+    data_out = os.path.join(DATA_DIR, "bill-alternatives.json")
+    public_out = os.path.join(PUBLIC_DATA_DIR, "bill-alternatives.json")
+    merged = load_existing_substitutes(db_path=db_path, out_path=data_out)
+    payload = build_payload(list(merged.values()))
+    for out_path in (data_out, public_out):
+        os.makedirs(os.path.dirname(out_path), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            f.write("\n")
     print(
         f"exported bill-alternatives — 대안 {payload['counts']['substitutes']}건 "
         f"· 반영 원안 {payload['counts']['reflected']}건"
