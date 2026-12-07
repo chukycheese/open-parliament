@@ -17,6 +17,7 @@ open-parliament/
 ├─ bench_models.py       요약 모델 A/B 벤치마크
 ├─ fetch_attendance.py    본회의·위원회 출결 파일(xlsx/pdf) 수집·파싱 (이슈 #25)
 ├─ fetch_speeches.py      회의록(발언) 수집·정규화 (이슈 #43, 국회 회의록 사이트)
+├─ fetch_bill_alternatives.py  위원회 대안 ↔ 대안반영폐기 연결 수집 (이슈 #80)
 ├─ export_speeches.py     발언 집계 → web/data/speech-stats.json (이슈 #43)
 ├─ export_json.py        bills.db → web/data/bills.json
 └─ web/                  Next.js 정적 사이트
@@ -184,6 +185,22 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 - **당론 이탈표**: 표결별로 정당 다수(찬성·반대·기권 중 최다, 동률 제외)를 구해 이탈 의원을 셉니다.
   “여야 모두 이탈”은 10명 이상 정당 두 곳 이상에서 각각 2명 이상 이탈한 표결입니다. 정당은 수집 시점
   `poly_nm`(현재 정당) 기준입니다.
+
+## 위원회 대안 연결 (/bills 대안 안내) — 이슈 #80
+
+- **수집** (`fetch_bill_alternatives.py`): 의안정보시스템 `POST /bill/bi/bill/detail/anBillInfo.do`
+  (파라미터는 `billId` 하나)로 대안 법안의 「대안정보」 탭을 읽습니다. 응답 HTML에는 `대안` 표(대안 법안 자신)와
+  `대안반영폐기 의안(N)` 표(이 대안에 반영된 원안)가 있고, 같은 표가 PC·모바일용으로 두 번 나와 첫 묶음만 씁니다.
+  대안 목록은 `/bill/bi/bill/state/suggestBillPage.do` + `searchBillStatePaging.do`(`stateId=suggest`)에서 받습니다
+  (제22대 123건, 2026-12-07 실측).
+- **원안→대안 방향**: 원안 페이지의 탭은 원안이 어느 대안으로 갔는지 주지 않으므로(2026-12-07 실측 — 자기 자신만 표시),
+  대안별 반영 원안을 모은 뒤 뒤집어 `by_original` 색인을 만듭니다.
+- **저장**: `bills.db`의 `bill_alternatives`·`bill_alternative_links`와 `web/data/bill-alternatives.json`(git 포함).
+  `dlt_collect.py`의 `collect_alternatives()`가 매일 갱신하고 `export_json.py`가 DB에서 다시 내보냅니다.
+  DB가 없으면 저장소에 커밋된 JSON을 그대로 씁니다.
+- **처리결과 보강**: 연결에 있는 원안은 `proc_result`가 비어 있을 때 `대안반영폐기`로 채웁니다(처리일은 대안 의결일).
+- **화면**: 법안 상세(정적 `/bills/[id]/`·동적 `/bills/view/`) 상단에 원안이면 `대안 반영 안내`, 대안이면
+  `이 대안에 반영된 법안`을 표시하고, 의원 상세의 발의 카드에는 `↳ 반영 대안:`을 붙입니다.
 
 ## 회기 활동 (/sessions) — 이슈 #23
 

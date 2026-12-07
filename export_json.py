@@ -159,6 +159,110 @@ def _proposer_party_by_bill():
         return {}
 
 
+def _alternative_originals() -> Dict[str, Dict[str, Any]]:
+    """대안반영폐기 원안 → {decision_date}. (이슈 #80)
+
+    수집 단계가 채운 SQLite 연결 테이블을 먼저 보고, 없으면 저장소에 커밋된
+    web/data/bill-alternatives.json을 쓴다. 원안의 처리결과가 비어 있는 경우
+    이 색인으로 '대안반영폐기'를 채워 상태 배지와 연결 안내가 어긋나지 않게 한다.
+    """
+    originals: Dict[str, Dict[str, Any]] = {}
+    db_path = os.path.join(BASE, "bills.db")
+    if os.path.exists(db_path):
+        try:
+            conn = sqlite3.connect(db_path)
+            for bill_id, decision_date in conn.execute(
+                "SELECT l.bill_id, a.decision_date FROM bill_alternative_links l "
+                "JOIN bill_alternatives a ON a.bill_id = l.alt_bill_id"
+            ):
+                originals[bill_id] = {"decision_date": decision_date}
+            conn.close()
+        except sqlite3.Error:
+            pass
+    if not originals:
+        path = os.path.join(DATA_DIR, "bill-alternatives.json")
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    payload = json.load(f)
+                for bill_id, entry in (payload.get("by_original") or {}).items():
+                    originals[bill_id] = {"decision_date": (entry or {}).get("decision_date")}
+            except (OSError, ValueError):
+                pass
+    return originals
+
+
+def _fill_alternative_results(bills, originals: Dict[str, Dict[str, Any]]) -> int:
+    """처리결과가 빈 원안을 '대안반영폐기'로 채운다. 채운 건수를 돌려준다."""
+    filled = 0
+    for bill in bills:
+        if bill.get("proc_result") or bill.get("bill_id") not in originals:
+            continue
+        bill["proc_result"] = "대안반영폐기"
+        bill["proc_dt"] = bill.get("proc_dt") or originals[bill["bill_id"]].get("decision_date")
+        filled += 1
+    return filled
+
+
+def export_bill_alternatives() -> None:
+    """bills.db의 대안 연결 테이블 → web/data/bill-alternatives.json (이슈 #80).
+
+    fetch_bill_alternatives.py가 채운 bill_alternatives·bill_alternative_links를
+    웹이 바로 쓰는 두 색인(대안→원안, 원안→대안)으로 내보낸다. 테이블이 없거나
+    비어 있으면 저장소에 커밋된 기존 파일을 그대로 둔다(빌드가 데이터 없이도 돈다).
+    """
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        print("bill-alternatives 내보내기 건너뜀 (bills.db 없음) — 기존 파일 유지")
+        return
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        substitutes = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT bill_id, bill_no, bill_name, committee, decision_date "
+                "FROM bill_alternatives ORDER BY bill_id"
+            )
+        ]
+        links = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT alt_bill_id, bill_id, bill_no, bill_name, propose_date "
+                "FROM bill_alternative_links ORDER BY alt_bill_id, bill_id"
+            )
+        ]
+    except sqlite3.OperationalError as exc:
+        print(f"bill-alternatives 내보내기 건너뜀 ({exc}) — 기존 파일 유지")
+        conn.close()
+        return
+    conn.close()
+    if not substitutes:
+        print("bill-alternatives 내보내기 건너뜀 (0건) — 기존 파일 유지")
+        return
+
+    from fetch_bill_alternatives import build_payload
+
+    reflected_by_alt = defaultdict(list)
+    for row in links:
+        reflected_by_alt[row["alt_bill_id"]].append({
+            "bill_id": row["bill_id"],
+            "bill_no": row["bill_no"],
+            "bill_name": row["bill_name"],
+            "propose_date": row["propose_date"],
+        })
+    for sub in substitutes:
+        sub["reflected"] = reflected_by_alt.get(sub["bill_id"], [])
+
+    payload = build_payload(substitutes)
+    _dump(os.path.join(DATA_DIR, "bill-alternatives.json"), payload)
+    _dump(os.path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"), payload)
+    print(
+        f"exported bill-alternatives — 대안 {payload['counts']['substitutes']}건 "
+        f"· 반영 원안 {payload['counts']['reflected']}건"
+    )
+
+
 def export_bills():
     bills = get_all_bills_duck(os.path.join(BASE, "bills_dlt.duckdb"))
     valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
@@ -191,10 +295,12 @@ def export_bills():
     for b in valid:
         if b["bill_id"] in meetings_by_bill:
             b["committee_meetings"] = meetings_by_bill[b["bill_id"]]
+    alt_filled = _fill_alternative_results(valid, _alternative_originals())
     _dump(os.path.join(DATA_DIR, "bills.json"), valid)
     print(
         f"exported {len(valid)} bills "
-        f"(처리결과 보강 {result_filled}건, 대표발의자 정당 {len(proposer_parties)}건)"
+        f"(처리결과 보강 {result_filled}건, 대표발의자 정당 {len(proposer_parties)}건, "
+        f"대안반영폐기 보강 {alt_filled}건)"
     )
     return len(bills) - len(valid)
 
@@ -406,6 +512,17 @@ def select_member_proposals(rows, recent_limit=8, key_limit=5):
     return recent_by_member, key_by_member, outcome_counts
 
 
+def _fill_proposal_rows(rows):
+    """의원 발의 행에 대안반영폐기 처리결과를 채워 넘긴다 (이슈 #80)."""
+    originals = _alternative_originals()
+    for raw in rows:
+        row = dict(raw)
+        if not row.get("proc_result") and row.get("bill_id") in originals:
+            row["proc_result"] = "대안반영폐기"
+            row["proc_dt"] = row.get("proc_dt") or originals[row["bill_id"]].get("decision_date")
+        yield row
+
+
 def export_members_and_votes(attendance=None):
     conn = sqlite3.connect(os.path.join(BASE, "bills.db"))
     conn.row_factory = sqlite3.Row
@@ -465,7 +582,9 @@ def export_members_and_votes(attendance=None):
             WHERE p.role = '대표발의'
             ORDER BY b.propose_dt DESC
         """
-    recent_proposals, key_proposals, outcome_counts = select_member_proposals(cur.execute(lead_sql))
+    recent_proposals, key_proposals, outcome_counts = select_member_proposals(
+        _fill_proposal_rows(cur.execute(lead_sql))
+    )
 
     # 공동발의 파트너 집계 + 표결 성향 (이슈 #1: 의원 비교·공동발의 관계도)
     partner_counts, proposers_by_bill, bills_by_member = build_partner_counts(conn)
@@ -1004,6 +1123,7 @@ def export_member_profiles() -> None:
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
+    export_bill_alternatives()
     attendance = export_attendance()
     export_members_and_votes(attendance)
     export_sessions()
