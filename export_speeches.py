@@ -123,15 +123,26 @@ def aggregate_topics_with_node(conn: sqlite3.Connection,
     tmpdir = tempfile.mkdtemp(prefix="op-speech-topics-")
     src = os.path.join(tmpdir, "speeches.jsonl")
     out = os.path.join(tmpdir, "topics.json")
+    has_topics = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='speech_topics'"
+    ).fetchone() is not None
+    query = (
+        "SELECT s.mona_cd, s.chars, t.topics, s.body FROM speeches s "
+        "LEFT JOIN speech_topics t "
+        "  ON t.mnts_id = s.mnts_id AND t.speech_no = s.speech_no "
+        "WHERE s.mona_cd IS NOT NULL AND s.chars >= ?"
+    ) if has_topics else (
+        "SELECT mona_cd, chars, NULL, body FROM speeches "
+        "WHERE mona_cd IS NOT NULL AND chars >= ?"
+    )
     try:
         with open(src, "w", encoding="utf-8") as handle:
-            for mona_cd, chars, body in conn.execute(
-                    "SELECT mona_cd, chars, body FROM speeches "
-                    "WHERE mona_cd IS NOT NULL AND chars >= ?",
-                    (SPEECH_TAG_MIN_CHARS,)):
-                handle.write(json.dumps(
-                    {"mona_cd": mona_cd, "chars": chars, "body": body or ""},
-                    ensure_ascii=False) + "\n")
+            for mona_cd, chars, topics, body in conn.execute(query, (SPEECH_TAG_MIN_CHARS,)):
+                row = {"mona_cd": mona_cd, "chars": chars, "body": body or ""}
+                if topics:
+                    # 수집 단계에서 저장한 주제 — 본문을 지워도 같은 기준으로 집계한다.
+                    row["topics"] = json.loads(topics)
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         proc = subprocess.run(
             [node_bin or os.environ.get("NODE_BIN") or "node", TAGGING_SCRIPT, src, out],
             capture_output=True, text=True, timeout=1800)

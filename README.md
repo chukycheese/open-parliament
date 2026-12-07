@@ -267,6 +267,36 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 - **한계**: 회의록 공개는 회의 후 수 주 걸리고, 서면발언·영상회의록은 빠집니다. 위원장·의장의 진행 발언도
   한 건으로 세므로 건수만으로 발언량을 재면 과대평가됩니다(글자 수를 함께 냅니다).
 
+### 원문 보관 정책과 `bills.db` 크기 (R2 업로드 300 MiB)
+
+R2 업로드 단계(`wrangler r2 object put`)는 **300 MiB를 넘는 파일을 거부합니다**. 2026-12-07
+정기 실행에서 `bills.db`가 309 MiB가 되어 `Upload DB to R2`가 실패했습니다(파이프라인 run
+47713645938). 월 210MB 규모의 원문을 계속 쌓으면 12개월치에서 또 넘깁니다. 워크플로 YAML은
+GitHub App에 `workflows` 쓰기 권한이 없어 고칠 수 없으므로 **코드에서** 해결합니다.
+
+- **무엇을 남기나**: 사이트는 발언의 건수·글자 수·주제·의원·회의·날짜만 씁니다. 원문(全文)은
+  `web/lib/topicTags.mjs`로 주제를 뽑을 때 말고는 쓰이지 않습니다.
+- **순서**: ① 아직 분류하지 않은 발언의 주제를 `speech_topics`(발언별 주제 JSON)에 저장
+  (`web/scripts/classify-speeches.mjs`, 웹과 같은 분류기) → ② `SPEECH_BODY_KEEP_DAYS`(기본
+  30일)보다 오래된 발언의 `speeches.body`와 `speeches.agenda_title`을 `NULL`로 변경 →
+  ③ `VACUUM`으로 빈 페이지 회수. 달력 기준(최근 20개 회의)만 안건명을 보여 주므로 기간 지난
+  안건명은 화면에 쓰이지 않습니다.
+- **남기는 컬럼**: `mnts_id`·`speech_no`·`mona_cd`·`hg_nm`·`poly_nm`·`position`·`committee`·
+  `subcommittee`·`conf_dt`·`agenda_no`·`chars` + `speech_topics.topics`. `/members/[id]`
+  발언 축과 `/stats`는 이 컬럼만 씁니다.
+- **호출 지점**: 수집 직후 `fetch_speeches.py`가 주제 저장·기간 지난 원문 삭제를 하고
+  (`SKIP_SPEECH_DIET=1`로 끔), 업로드 직전에 항상 도는 `migrate_to_duckdb.py`가
+  `speech_topics.enforce_size_budget()`으로 목표치(`TARGET_BYTES`, 270 MiB)까지 줄이고
+  `VACUUM`합니다. 그래도 넘으면 본문을 모두 지운 뒤(주제는 이미 저장됨) 다시 줄입니다.
+- **지어지는 것과 잃는 것**: 기간이 지난 발언의 **원문과 안건명**을 잃습니다. 그 원문으로
+  주제를 다시 뽑으려면 회의록을 다시 받아야 합니다(주제 값 자체는 `speech_topics`에 남습니다).
+  건수·글자 수·의원·회의·날짜는 그대로라 화면 숫자는 바뀌지 않습니다.
+- **점검**: `verify_db.py`가 매번 `bills.db` 크기와 테이블별 점유(`dbstat`)를 찍습니다.
+  `python speech_topics.py --report-only`로 같은 표를 따로 볼 수 있습니다.
+- **실측(2026-12-07, 실제 수집 데이터 16,858발언·40회의 표본)**: 파일 10.03 → 5.29 MiB,
+  `speeches` 7.39 → 2.18 MiB(행당 460B → 136B), `speech_topics` +0.36 MiB. 같은 비율을
+  현재 파이프라인 규모(발언 156,598건)에 대면 원문 관련 약 **-48 MiB**(+주제 테이블 약 4 MiB).
+
 ## RSS 피드·북마크 — 이슈 #4
 
 새 법안·표결을 구독하고, 관심 의원·키워드를 브라우저에 저장해 모아 봅니다.

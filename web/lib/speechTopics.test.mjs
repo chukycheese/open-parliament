@@ -72,3 +72,24 @@ test('빈 입력', () => {
   assert.equal(result.coverage.speakers, 0);
   assert.deepEqual(result.members, {});
 });
+
+test('저장된 주제(topics)가 있으면 본문을 다시 분류하지 않고 그대로 쓴다', () => {
+  // 수집 단계(speech_topics.py)가 주제를 저장하고 본문을 지운 뒤의 내보내기를 재현한다.
+  const rows = [
+    { mona_cd: 'A', chars: 120, body: '', topics: ['labor'] },
+    { mona_cd: 'A', chars: 80, body: '', topics: [] },
+  ];
+  const result = aggregateSpeechTopics(rows);
+  assert.equal(result.members.A.tagged, 1);
+  assert.equal(result.members.A.by_topic.labor.n, 1);
+  assert.equal(result.members.A.by_topic.labor.chars, 120);
+  // 빈 topics는 '기타'(미분류)로 센다 — 본문 없이 저장된 값만 신뢰한다.
+  assert.equal(result.members.A.other, 1);
+  assert.equal(result.coverage.tagged, 1);
+});
+
+test('topics가 없으면 예전처럼 본문에서 분류한다', () => {
+  const result = aggregateSpeechTopics([{ mona_cd: 'B', chars: long.length, body: long }]);
+  assert.equal(result.members.B.tagged, 1);
+  assert.equal(result.members.B.other, 0);
+});

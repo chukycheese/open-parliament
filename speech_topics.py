@@ -1,0 +1,374 @@
+"""회의록 발언 원문 보관 정책과 bills.db 크기 관리.
+
+## 왜 필요한가
+
+`bills.db`를 R2에 올리는 워크플로 단계는 Wrangler의 업로드 상한(300 MiB)을 넘으면
+실패한다. 2026-12-07 08:01 KST 정기 실행에서 `bills.db`가 309 MiB가 되어
+`Upload DB to R2`가 `bills.db is 309 MiB in size`로 실패했다(파이프라인 run 47713645938).
+워크플로 YAML은 GitHub App의 `workflows` 권한이 없어 고칠 수 없으므로, 코드가
+업로드 직전에 DB를 줄여 둔다.
+
+## 무엇을 남기고 무엇을 지우나
+
+사이트가 쓰는 것은 발언 **건수·글자 수·주제·의원·회의·날짜**다. 원문(全文)은
+`web/lib/topicTags.mjs`로 주제를 뽑을 때 말고는 쓰이지 않는다. 그래서
+
+1. 본문을 지우기 전에 발언별 주제를 `speech_topics` 테이블에 저장하고(같은 분류기),
+2. 내보내기(`export_speeches.py`)는 저장된 주제를 그대로 집계하며,
+3. `SPEECH_BODY_KEEP_DAYS`(기본 30일)보다 오래된 발언의 본문만 `NULL`로 만든다.
+
+남기는 컬럼: `mnts_id`·`speech_no`·`mona_cd`·`hg_nm`·`poly_nm`·`position`·`committee`·
+`subcommittee`·`conf_dt`·`agenda_no`·`agenda_title`·`chars`, 그리고 `speech_topics.topics`.
+지우는 것: `speeches.body`(지정 기간 이전). **지운 뒤에 분류기를 다시 적용하려면 그
+회의록을 다시 받아야 한다**(`fetch_speeches.py`가 지우지 않은 기간은 재분류 가능).
+
+## 크기 목표
+
+- 업로드 상한: Wrangler 300 MiB (`wrangler r2 object put`)
+- 목표치: `TARGET_BYTES`(270 MiB) — 상한의 90%, 나머지는 여유분
+- 목표치를 넘으면 ① 오래된 본문부터 지우고 ② `VACUUM`으로 빈 페이지를 회수하고
+  ③ 그래도 넘으면 본문을 남기지 않은 채(모두 주제를 저장한 뒤) 다시 줄인다.
+"""
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+BASE = Path(__file__).resolve().parent
+DB_PATH = str(BASE / "bills.db")
+CLASSIFY_SCRIPT = str(BASE / "web" / "scripts" / "classify-speeches.mjs")
+
+# 50자 미만은 태깅하지 않는다 — `web/lib/speechTopics.mjs`의 SPEECH_TAG_MIN_CHARS와
+# 같은 값이어야 한다(tests/test_speech_retention.py가 둘을 대조한다).
+TOPIC_MIN_CHARS = 50
+DEFAULT_KEEP_DAYS = 30
+R2_UPLOAD_LIMIT_BYTES = 300 * 1024 * 1024
+TARGET_BYTES = 270 * 1024 * 1024
+# 이 비율 이상이 빈 페이지(freelist)면 VACUUM으로 회수한다.
+FREELIST_VACUUM_RATIO = 0.05
+
+TOPIC_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS speech_topics (
+    mnts_id TEXT NOT NULL,
+    speech_no INTEGER NOT NULL,
+    topics TEXT NOT NULL,              -- JSON 배열, 예: ["labor","health"]
+    tagged_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (mnts_id, speech_no)
+)
+"""
+
+
+def _to_mib(value: Optional[int]) -> str:
+    if value is None:
+        return "—"
+    return f"{value / 1048576:.1f} MiB"
+
+
+def init_topic_table(conn: sqlite3.Connection) -> None:
+    conn.execute(TOPIC_TABLE_SQL)
+    conn.commit()
+
+
+def has_topic_table(conn: sqlite3.Connection) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='speech_topics'"
+    ).fetchone()
+    return row is not None
+
+
+def pending_speeches(conn: sqlite3.Connection, min_chars: int = TOPIC_MIN_CHARS,
+                     limit: Optional[int] = None) -> List[Tuple[str, int, int, str]]:
+    """아직 주제를 저장하지 않은 발언(본문이 남아 있는 것)을 가져온다."""
+    if not has_topic_table(conn):
+        return []
+    sql = (
+        "SELECT s.mnts_id, s.speech_no, s.chars, s.body "
+        "FROM speeches s "
+        "LEFT JOIN speech_topics t "
+        "  ON t.mnts_id = s.mnts_id AND t.speech_no = s.speech_no "
+        "WHERE t.mnts_id IS NULL AND s.body IS NOT NULL AND s.chars >= ? "
+        "ORDER BY s.mnts_id, s.speech_no"
+    )
+    if limit:
+        sql += " LIMIT ?"
+        rows = conn.execute(sql, (min_chars, limit)).fetchall()
+    else:
+        rows = conn.execute(sql, (min_chars,)).fetchall()
+    return [(r[0], int(r[1]), int(r[2] or 0), r[3] or "") for r in rows]
+
+
+def _classify_with_node(rows: List[Tuple[str, int, int, str]],
+                        node_bin: Optional[str] = None) -> Dict[str, List[str]]:
+    """행 묶음을 node 분류기로 넘겨 {발언 id: [주제...]}로 돌려준다."""
+    tmpdir = tempfile.mkdtemp(prefix="op-classify-")
+    src = os.path.join(tmpdir, "in.jsonl")
+    out = os.path.join(tmpdir, "out.jsonl")
+    try:
+        with open(src, "w", encoding="utf-8") as handle:
+            for mnts_id, speech_no, chars, body in rows:
+                handle.write(json.dumps(
+                    {"id": f"{mnts_id}-{speech_no}", "chars": chars, "body": body},
+                    ensure_ascii=False) + "\n")
+        proc = subprocess.run(
+            [node_bin or os.environ.get("NODE_BIN") or "node", CLASSIFY_SCRIPT, src, out],
+            capture_output=True, text=True, timeout=1800)
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or ["알 수 없는 오류"]
+            raise RuntimeError(f"classify-speeches 실패({proc.returncode}): {detail[0]}")
+        mapping: Dict[str, List[str]] = {}
+        with open(out, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                item = json.loads(line)
+                if item.get("id"):
+                    mapping[item["id"]] = [str(t) for t in (item.get("topics") or [])]
+        return mapping
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def store_topics(conn: sqlite3.Connection, mapping: Dict[str, List[str]]) -> int:
+    """{발언 id: [주제...]}를 `speech_topics`에 저장한다. 발언 id는 `회의id-번호`."""
+    if not mapping:
+        return 0
+    init_topic_table(conn)
+    rows = []
+    for key, topics in mapping.items():
+        mnts_id, _, speech_no = key.rpartition("-")
+        if not mnts_id:
+            continue
+        try:
+            rows.append((mnts_id, int(speech_no), json.dumps(topics, ensure_ascii=False)))
+        except ValueError:
+            continue
+    conn.executemany(
+        "INSERT OR REPLACE INTO speech_topics (mnts_id, speech_no, topics) VALUES (?, ?, ?)",
+        rows)
+    conn.commit()
+    return len(rows)
+
+
+def classify_pending(conn: sqlite3.Connection, node_bin: Optional[str] = None,
+                     min_chars: int = TOPIC_MIN_CHARS, batch_size: int = 20000,
+                     classifier: Optional[Callable[[List[Tuple[str, int, int, str]]],
+                                                   Dict[str, List[str]]]] = None,
+                     log: Callable[[str], None] = print) -> int:
+    """아직 주제가 없는 발언을 분류해 저장한다. 저장한 건수를 돌려준다."""
+    run = classifier or (lambda rows: _classify_with_node(rows, node_bin))
+    if not has_topic_table(conn):
+        init_topic_table(conn)
+    stored = 0
+    while True:
+        rows = pending_speeches(conn, min_chars=min_chars, limit=batch_size)
+        if not rows:
+            break
+        mapping = run(rows)
+        stored += store_topics(conn, mapping)
+        log(f"발언 주제 저장: +{len(mapping):,}건 (누적 {stored:,}건)")
+        if len(rows) < batch_size:
+            break
+    return stored
+
+
+def prune_speech_bodies(conn: sqlite3.Connection, keep_days: int = DEFAULT_KEEP_DAYS,
+                        min_chars: int = TOPIC_MIN_CHARS,
+                        today: Optional[date] = None,
+                        require_topics: bool = True) -> int:
+    """`keep_days`보다 오래된 발언의 원문(`body`)과 안건명(`agenda_title`)을 지운다.
+
+    집계 컬럼(`chars`·`mona_cd`·`committee`·`conf_dt` 등)은 그대로 둔다. 안건명을 함께
+    지우는 이유: 화면은 의원별 **최근 20개 회의**의 안건만 보여 주므로(export_speeches.
+    build_member_detail) 기간이 지난 발언의 안건명은 쓰이지 않고, 발언마다 같은 안건명을
+    반복 저장해 행마다 100B 넘게 차지한다.
+
+    require_topics=True면 주제가 저장된 발언(또는 50자 미만이라 분류 대상이 아닌 발언)만
+    지운다 — 주제를 잃지 않기 위해서다. False면 기간만 보고 지운다(주제가 없는 발언은
+    이후 '미분류'로 집계된다).
+    """
+    if keep_days is None:
+        return 0
+    cutoff = ((today or date.today()) - timedelta(days=keep_days)).isoformat()
+    sql = (
+        "UPDATE speeches SET body = NULL, agenda_title = NULL "
+        "WHERE (body IS NOT NULL OR agenda_title IS NOT NULL) AND conf_dt < ?"
+    )
+    params: List[Any] = [cutoff]
+    if require_topics:
+        if not has_topic_table(conn):
+            return 0
+        sql += (
+            " AND (chars < ? OR EXISTS (SELECT 1 FROM speech_topics t "
+            "WHERE t.mnts_id = speeches.mnts_id AND t.speech_no = speeches.speech_no))"
+        )
+        params.append(min_chars)
+    cur = conn.execute(sql, params)
+    conn.commit()
+    return cur.rowcount or 0
+
+
+def size_report(conn: sqlite3.Connection, path: str) -> Dict[str, Any]:
+    """파일 크기·빈 페이지·테이블별 점유(bytes)를 잰다(dbstat 사용 가능하면)."""
+    report: Dict[str, Any] = {
+        "path": path,
+        "file_bytes": os.path.getsize(path) if os.path.exists(path) else 0,
+        "page_size": None,
+        "page_count": None,
+        "freelist_count": None,
+        "tables": [],
+    }
+    try:
+        report["page_size"] = conn.execute("PRAGMA page_size").fetchone()[0]
+        report["page_count"] = conn.execute("PRAGMA page_count").fetchone()[0]
+        report["freelist_count"] = conn.execute("PRAGMA freelist_count").fetchone()[0]
+    except sqlite3.Error:
+        return report
+    try:
+        report["tables"] = [
+            (name, int(size or 0))
+            for name, size in conn.execute(
+                "SELECT name, SUM(pgsize) FROM dbstat GROUP BY name ORDER BY 2 DESC")
+        ]
+    except sqlite3.Error:
+        report["tables"] = []
+    return report
+
+
+def format_size_report(report: Dict[str, Any], top: int = 12) -> str:
+    lines = [
+        f"  파일 {_to_mib(report['file_bytes'])}"
+        f" · 페이지 {report['page_size']}B × {report['page_count']}"
+        f" · 빈 페이지 {report['freelist_count']}"
+    ]
+    for name, size in report["tables"][:top]:
+        lines.append(f"    {name:34s} {_to_mib(size):>10s}")
+    return "\n".join(lines)
+
+
+def vacuum(path: str) -> int:
+    """VACUUM으로 빈 페이지를 회수한다. 회수된 파일 크기를 돌려준다."""
+    conn = sqlite3.connect(path, timeout=120, isolation_level=None)
+    try:
+        conn.execute("VACUUM")
+    finally:
+        conn.close()
+    return os.path.getsize(path)
+
+
+def _connect(path: str) -> sqlite3.Connection:
+    return sqlite3.connect(path, timeout=120)
+
+
+def enforce_size_budget(path: str = DB_PATH, target_bytes: int = TARGET_BYTES,
+                        keep_days: int = DEFAULT_KEEP_DAYS,
+                        node_bin: Optional[str] = None,
+                        classifier: Optional[Callable[..., Dict[str, List[str]]]] = None,
+                        log: Callable[[str], None] = print) -> Dict[str, Any]:
+    """업로드 직전에 `bills.db`를 목표 크기 아래로 줄인다.
+
+    순서: ① 남은 본문의 주제를 모두 저장 → ② 오래된 본문 삭제 → ③ VACUUM
+    → ④ 그래도 크면 본문 전체 삭제(주제는 이미 저장됨) → ⑤ VACUUM.
+    """
+    result: Dict[str, Any] = {"before_bytes": os.path.getsize(path) if os.path.exists(path) else 0,
+                              "target_bytes": target_bytes, "steps": []}
+    conn = _connect(path)
+    try:
+        before = size_report(conn, path)
+        result["before"] = before
+        log("발언 원문 정리 전:\n" + format_size_report(before))
+
+        stored = classify_pending(conn, node_bin=node_bin, classifier=classifier, log=log)
+        pruned = prune_speech_bodies(conn, keep_days=keep_days)
+        freelist = conn.execute("PRAGMA freelist_count").fetchone()[0]
+        page_count = conn.execute("PRAGMA page_count").fetchone()[0] or 1
+        result["steps"].append({"stored_topics": stored, "pruned_bodies": pruned,
+                                "freelist_ratio": round(freelist / page_count, 3)})
+        log(f"오래된 본문 삭제: {pruned:,}건 · 빈 페이지 {freelist:,}({freelist / page_count:.1%})")
+    finally:
+        conn.close()
+
+    size = os.path.getsize(path)
+    if size > target_bytes or result["steps"][0]["freelist_ratio"] >= FREELIST_VACUUM_RATIO:
+        size = vacuum(path)
+        result["steps"].append({"vacuumed_bytes": size})
+        log(f"VACUUM 후: {_to_mib(size)}")
+
+    if size > target_bytes:
+        conn = _connect(path)
+        try:
+            forced = prune_speech_bodies(conn, keep_days=0, require_topics=False)
+        finally:
+            conn.close()
+        size = vacuum(path)
+        result["steps"].append({"forced_pruned_bodies": forced, "vacuumed_bytes": size})
+        log(f"목표 초과 — 본문 전체 삭제 {forced:,}건 후 VACUUM: {_to_mib(size)}")
+
+    result["after_bytes"] = size
+    result["ok"] = size <= target_bytes
+    if not result["ok"]:
+        log(f"⚠️ bills.db {_to_mib(size)} — 목표 {_to_mib(target_bytes)}를 넘습니다. "
+            f"R2 업로드 상한은 {_to_mib(R2_UPLOAD_LIMIT_BYTES)}입니다. "
+            "워크플로 gzip 업로드 패치(downloads/open-parliament-workflow-patch/db-gzip)를 적용해야 합니다.")
+    else:
+        log(f"✅ bills.db {_to_mib(size)} — 목표 {_to_mib(target_bytes)} 이내")
+    return result
+
+
+def maintain_after_collect(db_path: str = DB_PATH, keep_days: Optional[int] = None,
+                           node_bin: Optional[str] = None,
+                           classifier: Optional[Callable[..., Dict[str, List[str]]]] = None,
+                           log: Callable[[str], None] = print) -> Dict[str, Any]:
+    """수집 직후 호출: 주제를 저장하고 오래된 본문을 지운다(VACUUM은 업로드 직전에).
+
+    `SKIP_SPEECH_DIET=1`이면 아무것도 하지 않는다.
+    """
+    if os.getenv("SKIP_SPEECH_DIET") == "1":
+        log("SKIP_SPEECH_DIET=1 — 발언 원문 정리 건너뜀")
+        return {"skipped": True}
+    if keep_days is None:
+        keep_days = int(os.getenv("SPEECH_BODY_KEEP_DAYS", DEFAULT_KEEP_DAYS))
+    conn = _connect(db_path)
+    try:
+        if not has_topic_table(conn) and not _has_speeches(conn):
+            return {"skipped": True, "reason": "speeches 테이블 없음"}
+        stored = classify_pending(conn, node_bin=node_bin, classifier=classifier, log=log)
+        pruned = prune_speech_bodies(conn, keep_days=keep_days)
+        log(f"발언 원문 정리: 주제 {stored:,}건 저장 · 본문 {pruned:,}건 삭제(기준 {keep_days}일)")
+        return {"stored_topics": stored, "pruned_bodies": pruned, "keep_days": keep_days}
+    finally:
+        conn.close()
+
+
+def _has_speeches(conn: sqlite3.Connection) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='speeches'").fetchone()
+    return row is not None
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="bills.db 발언 원문 정리·크기 점검")
+    parser.add_argument("--db", default=DB_PATH)
+    parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--target-mib", type=float, default=TARGET_BYTES / 1048576)
+    parser.add_argument("--keep-days", type=int, default=DEFAULT_KEEP_DAYS)
+    args = parser.parse_args()
+
+    if args.report_only:
+        conn = _connect(args.db)
+        try:
+            print(format_size_report(size_report(conn, args.db), top=25))
+        finally:
+            conn.close()
+        raise SystemExit(0)
+
+    outcome = enforce_size_budget(args.db, target_bytes=int(args.target_mib * 1048576),
+                                 keep_days=args.keep_days)
+    raise SystemExit(0 if outcome["ok"] else 1)

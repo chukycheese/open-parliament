@@ -51,7 +51,11 @@ function newMemberBucket() {
 
 /**
  * 발언 목록을 의원별 주제 분포로 집계한다.
- * @param {{mona_cd?:string, chars?:number, body?:string}[]} speeches
+ * `speech.topics`가 있으면 그것을 쓴다 — 수집 단계(`speech_topics.py`)가 DB의
+ * 발언 본문을 미리 분류해 `speech_topics` 테이블에 저장해 두고, 본문을 지운 뒤의
+ * 내보내기는 그 값을 그대로 집계한다(분류 기준은 같은 `topicTags.mjs`).
+ *
+ * @param {{mona_cd?:string, chars?:number, body?:string, topics?:string[]}[]} speeches
  * @param {{minChars?:number, maxTopics?:number}} [options]
  */
 export function aggregateSpeechTopics(speeches, options = {}) {
@@ -88,7 +92,9 @@ export function aggregateSpeechTopics(speeches, options = {}) {
       continue;
     }
 
-    const topics = classifyTokensSafe(body, maxTopics);
+    const topics = Array.isArray(speech.topics)
+      ? (speech.topics.length ? speech.topics : [OTHER_TOPIC.id])
+      : classifyTokensSafe(body, maxTopics);
     if (topics.length === 1 && topics[0] === OTHER_TOPIC.id) {
       bucket.other += 1;
       bucket.other_chars += chars;
