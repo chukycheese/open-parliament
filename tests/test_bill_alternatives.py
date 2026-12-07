@@ -255,5 +255,119 @@ class ExportBillAlternativesTest(unittest.TestCase):
                 export_json.BASE, export_json.DATA_DIR, export_json.PUBLIC_DATA_DIR = old
 
 
+class IncrementalDbCollectTest(unittest.TestCase):
+    """DB의 의결 (대안) 법안 탐색 및 기존 JSON 누적 보존."""
+
+    def test_find_db_substitute_candidates_reads_sqlite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp, "bills.db")
+            conn = sqlite3.connect(db)
+            conn.executescript(
+                """
+                CREATE TABLE analyzed_bills (
+                    bill_id TEXT PRIMARY KEY,
+                    bill_no TEXT,
+                    bill_name TEXT,
+                    committee TEXT,
+                    proc_dt TEXT
+                );
+                INSERT INTO analyzed_bills VALUES
+                    ('PRC_ALT_DB1', '2221620', '국민연금법 일부개정법률안(대안)(보건복지위원장)', '', '2026-10-01'),
+                    ('PRC_NORMAL', '2221621', '일반법률안', '법제사법위원회', '2026-10-02');
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            found = fba.find_db_substitute_candidates(
+                db_path=db,
+                duckdb_path=os.path.join(tmp, "absent.duckdb"),
+            )
+            self.assertEqual(len(found), 1)
+            self.assertEqual(found[0]["bill_id"], "PRC_ALT_DB1")
+            self.assertEqual(found[0]["committee"], "보건복지위원회")
+            self.assertEqual(found[0]["decision_date"], "2026-10-01")
+
+    def test_collect_preserves_existing_json_and_skips_cached_unless_refresh(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "web", "data", "bill-alternatives.json")
+            public = os.path.join(tmp, "web", "public", "data", "bill-alternatives.json")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            seed = fba.build_payload(
+                [
+                    {
+                        "bill_id": "PRC_HIST1",
+                        "bill_no": "2220100",
+                        "bill_name": "과거법(대안)(정무위원장)",
+                        "committee": "정무위원회",
+                        "decision_date": "2025-11-01",
+                        "reflected": [
+                            {
+                                "bill_id": "PRC_ORIG_H1",
+                                "bill_no": "2210001",
+                                "bill_name": "과거법(홍길동의원 등 10인)",
+                                "propose_date": "2025-05-01",
+                            }
+                        ],
+                    }
+                ]
+            )
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(seed, f)
+
+            listed_candidates = [
+                {
+                    "bill_id": "PRC_HIST1",
+                    "bill_no": "2220100",
+                    "bill_name": "과거법(대안)(정무위원장)",
+                    "committee": "정무위원회",
+                    "decision_date": "2025-11-01",
+                },
+                {
+                    "bill_id": "PRC_NEW1",
+                    "bill_no": "DD21999",
+                    "bill_name": "신규법(대안)(복지위원장)",
+                    "committee": "보건복지위원회",
+                    "decision_date": "2026-12-07",
+                },
+            ]
+            fetched_calls = []
+
+            def fake_fetch_tab(_client, bill_id):
+                fetched_calls.append(bill_id)
+                return {
+                    "substitutes": [{"bill_id": bill_id, "bill_no": "DD21999", "bill_name": "신규법(대안)(복지위원장)"}],
+                    "reflected": [{"bill_id": "PRC_ORIG_N1", "bill_no": "2221900", "bill_name": "신규원안", "propose_date": "2026-11-01"}],
+                }
+
+            with patch.object(fba, "fetch_substitute_list", return_value=listed_candidates), \
+                 patch.object(fba, "find_db_substitute_candidates", return_value=[]), \
+                 patch.object(fba, "fetch_alternative_tab", side_effect=fake_fetch_tab):
+                summary = fba.collect(
+                    db_path=os.path.join(tmp, "absent.db"),
+                    duckdb_path=os.path.join(tmp, "absent.duckdb"),
+                    out_path=out,
+                    public_path=public,
+                    delay=0,
+                )
+                self.assertEqual(fetched_calls, ["PRC_NEW1"])
+                self.assertEqual(summary["substitutes"], 2)
+                self.assertEqual(summary["reflected"], 2)
+
+                fetched_calls.clear()
+                summary_refresh = fba.collect(
+                    db_path=os.path.join(tmp, "absent.db"),
+                    duckdb_path=os.path.join(tmp, "absent.duckdb"),
+                    out_path=out,
+                    public_path=public,
+                    delay=0,
+                    refresh=True,
+                )
+                self.assertEqual(fetched_calls, ["PRC_HIST1", "PRC_NEW1"])
+                self.assertEqual(summary_refresh["substitutes"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
