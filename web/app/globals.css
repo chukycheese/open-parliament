@@ -5384,7 +5384,16 @@ a.member-bill-title:hover {
 }
 
 @media (max-width: 560px) {
-  /* 좁은 화면에서는 5단계를 가로로 놓으면 라벨·날짜가 겹치거나 카드를 넘친다.
+  /* 좁은 화면에서는 결과 배지를 다음 줄로 내려 안건 이름이 한 줄에 들어가게 한다. */
+  .budget-head-main {
+    flex: 1 1 100%;
+  }
+
+  .budget-head .badge {
+    margin-left: auto;
+  }
+
+  /* 5단계를 가로로 놓으면 라벨·날짜가 겹치거나 카드를 넘친다.
      단계를 한 줄씩 쌓고 날짜를 오른쪽에 붙인다. */
   .budget-stages {
     grid-template-columns: minmax(0, 1fr);
