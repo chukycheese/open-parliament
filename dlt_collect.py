@@ -152,6 +152,26 @@ def collect_alternatives() -> None:
         print(f"⚠️ 대안 연결 수집 실패 (계속 진행): {exc}")
 
 
+def collect_budget_data() -> None:
+    """예산안·결산 처리 현황도 같은 수집 단계에서 가져온다 (이슈 #81).
+
+    표결·회기 수집과 같은 이유로 워크플로 step 대신 여기서 호출한다. 인증키 없이도
+    의정활동 통합현황(본회의 처리안건)을 읽어 예산·결산 목록을 채우고, 키가 있으면
+    Open API로 예결산 심사정보를 보강한다. 실패해도 나머지 수집·배포는 계속된다.
+    """
+    if os.getenv("SKIP_BUDGET_COLLECT") == "1":
+        print("SKIP_BUDGET_COLLECT=1 — 예산·결산 수집 건너뜀")
+        return
+    try:
+        from fetch_budget import collect as collect_budget
+
+        summary = collect_budget()
+        print(f"예산·결산: 웹 목록 {summary['portal']}건 · API {summary['api']}건 "
+              f"· 저장 {summary['saved']}건")
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 예산·결산 수집 실패 (계속 진행): {exc}")
+
+
 def main():
     db_path = Path(__file__).resolve().parent / "bills_dlt.duckdb"
     pipeline = dlt.pipeline(
@@ -183,6 +203,7 @@ def main():
     collect_attendance()
     collect_speeches()
     collect_alternatives()
+    collect_budget_data()
 
 
 if __name__ == "__main__":

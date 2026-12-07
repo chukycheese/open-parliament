@@ -97,6 +97,7 @@ export default function SiteHeader() {
         <nav className="site-nav" aria-label="주요 메뉴">
           <a href="/">법안</a>
           <a href="/votes/">표결</a>
+          <a href="/budget/">예산</a>
           <a href="/members/">의원</a>
           <a href="/sessions/">회기</a>
           <a href="/seminars/">행사</a>
