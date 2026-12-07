@@ -266,6 +266,7 @@ def _connect(path: str) -> sqlite3.Connection:
 
 
 def enforce_size_budget(path: str = DB_PATH, target_bytes: int = TARGET_BYTES,
+                        hard_limit_bytes: Optional[int] = None,
                         keep_days: int = DEFAULT_KEEP_DAYS,
                         node_bin: Optional[str] = None,
                         classifier: Optional[Callable[..., Dict[str, List[str]]]] = None,
@@ -273,10 +274,18 @@ def enforce_size_budget(path: str = DB_PATH, target_bytes: int = TARGET_BYTES,
     """업로드 직전에 `bills.db`를 목표 크기 아래로 줄인다.
 
     순서: ① 남은 본문의 주제를 모두 저장 → ② 오래된 본문 삭제 → ③ VACUUM
-    → ④ 그래도 크면 본문 전체 삭제(주제는 이미 저장됨) → ⑤ VACUUM.
+    → ④ **hard_limit**(기본 target+15 MiB)을 넘을 때만 본문 전체 삭제 → ⑤ VACUUM.
+
+    ④를 target이 아니라 hard_limit에서 하는 이유: 2026-12-07 첫 실행에서 VACUUM 뒤
+    270.7 MiB가 되어 목표(270.0)를 0.7 MiB 넘겼다고 본문을 전부 지웠다. 상한(300)까지
+    40 MiB 넘게 남았는데도 기간 안쪽 원문까지 잃은 것이라, 여유분 안이면 보관 기간을
+    지키도록 바꿨다.
     """
+    if hard_limit_bytes is None:
+        hard_limit_bytes = target_bytes + 15 * 1024 * 1024
     result: Dict[str, Any] = {"before_bytes": os.path.getsize(path) if os.path.exists(path) else 0,
-                              "target_bytes": target_bytes, "steps": []}
+                              "target_bytes": target_bytes,
+                              "hard_limit_bytes": hard_limit_bytes, "steps": []}
     conn = _connect(path)
     try:
         before = size_report(conn, path)
@@ -299,7 +308,7 @@ def enforce_size_budget(path: str = DB_PATH, target_bytes: int = TARGET_BYTES,
         result["steps"].append({"vacuumed_bytes": size})
         log(f"VACUUM 후: {_to_mib(size)}")
 
-    if size > target_bytes:
+    if size > hard_limit_bytes:
         conn = _connect(path)
         try:
             forced = prune_speech_bodies(conn, keep_days=0, require_topics=False)
@@ -307,16 +316,17 @@ def enforce_size_budget(path: str = DB_PATH, target_bytes: int = TARGET_BYTES,
             conn.close()
         size = vacuum(path)
         result["steps"].append({"forced_pruned_bodies": forced, "vacuumed_bytes": size})
-        log(f"목표 초과 — 본문 전체 삭제 {forced:,}건 후 VACUUM: {_to_mib(size)}")
+        log(f"hard limit 초과 — 본문 전체 삭제 {forced:,}건 후 VACUUM: {_to_mib(size)}")
 
     result["after_bytes"] = size
-    result["ok"] = size <= target_bytes
+    result["ok"] = size <= hard_limit_bytes
     if not result["ok"]:
-        log(f"⚠️ bills.db {_to_mib(size)} — 목표 {_to_mib(target_bytes)}를 넘습니다. "
+        log(f"⚠️ bills.db {_to_mib(size)} — hard limit {_to_mib(hard_limit_bytes)}를 넘습니다. "
             f"R2 업로드 상한은 {_to_mib(R2_UPLOAD_LIMIT_BYTES)}입니다. "
             "워크플로 gzip 업로드 패치(downloads/open-parliament-workflow-patch/db-gzip)를 적용해야 합니다.")
     else:
-        log(f"✅ bills.db {_to_mib(size)} — 목표 {_to_mib(target_bytes)} 이내")
+        log(f"✅ bills.db {_to_mib(size)} — hard limit {_to_mib(hard_limit_bytes)} 이내"
+            f"(목표 {_to_mib(target_bytes)})")
     return result
 
 

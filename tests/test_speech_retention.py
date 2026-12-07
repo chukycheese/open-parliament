@@ -202,11 +202,11 @@ class SizeBudgetTest(unittest.TestCase):
         db = make_db(rows=rows, with_topics=[("M1", i, '["labor"]') for i in range(1, 60)])
         before = os.path.getsize(db)
         result = speech_topics.enforce_size_budget(
-            db, target_bytes=160 * 1024, classifier=lambda rows_: {},
-            log=lambda *_: None)
+            db, target_bytes=160 * 1024, hard_limit_bytes=200 * 1024,
+            classifier=lambda rows_: {}, log=lambda *_: None)
         after = os.path.getsize(db)
         self.assertLess(after, before)
-        self.assertTrue(result["ok"], f"{after} > target")
+        self.assertTrue(result["ok"], f"{after} > hard limit")
         conn = sqlite3.connect(db)
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM speeches WHERE body IS NOT NULL")
                          .fetchone()[0], 0)
@@ -214,10 +214,28 @@ class SizeBudgetTest(unittest.TestCase):
         self.assertEqual(conn.execute("SELECT SUM(chars) FROM speeches").fetchone()[0], 2000 * 59)
         conn.close()
 
+    def test_keeps_recent_bodies_when_within_hard_limit(self):
+        """목표를 넘어도 hard limit 안이면 본문 전체 삭제(기간 무시)를 하지 않는다."""
+        rows = [("M1", i, "A1", "의원", "당", "위원", "위", None,
+                 (date.today() - timedelta(days=1)).isoformat(), "1", "안건", 200,
+                 "최근 발언 " * 200) for i in range(1, 20)]
+        db = make_db(rows=rows, with_topics=[("M1", i, '["labor"]') for i in range(1, 20)])
+        size = os.path.getsize(db)
+        result = speech_topics.enforce_size_budget(
+            db, target_bytes=size - 1, hard_limit_bytes=size * 2,
+            keep_days=30, classifier=lambda rows_: {}, log=lambda *_: None)
+        self.assertTrue(result["ok"])
+        conn = sqlite3.connect(db)
+        # 기간(30일) 안쪽 발언은 본문이 남아 있어야 한다
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM speeches WHERE body IS NOT NULL")
+                         .fetchone()[0], 19)
+        conn.close()
+        self.assertFalse(any("forced_pruned_bodies" in step for step in result["steps"]))
+
     def test_enforce_reports_failure_when_target_unreachable(self):
         db = make_db()
-        result = speech_topics.enforce_size_budget(db, target_bytes=1, classifier=lambda rows_: {},
-                                                   log=lambda *_: None)
+        result = speech_topics.enforce_size_budget(db, target_bytes=1, hard_limit_bytes=1,
+                                                   classifier=lambda rows_: {}, log=lambda *_: None)
         self.assertFalse(result["ok"])
         self.assertIn("after_bytes", result)
 

@@ -287,7 +287,9 @@ GitHub App에 `workflows` 쓰기 권한이 없어 고칠 수 없으므로 **코�
 - **호출 지점**: 수집 직후 `fetch_speeches.py`가 주제 저장·기간 지난 원문 삭제를 하고
   (`SKIP_SPEECH_DIET=1`로 끔), 업로드 직전에 항상 도는 `migrate_to_duckdb.py`가
   `speech_topics.enforce_size_budget()`으로 목표치(`TARGET_BYTES`, 270 MiB)까지 줄이고
-  `VACUUM`합니다. 그래도 넘으면 본문을 모두 지운 뒤(주제는 이미 저장됨) 다시 줄입니다.
+  `VACUUM`합니다. `hard_limit`(`TARGET_BYTES`+15 MiB = 285 MiB)을 넘을 때만 본문을 전부 지운 뒤
+  (주제는 이미 저장됨) 다시 줄입니다 — 목표를 조금 넘겼다고 보관 기간을 무시하지 않기 위해서입니다.
+  `SKIP_DB_DIET=1`로 끕니다.
 - **지어지는 것과 잃는 것**: 기간이 지난 발언의 **원문과 안건명**을 잃습니다. 그 원문으로
   주제를 다시 뽑으려면 회의록을 다시 받아야 합니다(주제 값 자체는 `speech_topics`에 남습니다).
   건수·글자 수·의원·회의·날짜는 그대로라 화면 숫자는 바뀌지 않습니다.
