@@ -28,9 +28,17 @@
 
 SQLite(bills.db)에 speeches(발언 본문 포함) · speech_meetings(회의 단위)를 둔다.
 수집 직후 `speech_topics.maintain_after_collect()`가 발언별 주제를 `speech_topics`에
-저장하고, `SPEECH_BODY_KEEP_DAYS`(기본 30일)가 지난 발언의 본문·안건명만 지운다.
-집계에 쓰는 컬럼과 주제는 남기므로 화면 숫자는 그대로다(R2 업로드 300 MiB 상한 대응).
+저장하고, 보관 기간(gzip 업로드면 182일, 평문 업로드면 30일)이 지난 발언의 본문·
+안건명만 지운다. 집계에 쓰는 컬럼과 주제는 남기므로 화면 숫자는 그대로다.
 배포 산출물에는 원문을 넣지 않는다(집계만 export_speeches.py에서 낸다).
+
+## 원문 복구(backfill)
+
+2026-12-07 실행의 과잉 삭제로 모든 발언의 본문이 NULL이 되었다. gzip 업로드 모드에서는
+`backfill_speech_bodies()`가 수집 기간 창(182일) 안의 빈 발언을 회의록에서 다시 받아
+`body`·`agenda_title`만 채운다. 회의록 파서는 위의 `parse_minutes()`를 그대로 쓰고,
+한 실행에 회의 `SPEECH_BACKFILL_MAX_MEETINGS`(기본 60)개까지만 처리한다.
+평문 업로드 모드에서는 30일 보관 정책이 다시 지우므로 복구를 아예 하지 않는다.
 """
 import html as html_mod
 import os
@@ -69,6 +77,9 @@ HEADERS = {
 DEFAULT_WINDOW_DAYS = int(os.getenv("SPEECH_WINDOW_DAYS", "182"))
 DEFAULT_MAX_MEETINGS = int(os.getenv("SPEECH_MAX_MEETINGS", "40"))
 DEFAULT_MAX_SECONDS = int(os.getenv("SPEECH_MAX_SECONDS", "900"))
+# 원문 복구 상한 — 실측 회의당 약 4초라 60회의 ≈ 4분.
+DEFAULT_BACKFILL_MAX_MEETINGS = int(os.getenv("SPEECH_BACKFILL_MAX_MEETINGS", "60"))
+DEFAULT_BACKFILL_MAX_SECONDS = int(os.getenv("SPEECH_BACKFILL_MAX_SECONDS", "900"))
 
 # 본회의 / 특별위원회 / 예산결산특별위원회 / 국정감사 / 국정조사 (사이트 탭 class_id_sch)
 CLASS_TABS = {
@@ -470,6 +481,161 @@ def save_meeting(conn: sqlite3.Connection, meeting: Dict[str, Any],
             "matched": matched}
 
 
+# ─── 원문 복구(backfill) ─────────────────────────────────
+
+def count_meetings_missing_bodies(conn: sqlite3.Connection, since: str) -> int:
+    """`since`(YYYY-MM-DD) 이후 발언 중 본문이 NULL인 회의 수."""
+    try:
+        return int(conn.execute(
+            "SELECT COUNT(DISTINCT mnts_id) FROM speeches "
+            "WHERE body IS NULL AND conf_dt >= ?", (since,)).fetchone()[0] or 0)
+    except sqlite3.OperationalError:
+        return 0
+
+
+def meetings_missing_bodies(conn: sqlite3.Connection, since: str,
+                            limit: Optional[int] = None) -> List[Dict[str, Any]]:
+    """`since` 이후 본문이 비어 있는 회의를 최신순으로 돌려준다.
+
+    이미 본문이 있는 회의는 나오지 않으므로 복구를 다시 돌려도 같은 일을 하지 않는다(멱등).
+    """
+    sql = ("SELECT mnts_id, MIN(conf_dt) AS conf_dt, COUNT(*) AS missing "
+           "FROM speeches WHERE body IS NULL AND conf_dt >= ? "
+           "GROUP BY mnts_id ORDER BY conf_dt DESC, mnts_id DESC")
+    params: List[Any] = [since]
+    if limit:
+        sql += " LIMIT ?"
+        params.append(int(limit))
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return [{"mnts_id": row[0], "conf_dt": row[1], "missing": int(row[2] or 0)} for row in rows]
+
+
+def restore_meeting_bodies(conn: sqlite3.Connection, mnts_id: str,
+                           parsed: Dict[str, Any]) -> Dict[str, int]:
+    """파싱된 회의록으로 그 회의의 빈 본문·안건명만 채운다.
+
+    - `body`가 NULL인 행만 UPDATE한다. 이미 본문이 있는 행은 건드리지 않는다.
+    - 발화자 이름이 저장된 `hg_nm`과 다르면 건너뛴다 — 회의록이 개정되어 발언 번호가
+      달라졌을 때 다른 사람 발언을 붙이는 것을 막는다(이름은 같은 파서가 저장한 값이다).
+    - 없는 발언 번호를 새로 INSERT하지 않는다(건수·집계를 바꾸지 않는다).
+    """
+    try:
+        rows = conn.execute(
+            "SELECT speech_no, hg_nm FROM speeches WHERE mnts_id = ? AND body IS NULL",
+            (mnts_id,)).fetchall()
+    except sqlite3.OperationalError:
+        return {"filled": 0, "name_mismatch": 0, "candidates": 0}
+    wanted = {int(no): (name or "") for no, name in rows}
+    updates: List[Tuple[Any, ...]] = []
+    mismatch = 0
+    for speech in parsed.get("speeches") or []:
+        no = int(speech["speech_no"])
+        if no not in wanted:
+            continue
+        saved_name = re.sub(r"\s+", "", wanted[no])
+        new_name = re.sub(r"\s+", "", speech.get("speaker") or "")
+        if saved_name and new_name and saved_name != new_name:
+            mismatch += 1
+            continue
+        # 파싱된 본문이 빈 문자열이어도 그대로 쓴다 — NULL로 두면 이 회의가 매 실행마다
+        # 다시 "복구 필요"로 잡혀 상한을 소모한다(빈 발언은 원래 저장도 ''다).
+        updates.append((speech.get("body") or "", speech.get("agenda_title") or "",
+                        mnts_id, no))
+    if updates:
+        conn.executemany(
+            "UPDATE speeches SET body = ?, "
+            "agenda_title = COALESCE(NULLIF(agenda_title, ''), ?) "
+            "WHERE mnts_id = ? AND speech_no = ? AND body IS NULL",
+            updates)
+        conn.commit()
+    return {"filled": len(updates), "name_mismatch": mismatch, "candidates": len(wanted)}
+
+
+def backfill_speech_bodies(db_path: str = DB_PATH, window_days: Optional[int] = None,
+                           max_meetings: Optional[int] = None,
+                           max_seconds: Optional[int] = None,
+                           since: Optional[str] = None,
+                           gzip_mode: Optional[bool] = None,
+                           client: Optional[httpx.Client] = None,
+                           fetch_page: Optional[Any] = None,
+                           log: Any = print) -> Dict[str, Any]:
+    """회의록에서 빈 발언 원문을 다시 받아 채운다. gzip 업로드 모드에서만 한다.
+
+    평문 업로드 모드에서는 보관 기간(30일)이 다시 지우므로 손해만 보고 복구하지 않는다.
+    한 실행에 회의 `max_meetings`(기본 60)개까지만 처리하고 남은 회의 수를 로그로 남긴다.
+    """
+    import speech_topics
+
+    policy = speech_topics.retention_policy(gzip_mode=gzip_mode)
+    log(speech_topics.describe_policy(policy))
+    if not policy["gzip"]:
+        log("발언 원문 복구 건너뜀 — gzip 업로드가 아니어서 30일 보관 정책이 다시 지웁니다")
+        return {"skipped": True, "reason": "non-gzip"}
+
+    window_days = DEFAULT_WINDOW_DAYS if window_days is None else window_days
+    max_meetings = DEFAULT_BACKFILL_MAX_MEETINGS if max_meetings is None else max_meetings
+    max_seconds = DEFAULT_BACKFILL_MAX_SECONDS if max_seconds is None else max_seconds
+    since = since or _window_start(window_days)
+
+    init_speech_tables(db_path)
+    own_client = False
+    page_loader = fetch_page
+    if page_loader is None:
+        if client is None:
+            client = _client()
+            own_client = True
+        page_loader = lambda mid: fetch_minutes(client, mid)  # noqa: E731
+    started = time.monotonic()
+    summary: Dict[str, Any] = {
+        "since": since, "gzip": True, "remaining_before": 0, "remaining_after": 0,
+        "attempted": 0, "restored_meetings": 0, "restored_speeches": 0,
+        "name_mismatch": 0, "failed": [], "stopped_by": None,
+    }
+    conn = sqlite3.connect(db_path, timeout=120)
+    try:
+        summary["remaining_before"] = count_meetings_missing_bodies(conn, since)
+        todo = meetings_missing_bodies(conn, since, limit=max_meetings)
+        log(f"발언 원문 복구: 기간 {since} 이후 본문 없는 회의 {summary['remaining_before']:,}개 "
+            f"· 이번 실행 상한 {max_meetings}개")
+        for meeting in todo:
+            if time.monotonic() - started > max_seconds:
+                summary["stopped_by"] = "time"
+                print(f"⏱️ 복구 시간 예상({max_seconds}s) 소진 — 남은 회의는 다음 실행에서")
+                break
+            mid = meeting["mnts_id"]
+            summary["attempted"] += 1
+            try:
+                parsed = parse_minutes(page_loader(mid))
+            except Exception as exc:  # noqa: BLE001 - 한 회의 실패로 전체를 멈추지 않는다
+                summary["failed"].append({"mnts_id": mid, "error": str(exc)})
+                print(f"⚠️ 회의 {mid} 회의록 재수집 실패: {exc}")
+                continue
+            if not parsed["speeches"]:
+                summary["failed"].append({"mnts_id": mid, "error": "발언 0건 (형식 확인 필요)"})
+                continue
+            stat = restore_meeting_bodies(conn, mid, parsed)
+            summary["name_mismatch"] += stat["name_mismatch"]
+            summary["restored_speeches"] += stat["filled"]
+            if stat["filled"]:
+                summary["restored_meetings"] += 1
+            elif stat["name_mismatch"]:
+                summary["failed"].append({"mnts_id": mid,
+                                          "error": f"발화자 불일치 {stat['name_mismatch']}건"})
+            time.sleep(0.3)
+        summary["remaining_after"] = count_meetings_missing_bodies(conn, since)
+    finally:
+        conn.close()
+        if own_client:
+            client.close()
+    log(f"발언 원문 복구: 회의 {summary['restored_meetings']}개 · 발언 "
+        f"{summary['restored_speeches']:,}건 채움 · 실패 {len(summary['failed'])}개 · "
+        f"남은 회의 {summary['remaining_after']:,}개")
+    return summary
+
+
 # ─── 수집 실행 ────────────────────────────────────────────
 
 def _window_start(days: int, today: Optional[date] = None) -> str:
@@ -544,6 +710,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max", type=int, default=DEFAULT_MAX_MEETINGS,
                         help="이번 실행에서 받을 회의 수 상한. 기본 40")
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
+    parser.add_argument("--backfill-max", type=int, default=DEFAULT_BACKFILL_MAX_MEETINGS,
+                        help="이번 실행에서 원문을 복구할 회의 수 상한. 기본 60")
+    parser.add_argument("--backfill-max-seconds", type=int, default=DEFAULT_BACKFILL_MAX_SECONDS)
     parser.add_argument("--since", type=str, default=None, help="YYYY-MM-DD (테스트용)")
     parser.add_argument("--list-only", action="store_true", help="목록만 세고 끝낸다")
     parser.add_argument("--db", type=str, default=DB_PATH)
@@ -568,14 +737,25 @@ def main(argv: Optional[List[str]] = None) -> int:
           f"{summary['speeches']:,}건 · 글자 {summary['chars']:,} · 매칭 {summary['matched']:,} · "
           f"실패 {len(summary['failed'])}건")
 
+    # 원문 복구(gzip 업로드 모드에서만) — 주제 저장·기간 정리보다 먼저 해야 복구분까지
+    # 같은 실행에서 분류되고, 아직 빈 발언을 보관 기간으로 오해해 지우지 않는다.
+    if os.getenv("SPEECH_SKIP_BACKFILL") != "1":
+        try:
+            backfill_speech_bodies(db_path=args.db, window_days=args.window,
+                                   max_meetings=args.backfill_max,
+                                   max_seconds=args.backfill_max_seconds)
+        except Exception as exc:  # noqa: BLE001 - 복구가 실패해도 수집 결과는 남긴다
+            print(f"⚠️ 발언 원문 복구 실패 (계속 진행): {exc}")
+    else:
+        print("SPEECH_SKIP_BACKFILL=1 — 발언 원문 복구 건너뜀")
+
     # 원문 보관 정책(이슈: bills.db 300 MiB 초과) — 본문을 지우기 전에 발언별 주제를
-    # `speech_topics`에 저장하고, 기간이 지난 본문만 지운다. 집계 컬럼은 그대로 둔다.
+    # `speech_topics`에 저장하고, 보관 기간(gzip 182일 / 평문 30일)이 지난 본문만 지운다.
+    # 기간은 `speech_topics.retention_policy()`가 워크플로의 업로드 방식으로 정한다.
     try:
         import speech_topics
 
-        speech_topics.maintain_after_collect(
-            args.db, keep_days=int(os.getenv("SPEECH_BODY_KEEP_DAYS",
-                                             speech_topics.DEFAULT_KEEP_DAYS)))
+        speech_topics.maintain_after_collect(args.db)
     except Exception as exc:  # noqa: BLE001 - 원문 정리가 실패해도 수집 결과는 남긴다
         print(f"⚠️ 발언 원문 정리 실패 (계속 진행): {exc}")
     return 0

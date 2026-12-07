@@ -202,7 +202,7 @@ class SizeBudgetTest(unittest.TestCase):
         db = make_db(rows=rows, with_topics=[("M1", i, '["labor"]') for i in range(1, 60)])
         before = os.path.getsize(db)
         result = speech_topics.enforce_size_budget(
-            db, target_bytes=160 * 1024, hard_limit_bytes=200 * 1024,
+            db, target_bytes=160 * 1024, hard_limit_bytes=200 * 1024, gzip_mode=False,
             classifier=lambda rows_: {}, log=lambda *_: None)
         after = os.path.getsize(db)
         self.assertLess(after, before)
@@ -222,7 +222,7 @@ class SizeBudgetTest(unittest.TestCase):
         db = make_db(rows=rows, with_topics=[("M1", i, '["labor"]') for i in range(1, 20)])
         size = os.path.getsize(db)
         result = speech_topics.enforce_size_budget(
-            db, target_bytes=size - 1, hard_limit_bytes=size * 2,
+            db, target_bytes=size - 1, hard_limit_bytes=size * 2, gzip_mode=False,
             keep_days=30, classifier=lambda rows_: {}, log=lambda *_: None)
         self.assertTrue(result["ok"])
         conn = sqlite3.connect(db)
@@ -235,6 +235,7 @@ class SizeBudgetTest(unittest.TestCase):
     def test_enforce_reports_failure_when_target_unreachable(self):
         db = make_db()
         result = speech_topics.enforce_size_budget(db, target_bytes=1, hard_limit_bytes=1,
+                                                   gzip_mode=False,
                                                    classifier=lambda rows_: {}, log=lambda *_: None)
         self.assertFalse(result["ok"])
         self.assertIn("after_bytes", result)

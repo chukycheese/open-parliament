@@ -271,29 +271,48 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 
 R2 업로드 단계(`wrangler r2 object put`)는 **300 MiB를 넘는 파일을 거부합니다**. 2026-12-07
 정기 실행에서 `bills.db`가 309 MiB가 되어 `Upload DB to R2`가 실패했습니다(파이프라인 run
-47713645938). 월 210MB 규모의 원문을 계속 쌓으면 12개월치에서 또 넘깁니다. 워크플로 YAML은
-GitHub App에 `workflows` 쓰기 권한이 없어 고칠 수 없으므로 **코드에서** 해결합니다.
+47713645938). 워크플로 YAML은 GitHub App에 `workflows` 쓰기 권한이 없어 고칠 수 없으므로
+**코드에서** 해결합니다.
 
+**보관 정책은 워크플로의 업로드 방식에 따라 두 갈래입니다** (`speech_topics.retention_policy()`).
+
+| 모드 | 판별 | 보관 기간 | 크기 초과 시 |
+| --- | --- | --- | --- |
+| 평문 | 워크플로가 `bills.db`를 그대로 올림 | `KEEP_DAYS_PLAIN` **30일** | `HARD_LIMIT_BYTES`(285 MiB) 넘을 때만 강제 삭제 |
+| gzip | 워크플로가 `bills.db.gz`를 올리거나 `bills.db`를 gzip으로 압축 | `KEEP_DAYS_GZIP` **182일**(수집 창과 같음) | **지우지 않음**(업로드 파일은 5배 이상 작음) |
+
+- **gzip 모드 판별** (`speech_topics.detect_gzip_upload()`): `.github/workflows/daily-pipeline.yml`에서
+  `r2 object put … bills.db.gz` 또는 `gzip … bills.db` 줄을 찾습니다. 정규식이라 오탐이 있을 수 있지만,
+  오탐은 "gzip 모드"로 기울 뿐이라 원문을 **덜** 지웁니다 — 실제 업로드가 평문이면 Wrangler 300 MiB
+  상한에서 단계가 실패하며 로그에 드러납니다(데이터 삭제 없음). 미탐은 원문을 지우는 쪽이므로
+  신호가 하나라도 보이면 gzip으로 봅니다. `SPEECH_STORAGE_MODE=gzip|plain` 환경변수로 강제할 수 있습니다.
 - **무엇을 남기나**: 사이트는 발언의 건수·글자 수·주제·의원·회의·날짜만 씁니다. 원문(全文)은
   `web/lib/topicTags.mjs`로 주제를 뽑을 때 말고는 쓰이지 않습니다.
 - **순서**: ① 아직 분류하지 않은 발언의 주제를 `speech_topics`(발언별 주제 JSON)에 저장
-  (`web/scripts/classify-speeches.mjs`, 웹과 같은 분류기) → ② `SPEECH_BODY_KEEP_DAYS`(기본
-  30일)보다 오래된 발언의 `speeches.body`와 `speeches.agenda_title`을 `NULL`로 변경 →
-  ③ `VACUUM`으로 빈 페이지 회수. 달력 기준(최근 20개 회의)만 안건명을 보여 주므로 기간 지난
-  안건명은 화면에 쓰이지 않습니다.
+  (`web/scripts/classify-speeches.mjs`, 웹과 같은 분류기) → ② 보관 기간이 지난 발언의
+  `speeches.body`와 `speeches.agenda_title`을 `NULL`로 변경 → ③ `VACUUM`으로 빈 페이지 회수.
+  달력 기준(최근 20개 회의)만 안건명을 보여 주므로 기간 지난 안건명은 화면에 쓰이지 않습니다.
 - **남기는 컬럼**: `mnts_id`·`speech_no`·`mona_cd`·`hg_nm`·`poly_nm`·`position`·`committee`·
   `subcommittee`·`conf_dt`·`agenda_no`·`chars` + `speech_topics.topics`. `/members/[id]`
   발언 축과 `/stats`는 이 컬럼만 씁니다.
 - **호출 지점**: 수집 직후 `fetch_speeches.py`가 주제 저장·기간 지난 원문 삭제를 하고
   (`SKIP_SPEECH_DIET=1`로 끔), 업로드 직전에 항상 도는 `migrate_to_duckdb.py`가
-  `speech_topics.enforce_size_budget()`으로 목표치(`TARGET_BYTES`, 270 MiB)까지 줄이고
-  `VACUUM`합니다. `hard_limit`(`TARGET_BYTES`+15 MiB = 285 MiB)을 넘을 때만 본문을 전부 지운 뒤
-  (주제는 이미 저장됨) 다시 줄입니다 — 목표를 조금 넘겼다고 보관 기간을 무시하지 않기 위해서입니다.
+  `speech_topics.enforce_size_budget()`으로 같은 정책을 적용하고 `VACUUM`합니다. 보관 기간은
+  두 곳 모두 `retention_policy()` 한 곳에서 정합니다(`SPEECH_BODY_KEEP_DAYS`로 수동 지정 가능).
   `SKIP_DB_DIET=1`로 끕니다.
-- **지어지는 것과 잃는 것**: 기간이 지난 발언의 **원문과 안건명**을 잃습니다. 그 원문으로
-  주제를 다시 뽑으려면 회의록을 다시 받아야 합니다(주제 값 자체는 `speech_topics`에 남습니다).
+- **원문 복구(backfill)**: 2026-12-07 과잉 삭제로 모든 발언 본문이 NULL이 되었습니다.
+  gzip 모드에서만 `fetch_speeches.py`가 수집 기간(182일) 안에서 `body IS NULL`인 회의를
+  최신순으로 찾아 회의록에서 **다시 받아 `body`·`agenda_title`을 채웁니다**. 기존 파서
+  (`parse_minutes`)를 그대로 쓰고, 한 실행에 `SPEECH_BACKFILL_MAX_MEETINGS`(기본 **60**)
+  회의까지만 처리한 뒤 남은 회의 수를 로그로 남깁니다(실측 회의당 약 4초 → 60회의 ≈ 4분).
+  이미 본문이 있는 행은 건드리지 않아 여러 번 돌려도 같은 일을 하지 않으며(멱등), 발화자 이름이
+  저장된 `hg_nm`과 다르면 건너뜁니다. 평문 모드에서는 30일 정책이 다시 지우므로 아예 하지 않습니다
+  (`SPEECH_SKIP_BACKFILL=1`로 끌 수 있습니다).
+- **지어지는 것과 잃는 것**: 평문 모드에서 기간이 지난 발언의 **원문과 안건명**을 잃습니다.
+  그 원문으로 주제를 다시 뽑으려면 회의록을 다시 받아야 합니다(주제 값 자체는 `speech_topics`에 남습니다).
   건수·글자 수·의원·회의·날짜는 그대로라 화면 숫자는 바뀌지 않습니다.
-- **점검**: `verify_db.py`가 매번 `bills.db` 크기와 테이블별 점유(`dbstat`)를 찍습니다.
+- **점검**: `verify_db.py`가 매번 `bills.db` 크기와 테이블별 점유(`dbstat`)를 찍고,
+  현재 보관 모드(gzip/평문)와 gzip 파일 크기가 상한과 무관함을 함께 보여 줍니다.
   `python speech_topics.py --report-only`로 같은 표를 따로 볼 수 있습니다.
 - **실측(2026-12-07, 실제 수집 데이터 16,858발언·40회의 표본)**: 파일 10.03 → 5.29 MiB,
   `speeches` 7.39 → 2.18 MiB(행당 460B → 136B), `speech_topics` +0.36 MiB. 같은 비율을
