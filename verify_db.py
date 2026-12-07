@@ -76,8 +76,40 @@ def check(duck_path=DUCK_PATH, sqlite_path=SQLITE_PATH) -> list:
                 )
         except Exception as exc:
             problems.append(f"{sqlite_path.name} 열기 실패: {exc}")
+        _print_size_report(sqlite_path)
 
     return problems
+
+
+def _print_size_report(sqlite_path) -> None:
+    """bills.db 크기·테이블별 점유를 찍는다(판정에는 쓰지 않는다).
+
+    R2 업로드 상한(300 MiB)을 넘으면 누가 봐도 알 수 있게 경고한다. 실제로 줄이는 것은
+    업로드 직전에 도는 `migrate_to_duckdb.py`의 `speech_topics.enforce_size_budget()`
+    이고, 이 함수는 읽기 전용이다(배포 워크플로가 받은 DB를 건드리지 않게).
+    """
+    try:
+        import speech_topics
+
+        conn = sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)
+        try:
+            report = speech_topics.size_report(conn, str(sqlite_path))
+        finally:
+            conn.close()
+        print("  bills.db 크기:")
+        for line in speech_topics.format_size_report(report, top=10).splitlines():
+            print(line)
+        limit = speech_topics.R2_UPLOAD_LIMIT_BYTES
+        if report["file_bytes"] > limit:
+            message = (
+                f"bills.db {report['file_bytes'] / 1048576:.1f} MiB — R2 업로드 상한 "
+                f"{limit / 1048576:.0f} MiB을 넘었습니다. 발언 원문 정리가 실행되는지 확인하세요."
+            )
+            print(f"  ⚠️ {message}")
+            if os.getenv("GITHUB_ACTIONS"):
+                print(f"::warning::{message}")
+    except Exception as exc:  # noqa: BLE001 - 크기 보고가 점검을 막지 않는다
+        print(f"  bills.db 크기 보고 건너뜀 ({exc})")
 
 
 def main() -> int:

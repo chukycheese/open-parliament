@@ -26,9 +26,11 @@
 
 ## 저장
 
-SQLite(bills.db)에 speeches(발언 원문 포함) · speech_meetings(회의 단위)를 둔다.
-원문을 남기는 이유는 분류기(web/lib/topicTags.mjs)가 바뀔 때 다시 받지 않고 재태깅하기
-위해서다. 배포 산출물에는 원문을 넣지 않는다(집계만 export_speeches.py에서 낸다).
+SQLite(bills.db)에 speeches(발언 본문 포함) · speech_meetings(회의 단위)를 둔다.
+수집 직후 `speech_topics.maintain_after_collect()`가 발언별 주제를 `speech_topics`에
+저장하고, `SPEECH_BODY_KEEP_DAYS`(기본 30일)가 지난 발언의 본문·안건명만 지운다.
+집계에 쓰는 컬럼과 주제는 남기므로 화면 숫자는 그대로다(R2 업로드 300 MiB 상한 대응).
+배포 산출물에는 원문을 넣지 않는다(집계만 export_speeches.py에서 낸다).
 """
 import html as html_mod
 import os
@@ -565,6 +567,17 @@ def main(argv: Optional[List[str]] = None) -> int:
           f"{summary['skipped_existing']}건 · 이번 {summary['collected']}건 · 발언 "
           f"{summary['speeches']:,}건 · 글자 {summary['chars']:,} · 매칭 {summary['matched']:,} · "
           f"실패 {len(summary['failed'])}건")
+
+    # 원문 보관 정책(이슈: bills.db 300 MiB 초과) — 본문을 지우기 전에 발언별 주제를
+    # `speech_topics`에 저장하고, 기간이 지난 본문만 지운다. 집계 컬럼은 그대로 둔다.
+    try:
+        import speech_topics
+
+        speech_topics.maintain_after_collect(
+            args.db, keep_days=int(os.getenv("SPEECH_BODY_KEEP_DAYS",
+                                             speech_topics.DEFAULT_KEEP_DAYS)))
+    except Exception as exc:  # noqa: BLE001 - 원문 정리가 실패해도 수집 결과는 남긴다
+        print(f"⚠️ 발언 원문 정리 실패 (계속 진행): {exc}")
     return 0
 
 

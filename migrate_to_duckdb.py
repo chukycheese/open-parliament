@@ -76,6 +76,23 @@ def migrate_committee_meetings(con_sql, con_duck):
     )
     print(f"committee_meetings: {len(rows)} rows migrated")
 
+def _enforce_db_budget() -> None:
+    """R2 업로드(300 MiB 상한) 직전에 bills.db를 줄여 둔다.
+
+    워크플로 YAML은 GitHub App의 `workflows` 권한이 없어 고칠 수 없으므로, 업로드 직전에
+    항상 도는 이 스크립트(migrate → verify → wrangler put)에서 처리한다.
+    """
+    if os.getenv("SKIP_DB_DIET") == "1":
+        print("SKIP_DB_DIET=1 — bills.db 크기 정리 건너뜀")
+        return
+    try:
+        import speech_topics
+
+        speech_topics.enforce_size_budget(str(SQLITE_PATH))
+    except Exception as exc:  # noqa: BLE001 - 크기 정리가 실패해도 마이그레이션은 끝낸다
+        print(f"⚠️ bills.db 크기 정리 실패 (계속 진행): {exc}")
+
+
 def main():
     if not SQLITE_PATH.exists():
         print("bills.db not found")
@@ -88,6 +105,7 @@ def main():
     con_duck.close()
     con_sql.close()
     print("migration done")
+    _enforce_db_budget()
     return 0
 
 if __name__ == "__main__":
