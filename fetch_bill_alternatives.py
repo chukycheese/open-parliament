@@ -46,21 +46,23 @@ USER_AGENT = (
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = str(BASE_DIR / "bills.db")
+DUCKDB_PATH = str(BASE_DIR / "bills_dlt.duckdb")
 DATA_PATH = str(BASE_DIR / "web" / "data" / "bill-alternatives.json")
 PUBLIC_DATA_PATH = str(BASE_DIR / "web" / "public" / "data" / "bill-alternatives.json")
 
-# 요청 사이 간격(초). 123건 기준 1분 안쪽이고, 사이트에 부담을 주지 않는다.
+# 요청 사이 간격(초).
 DEFAULT_DELAY = 0.35
 RETRIES = 2
 
 # 대안 이름에서 위원장 표기를 떼어 화면용 이름을 만든다.
 _TRAILING_OWNER_RE = re.compile(r"\s*\((?:[^()]*위원장|[^()]*위원회)\)\s*$")
+_COMMITTEE_FROM_NAME_RE = re.compile(r"\(([^()]+)위원장\)\s*$")
 
 
 def _client() -> httpx.Client:
     return httpx.Client(
         headers={"User-Agent": USER_AGENT, "Referer": SUBSTITUTE_LIST_PAGE},
-        timeout=40.0,
+        timeout=httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0),
         follow_redirects=True,
     )
 
@@ -327,10 +329,160 @@ def save(payload: Dict[str, Any], db_path: str = DB_PATH,
         except sqlite3.Error as exc:
             print(f"SQLite 저장 건너뜀: {exc}")
     for path in (out_path, public_path):
+        if not path:
+            continue
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=0)
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
             f.write("\n")
+
+
+def _derive_committee(bill_name: Optional[str]) -> Optional[str]:
+    if not bill_name:
+        return None
+    m = _COMMITTEE_FROM_NAME_RE.search(bill_name)
+    if not m:
+        return None
+    stem = m.group(1).strip()
+    return stem if stem.endswith("위원회") else f"{stem}위원회"
+
+
+def find_db_substitute_candidates(
+    db_path: str = DB_PATH,
+    duckdb_path: str = DUCKDB_PATH,
+) -> List[Dict[str, Any]]:
+    """bills.db / bills_dlt.duckdb 에서 의결·번호 부여된 '(대안)' 법안 후보를 찾는다."""
+    by_id: Dict[str, Dict[str, Any]] = {}
+
+    def _add_rows(rows) -> None:
+        for bill_id, bill_no, bill_name, committee, proc_dt in rows:
+            bid = _clean(bill_id)
+            if not bid or bid in by_id:
+                continue
+            cleaned_name = _clean(bill_name)
+            by_id[bid] = {
+                "bill_id": bid,
+                "bill_no": _clean(bill_no),
+                "bill_name": cleaned_name,
+                "committee": _clean(committee) or _derive_committee(cleaned_name),
+                "decision_date": _date(proc_dt),
+            }
+
+    if db_path and os.path.exists(db_path):
+        try:
+            conn = sqlite3.connect(db_path)
+            try:
+                rows = conn.execute(
+                    "SELECT bill_id, bill_no, bill_name, committee, proc_dt "
+                    "FROM analyzed_bills WHERE bill_name LIKE '%(대안)%'"
+                ).fetchall()
+                _add_rows(rows)
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            pass
+
+    if duckdb_path and os.path.exists(duckdb_path):
+        try:
+            import duckdb
+
+            dconn = duckdb.connect(duckdb_path, read_only=True)
+            try:
+                for sql in (
+                    "SELECT bill_id, bill_no, bill_name, committee, proc_dt FROM assembly.bill_backlog WHERE bill_name LIKE '%(대안)%'",
+                    "SELECT bill_id, bill_no, bill_name, committee, proc_dt FROM main.analyzed_bills WHERE bill_name LIKE '%(대안)%'",
+                ):
+                    try:
+                        _add_rows(dconn.execute(sql).fetchall())
+                    except Exception:
+                        pass
+            finally:
+                dconn.close()
+        except Exception:
+            pass
+
+    return list(by_id.values())
+
+
+def load_existing_substitutes(
+    db_path: str = DB_PATH,
+    out_path: str = DATA_PATH,
+) -> Dict[str, Dict[str, Any]]:
+    """기존 JSON(커밋 기준선)과 SQLite(있으면)에서 이미 수집된 대안 연결을 불러온다."""
+    existing: Dict[str, Dict[str, Any]] = {}
+
+    if out_path and os.path.exists(out_path):
+        try:
+            with open(out_path, encoding="utf-8") as f:
+                payload = json.load(f)
+            subs = payload.get("substitutes") if isinstance(payload, dict) else None
+            if isinstance(subs, dict):
+                for alt_id, entry in subs.items():
+                    if not isinstance(entry, dict):
+                        continue
+                    bid = _clean(entry.get("bill_id") or alt_id)
+                    if not bid:
+                        continue
+                    existing[bid] = {
+                        "bill_id": bid,
+                        "bill_no": _clean(entry.get("bill_no")),
+                        "bill_name": _clean(entry.get("bill_name")),
+                        "committee": _clean(entry.get("committee")),
+                        "decision_date": _date(entry.get("decision_date")),
+                        "reflected": list(entry.get("reflected") or []),
+                    }
+        except (OSError, ValueError):
+            pass
+
+    if db_path and os.path.exists(db_path):
+        try:
+            conn = sqlite3.connect(db_path)
+            try:
+                alt_rows = conn.execute(
+                    "SELECT bill_id, bill_no, bill_name, committee, decision_date "
+                    "FROM bill_alternatives"
+                ).fetchall()
+                links_by_alt: Dict[str, List[Dict[str, Any]]] = {}
+                for alt_id, bill_id, bill_no, bill_name, propose_date in conn.execute(
+                    "SELECT alt_bill_id, bill_id, bill_no, bill_name, propose_date "
+                    "FROM bill_alternative_links ORDER BY alt_bill_id, bill_id"
+                ).fetchall():
+                    links_by_alt.setdefault(alt_id, []).append(
+                        {
+                            "bill_id": bill_id,
+                            "bill_no": bill_no,
+                            "bill_name": bill_name,
+                            "propose_date": propose_date,
+                        }
+                    )
+                for bill_id, bill_no, bill_name, committee, decision_date in alt_rows:
+                    existing[bill_id] = {
+                        "bill_id": bill_id,
+                        "bill_no": bill_no,
+                        "bill_name": bill_name,
+                        "committee": committee,
+                        "decision_date": decision_date,
+                        "reflected": links_by_alt.get(bill_id, []),
+                    }
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            pass
+
+    return existing
+
+
+def _merge_candidate_metadata(
+    target: Dict[str, Any],
+    candidate: Dict[str, Any],
+) -> Dict[str, Any]:
+    merged = {**target}
+    for key in ("bill_no", "bill_name", "committee", "decision_date"):
+        if candidate.get(key) and not merged.get(key):
+            merged[key] = candidate[key]
+    if not merged.get("committee"):
+        merged["committee"] = _derive_committee(merged.get("bill_name"))
+    return merged
 
 
 def collect(
@@ -339,24 +491,50 @@ def collect(
     public_path: str = PUBLIC_DATA_PATH,
     delay: float = DEFAULT_DELAY,
     max_substitutes: int = 0,
+    duckdb_path: str = DUCKDB_PATH,
+    refresh: bool = False,
 ) -> Dict[str, int]:
-    """대안 목록을 받아 각 대안의 반영 원안을 모으고 저장한다 (멱등).
+    """미처리 DD 대안 목록 + DB '(대안)' 후보를 모아 반영 원안을 저장한다 (누적/멱등).
 
-    max_substitutes>0 이면 앞에서부터 그 수만 조회한다(실측·장애 대비).
-    한 건이 실패해도 나머지를 계속 모으고, 실패 건수는 따로 돌려준다.
+    기존 JSON/SQLite에 reflected가 이미 있는 대안은 refresh=True가 아니면 재조회하지 않고
+    메타데이터만 보강해 과거 의결 대안이 매일 덮어쓰기로 유실되지 않게 한다.
     """
-    substitutes: List[Dict[str, Any]] = []
+    existing = {} if refresh else load_existing_substitutes(db_path=db_path, out_path=out_path)
     failed: List[str] = []
+
     with _client() as client:
         listed = fetch_substitute_list(client)
+        db_candidates = find_db_substitute_candidates(db_path=db_path, duckdb_path=duckdb_path)
+
+        candidates_by_id: Dict[str, Dict[str, Any]] = {}
+        for row in listed:
+            candidates_by_id[row["bill_id"]] = {**row}
+        for row in db_candidates:
+            bid = row["bill_id"]
+            if bid in candidates_by_id:
+                candidates_by_id[bid] = _merge_candidate_metadata(candidates_by_id[bid], row)
+            else:
+                candidates_by_id[bid] = {**row}
+
+        to_fetch: List[Dict[str, Any]] = []
+        for bid, cand in candidates_by_id.items():
+            prev = existing.get(bid)
+            if prev and prev.get("reflected"):
+                merged_entry = _merge_candidate_metadata(prev, cand)
+                merged_entry["reflected"] = list(prev["reflected"])
+                existing[bid] = merged_entry
+            else:
+                to_fetch.append(cand)
+
         if max_substitutes:
-            listed = listed[:max_substitutes]
-        for idx, row in enumerate(listed, start=1):
+            to_fetch = to_fetch[:max_substitutes]
+
+        for idx, row in enumerate(to_fetch, start=1):
             try:
                 tab = fetch_alternative_tab(client, row["bill_id"])
             except Exception as exc:  # noqa: BLE001 - 한 건 실패로 전체를 멈추지 않는다
                 failed.append(row["bill_id"])
-                print(f"  [{idx}/{len(listed)}] {row.get('bill_no')} 조회 실패: {exc}", flush=True)
+                print(f"  [{idx}/{len(to_fetch)}] {row.get('bill_no')} 조회 실패: {exc}", flush=True)
                 continue
             substitute = {**row}
             # 탭의 대안 표가 더 정확한 이름·임시번호를 준다(목록 이름에는 소관위 표기가 없음).
@@ -364,13 +542,15 @@ def collect(
                 first = tab["substitutes"][0]
                 substitute["bill_no"] = first.get("bill_no") or row.get("bill_no")
                 substitute["bill_name"] = first.get("bill_name") or row.get("bill_name")
+            if not substitute.get("committee"):
+                substitute["committee"] = _derive_committee(substitute.get("bill_name"))
             substitute["reflected"] = tab["reflected"]
-            substitutes.append(substitute)
-            if idx % 20 == 0 or idx == len(listed):
-                print(f"  [{idx}/{len(listed)}] 대안 수집 …", flush=True)
+            existing[row["bill_id"]] = substitute
+            if idx % 20 == 0 or idx == len(to_fetch):
+                print(f"  [{idx}/{len(to_fetch)}] 대안 수집 …", flush=True)
             time.sleep(delay)
 
-    payload = build_payload(substitutes)
+    payload = build_payload(list(existing.values()))
     save(payload, db_path=db_path, out_path=out_path, public_path=public_path)
     counts = payload["counts"]
     print(
@@ -390,10 +570,12 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="위원회 대안 ↔ 대안반영폐기 연결 수집")
     parser.add_argument("--db", default=DB_PATH)
+    parser.add_argument("--duckdb", default=DUCKDB_PATH)
     parser.add_argument("--out", default=DATA_PATH)
     parser.add_argument("--public", default=PUBLIC_DATA_PATH)
     parser.add_argument("--delay", type=float, default=DEFAULT_DELAY)
-    parser.add_argument("--max", type=int, default=0, help="앞에서부터 이 수만 조회(0=전체)")
+    parser.add_argument("--max", type=int, default=0, help="미수집 대상 중 이 수만 조회(0=전체)")
+    parser.add_argument("--refresh", action="store_true", help="기존 연결도 무시하고 처음부터 재수집")
     args = parser.parse_args()
     collect(
         db_path=args.db,
@@ -401,4 +583,6 @@ if __name__ == "__main__":
         public_path=args.public,
         delay=args.delay,
         max_substitutes=args.max,
+        duckdb_path=args.duckdb,
+        refresh=args.refresh,
     )
