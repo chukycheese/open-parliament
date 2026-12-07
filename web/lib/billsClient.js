@@ -4,6 +4,7 @@ let indexPromise = null;
 let membersIndexPromise = null;
 let votesIndexPromise = null;
 let chunkMapPromise = null;
+let alternativesPromise = null;
 const chunkPromises = new Map();
 
 async function fetchJson(url) {
@@ -54,6 +55,19 @@ export function loadBillChunkMap() {
     });
   }
   return chunkMapPromise;
+}
+
+/**
+ * 위원회 대안 ↔ 대안반영폐기 연결 (이슈 #80). 없으면 null로 두고 상세는 그대로 보여 준다.
+ */
+export function loadBillAlternatives() {
+  if (!alternativesPromise) {
+    alternativesPromise = fetchJson("/data/bill-alternatives.json").catch(() => {
+      alternativesPromise = null;
+      return null;
+    });
+  }
+  return alternativesPromise;
 }
 
 export async function loadBillDetail(billId) {

@@ -11,6 +11,7 @@ import {
 } from "@/components/MemberSeminarTopics";
 import {
   getAllMembers,
+  getBillAlternatives,
   getBillMap,
   getMember,
   getMemberProfile,
@@ -19,6 +20,7 @@ import {
   getStaticBillIds,
   staticParamsOrFallback,
 } from "@/lib/data";
+import { alternativeForProposal } from "@/lib/billAlternatives.mjs";
 import { formatDate, normalizeDateText } from "@/lib/format";
 import {
   countProposalOutcomes,
@@ -101,9 +103,19 @@ export default async function MemberPage({ params }) {
   const profile = getMemberProfile(member.mona_cd);
   const billMap = getBillMap();
   const staticBillIds = getStaticBillIds();
+  const alternatives = getBillAlternatives();
+  const altOptions = { staticIds: staticBillIds, knownIds: billMap };
+  const withAlternative = (proposal) =>
+    proposal
+      ? {
+          ...proposal,
+          alternative: alternativeForProposal(alternatives, proposal.bill_id, altOptions),
+        }
+      : proposal;
 
   const enrichedRecent = proposals
     .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .map(withAlternative)
     .filter(Boolean);
 
   const needsProposalFallback =
@@ -119,6 +131,7 @@ export default async function MemberPage({ params }) {
       : selectKeyProposals(fallbackBills ?? proposals, 5)
   )
     .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .map(withAlternative)
     .filter(Boolean);
 
   const outcomeCounts =
@@ -132,6 +145,7 @@ export default async function MemberPage({ params }) {
         .map((bid) => billMap.get(bid))
         .filter(Boolean)
         .map((b) => enrichMemberProposal(b, billMap, staticBillIds))
+        .map(withAlternative)
         .filter(Boolean),
     ]),
   );

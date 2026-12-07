@@ -10,6 +10,7 @@
  *   public/data/bills-index.json       목록·검색·필터·북마크·CSV용 경량 인덱스
  *   public/data/bills/chunk-map.json   bill_id -> chunk 번호 맵
  *   public/data/bills/chunks/<n>.json  500건 단위 상세 법안 맵
+ *   public/data/bill-alternatives.json 위원회 대안 연결 색인(있을 때만 복사, 이슈 #80)
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -98,6 +99,12 @@ function main() {
 
   const indexKb = (fs.statSync(indexPath).size / 1024).toFixed(0);
   const staticCount = indexEntries.filter((entry) => entry.s === 1).length;
+  // 위원회 대안 연결은 export_json.py가 별도로 쓰지만, DB 없이 빌드하는 폴백에서도
+  // 동적 상세(/bills/view/)가 읽을 수 있도록 데이터 폴더 사본을 정적 폴더로 복사한다.
+  const alternativesSrc = path.join(DATA_DIR, "bill-alternatives.json");
+  if (fs.existsSync(alternativesSrc)) {
+    fs.copyFileSync(alternativesSrc, path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"));
+  }
   console.log(
     `bills-index(v2): ${bills.length}건 (정적 ${staticCount}건 / 청크 ${chunkCount}개) · ${indexKb}KB · votes-index ${compactVotes.length}건`,
   );

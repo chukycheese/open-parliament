@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from "react";
 import BillArticle from "@/components/BillArticle";
-import { loadBillDetail } from "@/lib/billsClient";
+import { alternativeContext } from "@/lib/billAlternatives.mjs";
+import {
+  loadBillAlternatives,
+  loadBillChunkMap,
+  loadBillDetail,
+} from "@/lib/billsClient";
+
+function knownBills(chunkMap) {
+  return {
+    has: (id) => Boolean(id) && Object.prototype.hasOwnProperty.call(chunkMap ?? {}, id),
+  };
+}
 
 export default function BillDetailClient() {
   const [state, setState] = useState({ status: "loading", bill: null, error: null });
@@ -19,14 +30,27 @@ export default function BillDetailClient() {
     }
 
     loadBillDetail(id)
-      .then((bill) => {
+      .then(async (bill) => {
         if (cancelled) return;
         if (!bill) {
           setState({ status: "not-found", bill: null, error: null });
           return;
         }
         document.title = `${bill.bill_name} · 국회 법안 브리프`;
-        setState({ status: "ready", bill, error: null });
+        // 대안 연결은 덤으로 읽는다 — 실패해도 상세 화면은 정상으로 보여 준다.
+        const [alternatives, chunkMap] = await Promise.all([
+          loadBillAlternatives().catch(() => null),
+          loadBillChunkMap().catch(() => null),
+        ]);
+        if (cancelled) return;
+        setState({
+          status: "ready",
+          bill,
+          alternative: alternativeContext(alternatives, bill.bill_id, {
+            knownIds: knownBills(chunkMap),
+          }),
+          error: null,
+        });
       })
       .catch((err) => {
         if (cancelled) return;
@@ -72,5 +96,5 @@ export default function BillDetailClient() {
     );
   }
 
-  return <BillArticle bill={state.bill} />;
+  return <BillArticle bill={state.bill} alternative={state.alternative} />;
 }

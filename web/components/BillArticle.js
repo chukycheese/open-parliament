@@ -31,12 +31,14 @@ function buildTimeline(bill) {
   return events.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
-export default function BillArticle({ bill, staticDetail = false }) {
+export default function BillArticle({ bill, staticDetail = false, alternative = null }) {
   const status = describeProcStatus(bill.proc_result);
   const statusLabel = status.isPending
     ? "계류 (위원회·본회의 심사 전)"
     : status.label;
   const timeline = buildTimeline(bill);
+  const reflectedIn = alternative?.reflectedIn ?? null;
+  const reflectedBills = alternative?.reflected ?? [];
 
   return (
     <>
@@ -76,6 +78,60 @@ export default function BillArticle({ bill, staticDetail = false }) {
         </header>
 
         <div className="article-body">
+          {reflectedIn ? (
+            <section className="section alternative-notice">
+              <h2>대안 반영 안내</h2>
+              <p>
+                이 법안은{" "}
+                {reflectedIn.committee ? `${reflectedIn.committee} ` : "위원회 "}
+                대안 법안에 반영되어 <strong>대안반영폐기</strong>되었습니다.
+                {reflectedIn.decision_date
+                  ? ` 대안 의결일 ${formatDate(reflectedIn.decision_date)}.`
+                  : ""}
+              </p>
+              <p className="alternative-link">
+                {reflectedIn.internal ? (
+                  <a href={reflectedIn.href}>
+                    대안 법안: {reflectedIn.alt_display_name || reflectedIn.alt_bill_name}
+                    {reflectedIn.alt_bill_no ? ` (${reflectedIn.alt_bill_no})` : ""} →
+                  </a>
+                ) : (
+                  <a href={reflectedIn.href} target="_blank" rel="noopener noreferrer">
+                    대안 법안: {reflectedIn.alt_display_name || reflectedIn.alt_bill_name}
+                    {reflectedIn.alt_bill_no ? ` (${reflectedIn.alt_bill_no})` : ""} ↗
+                  </a>
+                )}
+              </p>
+            </section>
+          ) : null}
+
+          {reflectedBills.length ? (
+            <section className="section alternative-notice">
+              <h2>이 대안에 반영된 법안 ({reflectedBills.length}건)</h2>
+              <p className="subtle">
+                이 대안은 아래 발의안을 반영해 마련되었습니다. 원안은 처리 결과가
+                대안반영폐기로 기록됩니다.
+              </p>
+              <ul className="alternative-list">
+                {reflectedBills.map((row) => (
+                  <li key={row.bill_id}>
+                    {row.internal ? (
+                      <a href={row.href}>{row.bill_name}</a>
+                    ) : (
+                      <a href={row.href} target="_blank" rel="noopener noreferrer">
+                        {row.bill_name} ↗
+                      </a>
+                    )}
+                    <span className="subtle">
+                      {row.bill_no ? `의안번호 ${row.bill_no}` : ""}
+                      {row.propose_date ? ` · ${formatDate(row.propose_date)} 발의` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {timeline.length > 1 ? (
             <section className="section">
               <h2>심사 경과</h2>

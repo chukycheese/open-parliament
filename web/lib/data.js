@@ -147,6 +147,11 @@ export function getMemberProposalIds(monaCd) {
   return all?.[monaCd] ?? null;
 }
 
+/** 위원회 대안 ↔ 대안반영폐기 연결 (fetch_bill_alternatives.py / export_json.py 산출물, 이슈 #80). */
+export function getBillAlternatives() {
+  return readJson("bill-alternatives.json");
+}
+
 /** 의원별 학력·당선 전 경력 (fetch_member_profiles.py / export_json.py 산출물). */
 export function getMemberProfiles() {
   return readJson("member-profiles.json");

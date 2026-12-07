@@ -131,6 +131,27 @@ def collect_speeches() -> None:
         print(f"⚠️ 회의록 수집 실패 (계속 진행): {exc}")
 
 
+def collect_alternatives() -> None:
+    """위원회 대안 ↔ 대안반영폐기 연결도 같은 수집 단계에서 갱신한다 (이슈 #80).
+
+    의안정보시스템의 대안정보 탭(anBillInfo.do)을 대안 목록만큼(2026-12-07 기준
+    123건) 조회한다. GitHub App에 workflows 쓰기 권한이 없어 워크플로 step을
+    추가할 수 없으므로 표결·회기 수집과 같은 방식으로 여기서 호출한다.
+    실패해도 나머지 수집·배포는 계속된다.
+    """
+    if os.getenv("SKIP_ALTERNATIVES_COLLECT") == "1":
+        print("SKIP_ALTERNATIVES_COLLECT=1 — 대안 연결 수집 건너뜀")
+        return
+    try:
+        from fetch_bill_alternatives import collect as collect_alts
+
+        summary = collect_alts()
+        print(f"대안 연결: 대안 {summary['substitutes']}건 · 반영 원안 {summary['reflected']}건 "
+              f"· 실패 {summary['failed']}건")
+    except Exception as exc:  # noqa: BLE001 - 수집 단계 전체를 실패시키지 않는다
+        print(f"⚠️ 대안 연결 수집 실패 (계속 진행): {exc}")
+
+
 def main():
     db_path = Path(__file__).resolve().parent / "bills_dlt.duckdb"
     pipeline = dlt.pipeline(
@@ -161,6 +182,7 @@ def main():
     collect_seminar_data()
     collect_attendance()
     collect_speeches()
+    collect_alternatives()
 
 
 if __name__ == "__main__":

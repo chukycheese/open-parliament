@@ -58,6 +58,25 @@ export function MemberBillList({
                 ) : null}
               </span>
             </div>
+            {bill.alternative ? (
+              <p className="member-bill-alt">
+                ↳ 반영 대안:{" "}
+                {bill.alternative.internal ? (
+                  <a href={bill.alternative.href}>{bill.alternative.name}</a>
+                ) : (
+                  <a
+                    href={bill.alternative.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {bill.alternative.name} ↗
+                  </a>
+                )}
+                {bill.alternative.bill_no ? (
+                  <span className="subtle"> ({bill.alternative.bill_no})</span>
+                ) : null}
+              </p>
+            ) : null}
             {bill.one_line_summary ? (
               <p className={summaryClassName}>{bill.one_line_summary}</p>
             ) : null}

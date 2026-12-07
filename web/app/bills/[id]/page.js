@@ -4,9 +4,13 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
   getBill,
+  getBillAlternatives,
+  getBillMap,
+  getStaticBillIds,
   getStaticBills,
   staticParamsOrFallback,
 } from "@/lib/data";
+import { alternativeContext } from "@/lib/billAlternatives.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
@@ -46,11 +50,16 @@ export default async function BillPage({ params }) {
   const bill = getBill(id);
   if (!bill) notFound();
 
+  const alternative = alternativeContext(getBillAlternatives(), id, {
+    staticIds: getStaticBillIds(),
+    knownIds: getBillMap(),
+  });
+
   return (
     <>
       <SiteHeader />
       <main className="shell page">
-        <BillArticle bill={bill} staticDetail />
+        <BillArticle bill={bill} staticDetail alternative={alternative} />
       </main>
       <SiteFooter />
     </>
