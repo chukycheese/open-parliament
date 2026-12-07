@@ -84,9 +84,11 @@ def check(duck_path=DUCK_PATH, sqlite_path=SQLITE_PATH) -> list:
 def _print_size_report(sqlite_path) -> None:
     """bills.db 크기·테이블별 점유를 찍는다(판정에는 쓰지 않는다).
 
-    R2 업로드 상한(300 MiB)을 넘으면 누가 봐도 알 수 있게 경고한다. 실제로 줄이는 것은
-    업로드 직전에 도는 `migrate_to_duckdb.py`의 `speech_topics.enforce_size_budget()`
-    이고, 이 함수는 읽기 전용이다(배포 워크플로가 받은 DB를 건드리지 않게).
+    R2 업로드 상한(300 MiB)을 넘으면 평문 모드에서는 누가 봐도 알 수 있게 경고한다.
+    gzip 업로드 모드에서는 업로드 파일(`bills.db.gz`)이 5배 이상 작아 원본 크기와 무관하므로
+    경고하지 않고 모드만 보여 준다. 실제로 줄이는 것은 업로드 직전에 도는
+    `migrate_to_duckdb.py`의 `speech_topics.enforce_size_budget()`이고, 이 함수는
+    읽기 전용이다(배포 워크플로가 받은 DB를 건드리지 않게).
     """
     try:
         import speech_topics
@@ -99,6 +101,11 @@ def _print_size_report(sqlite_path) -> None:
         print("  bills.db 크기:")
         for line in speech_topics.format_size_report(report, top=10).splitlines():
             print(line)
+        gzip_mode, reason = speech_topics.detect_gzip_upload()
+        if gzip_mode:
+            print(f"  발언 원문 보관: gzip 모드 — 업로드 파일(bills.db.gz)은 원본보다 5배 이상 작아 "
+                  f"300 MiB 상한과 무관합니다 (근거: {reason})")
+            return
         limit = speech_topics.R2_UPLOAD_LIMIT_BYTES
         if report["file_bytes"] > limit:
             message = (
