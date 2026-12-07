@@ -15,6 +15,9 @@
 주제 분류용(이슈: 의원 주최 국회 행사):
 - seminars.json          의원 주최 세미나·토론회 (최근 12개월, 주최 원문 + 매칭된 의원 id)
 - member-proposals.json  의원별 대표발의 bill_id 목록 (제목 주제 분류는 web/lib/topicTags.mjs)
+
+예산·결산(이슈 #81):
+- budget.json           22대 예산안·추경·기금운용계획안·결산과 예결위·본회의 단계, 표결 수
 """
 import json
 import os
@@ -1001,6 +1004,130 @@ def export_member_profiles() -> None:
     print(f"exported {len(profiles)} member profiles")
 
 
+def export_budget(db_path: str = None) -> int:
+    """예산·결산(budget_items)을 web/data/budget.json으로 내보낸다 (이슈 #81).
+
+    `fetch_budget.py`가 모은 예산안·기금운용계획안·추경·결산 항목에 본회의 표결
+    (votes·member_votes, 의안번호로 연결)을 붙여 /budget 탭이 바로 읽는 모양으로 만든다.
+    DB나 테이블이 없는 클론·빌드 게이트에서는 저장소에 커밋된 budget.json을 그대로 두고
+    넘어간다(다른 페이지의 빌드 입력이 사라지지 않게).
+    """
+    from fetch_budget import KINDS, attach_votes
+
+    path = db_path or os.path.join(BASE, "bills.db")
+    out_path = os.path.join(DATA_DIR, "budget.json")
+    if not os.path.exists(path):
+        print("budget: bills.db 없음 — 기존 web/data/budget.json 유지")
+        return 0
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        has_budget = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='budget_items'"
+        ).fetchone() is not None
+        has_votes = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='votes'"
+        ).fetchone() is not None
+        if not has_budget:
+            print("budget: budget_items 없음 — 기존 web/data/budget.json 유지")
+            return 0
+        items = [dict(r) for r in conn.execute("SELECT * FROM budget_items")]
+        if not items:
+            print("budget: 0건 — 기존 web/data/budget.json 유지")
+            return 0
+        vote_rows = [dict(r) for r in conn.execute("SELECT * FROM votes")] if has_votes else []
+        party_tally = defaultdict(lambda: defaultdict(Counter))
+        if has_votes:
+            for row in conn.execute(
+                "SELECT bill_id, poly_nm, result_vote, COUNT(*) AS n FROM member_votes "
+                "WHERE result_vote IN ('찬성', '반대', '기권') GROUP BY 1, 2, 3"
+            ):
+                party = normalize_party(row["poly_nm"])
+                if party:
+                    party_tally[row["bill_id"]][party][row["result_vote"]] = row["n"]
+    finally:
+        conn.close()
+
+    joined = attach_votes(items, vote_rows)
+    out_items = []
+    for item in joined:
+        vote_bill_id = item.get("vote_bill_id")
+        party_votes = []
+        for party, counts in (party_tally.get(vote_bill_id) or {}).items():
+            party_votes.append({
+                "party": party,
+                "yes": counts.get("찬성", 0),
+                "no": counts.get("반대", 0),
+                "abstain": counts.get("기권", 0),
+            })
+        party_votes.sort(key=lambda p: (-(p["yes"] + p["no"] + p["abstain"]), p["party"]))
+        out_items.append({
+            "key": item.get("key"),
+            "bill_no": item.get("bill_no"),
+            "bill_id": item.get("bill_id"),
+            "bill_name": item.get("bill_name"),
+            "bill_kind": item.get("bill_kind"),
+            "kind": item.get("kind"),
+            "fiscal_year": item.get("fiscal_year"),
+            "proposer": item.get("proposer"),
+            "committee": item.get("committee"),
+            "propose_dt": item.get("propose_dt"),
+            "judge_submit_dt": item.get("judge_submit_dt"),
+            "judge_present_dt": item.get("judge_present_dt"),
+            "judge_resolve_dt": item.get("judge_resolve_dt"),
+            "plenary_present_dt": item.get("plenary_present_dt"),
+            "plenary_resolve_dt": item.get("plenary_resolve_dt"),
+            "proc_result": item.get("proc_result"),
+            "votes": {
+                "yes": item.get("vote_yes"),
+                "no": item.get("vote_no"),
+                "abstain": item.get("vote_abstain"),
+                "total": item.get("vote_total"),
+            },
+            "vote_bill_id": vote_bill_id,
+            "vote_date": item.get("vote_date"),
+            "party_votes": party_votes,
+            "link_url": item.get("link_url"),
+        })
+
+    out_items.sort(
+        key=lambda i: (
+            i.get("plenary_resolve_dt") or "",
+            i.get("propose_dt") or "",
+            i.get("bill_no") or "",
+        ),
+        reverse=True,
+    )
+    by_kind: Dict[str, int] = {}
+    for item in out_items:
+        by_kind[item["kind"]] = by_kind.get(item["kind"], 0) + 1
+    years = sorted({i["fiscal_year"] for i in out_items if i.get("fiscal_year")}, reverse=True)
+    plenary_dates = [i["plenary_resolve_dt"] for i in out_items if i.get("plenary_resolve_dt")]
+    payload = {
+        "age": 22,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "data_updated_at": max(plenary_dates) if plenary_dates else None,
+        "source": {
+            "name": "국회 의정활동 통합현황 · 본회의 처리안건(예산안·결산)",
+            "url": "https://open.assembly.go.kr/portal/bpm/prc/prcMstPage.do",
+            "judge_source": "열린국회정보 Open API 예결산 심사정보(BUDGETJUDGE)",
+            "note": "본회의에서 처리된 예산안·기금운용계획안·추가경정예산안·결산만 담았습니다. "
+                    "표결 수는 국회가 공표한 찬성·반대·기권 수입니다.",
+        },
+        "counts": {
+            "total": len(out_items),
+            "resolved": len(plenary_dates),
+            "by_kind": by_kind,
+        },
+        "years": years,
+        "kinds": list(KINDS),
+        "items": out_items,
+    }
+    _dump(out_path, payload)
+    print(f"exported {len(out_items)} budget items ({by_kind})")
+    return len(out_items)
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
@@ -1011,6 +1138,7 @@ def main() -> int:
     export_seminars()
     export_speech_stats()
     export_member_profiles()
+    export_budget()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0

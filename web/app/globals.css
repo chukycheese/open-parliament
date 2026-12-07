@@ -4744,9 +4744,11 @@ html[data-theme="dark"] {
   }
 }
 
-/* 헤더 메뉴가 7개(법안·표결·의원·회기·행사·재판·통계)가 되면서 390px 한 줄에
-   들어가지 않는다. 좁은 화면에서는 메뉴를 둘째 줄로 내려 간격을 확보한다. */
-@media (max-width: 470px) {
+/* 헤더 메뉴가 8개(법안·표결·예산·의원·회기·행사·재판·통계)가 되면서 한 줄에
+   들어가는 최소 폭이 약 545px(브랜드 134 + 메뉴 258 + 북마크 32 + 테마 30 +
+   간격 4×16 + 좌우 여백 40)로 늘었다. 그보다 좁은 화면에서는 메뉴를 둘째 줄로
+   내려 간격을 확보한다(480px 실측에서 한 줄이면 60px 넘쳤다). */
+@media (max-width: 560px) {
   .site-header .shell {
     flex-wrap: wrap;
     padding: 10px 14px 8px;
@@ -5068,4 +5070,369 @@ a.member-bill-title:hover {
 
 .member-career-list-rest {
   margin-top: 8px;
+}
+
+/* ── 예산·결산(/budget, 이슈 #81) ───────────────────────────── */
+
+.budget-section {
+  margin-top: 44px;
+}
+
+.budget-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+
+.budget-section-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+}
+
+.budget-section-note {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 13px;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.budget-filter {
+  margin-top: 8px;
+}
+
+.budget-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.budget-highlight-list {
+  gap: 14px;
+}
+
+.budget-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.budget-card > * {
+  min-width: 0;
+}
+
+.budget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+}
+
+.budget-head-main {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.budget-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.budget-kind {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.budget-card .card-title {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 본회의 표결 수와 찬반 바 */
+.budget-vote {
+  display: grid;
+  gap: 8px;
+}
+
+.budget-vote-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.budget-vote-figures strong,
+.budget-vote-figures span {
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-vote-yes {
+  color: var(--status-passed);
+  font-weight: 700;
+}
+
+.budget-vote-no {
+  color: var(--status-rejected);
+  font-weight: 700;
+}
+
+.budget-vote-abstain {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.budget-vote-total {
+  color: var(--text-faint);
+}
+
+.budget-vote-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.budget-vote-yes-part {
+  background: var(--status-passed);
+}
+
+.budget-vote-abstain-part {
+  background: var(--status-pending);
+}
+
+.budget-vote-no-part {
+  background: var(--status-rejected);
+}
+
+.budget-vote-missing {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+/* 심사 5단계 */
+.budget-stage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.budget-stage-head-label {
+  font-weight: 600;
+}
+
+.budget-stage-head-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.budget-stage {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding-top: 16px;
+  min-width: 0;
+}
+
+/* 단계 연결선 — 첫 단계는 왼쪽, 마지막은 오른쪽을 비운다 */
+.budget-stage::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  right: 0;
+  height: 2px;
+  background: var(--border);
+}
+
+.budget-stage:last-child::after {
+  display: none;
+}
+
+.budget-stage.is-done::after {
+  background: var(--accent-border);
+}
+
+.budget-stage-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.budget-stage.is-done .budget-stage-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.budget-stage.is-missing .budget-stage-dot {
+  border-color: var(--border-strong);
+  border-style: dashed;
+  background: var(--surface);
+}
+
+.budget-stage-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.budget-stage.is-upcoming .budget-stage-label {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.budget-stage-date {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.budget-stage.is-done .budget-stage-date {
+  color: var(--text-muted);
+}
+
+.budget-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.budget-links a {
+  font-weight: 600;
+}
+
+.budget-links-note {
+  color: var(--text-faint);
+}
+
+/* 정당별 표결 표 */
+.budget-party-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-party-table th,
+.budget-party-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.budget-party-table thead th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: none;
+}
+
+.budget-party-table tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.budget-party-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  word-break: keep-all;
+}
+
+@media (max-width: 560px) {
+  /* 좁은 화면에서는 5단계를 가로로 놓으면 라벨·날짜가 겹치거나 카드를 넘친다.
+     단계를 한 줄씩 쌓고 날짜를 오른쪽에 붙인다. */
+  .budget-stages {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .budget-stage {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding-top: 0;
+    min-width: 0;
+  }
+
+  .budget-stage::after {
+    display: none;
+  }
+
+  .budget-stage-dot {
+    position: static;
+  }
+
+  .budget-stage-label {
+    font-size: 12.5px;
+  }
+
+  .budget-stage-date {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .budget-stage {
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .budget-stage-dot {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+/* 예산·결산 카드는 안건 이름을 줄이지 않고 보여준다(아카이브 성격) */
+.budget-card .card-title a {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+  -webkit-box-orient: initial;
 }

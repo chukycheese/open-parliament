@@ -152,6 +152,11 @@ export function getMemberProfiles() {
   return readJson("member-profiles.json");
 }
 
+/** 22대 예산·결산 (fetch_budget.py / export_json.export_budget 산출물, 이슈 #81). */
+export function getBudgetData() {
+  return readJson("budget.json");
+}
+
 export function getMemberProfile(monaCd) {
   return getMemberProfiles()?.members?.[monaCd] ?? null;
 }
