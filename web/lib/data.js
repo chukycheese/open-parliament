@@ -9,6 +9,7 @@ import {
   toIndexEntry,
 } from "./billPartition.mjs";
 import { buildFilterOptions } from "./billFilter.mjs";
+import { resolveBillAlternativeRelation } from "./billAlternatives.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
@@ -154,4 +155,16 @@ export function getMemberProfiles() {
 
 export function getMemberProfile(monaCd) {
   return getMemberProfiles()?.members?.[monaCd] ?? null;
+}
+
+/** 위원회 (대안) <-> 대안반영폐기 매핑 (fetch_bill_alternatives.py / export_json.py 산출물). */
+export function getBillAlternatives() {
+  return readJson("bill-alternatives.json");
+}
+
+export function getBillAlternativeRelation(billId) {
+  return resolveBillAlternativeRelation(billId, getBillAlternatives(), {
+    billMap: getBillMap(),
+    staticBillIds: getStaticBillIds(),
+  });
 }

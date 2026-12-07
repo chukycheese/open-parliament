@@ -61,6 +61,35 @@ export function MemberBillList({
             {bill.one_line_summary ? (
               <p className={summaryClassName}>{bill.one_line_summary}</p>
             ) : null}
+            {bill.merged_into ? (
+              <p className="member-bill-alt">
+                <span className="member-bill-alt-label">↳ 반영 대안:</span>{" "}
+                {bill.merged_into.href ? (
+                  bill.merged_into.isInternal ? (
+                    <a href={bill.merged_into.href} className="member-bill-alt-link">
+                      {bill.merged_into.bill_name || "위원회 대안"}
+                    </a>
+                  ) : (
+                    <a
+                      href={bill.merged_into.href}
+                      className="member-bill-alt-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {bill.merged_into.bill_name || "위원회 대안"} ↗
+                    </a>
+                  )
+                ) : (
+                  <span>{bill.merged_into.bill_name || "위원회 대안"}</span>
+                )}
+                {bill.merged_into.proc_result ? (
+                  <span className="subtle">
+                    {" "}
+                    ({describeProcStatus(bill.merged_into.proc_result).label})
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </li>
         );
       })}

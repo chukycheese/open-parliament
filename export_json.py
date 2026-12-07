@@ -1001,6 +1001,29 @@ def export_member_profiles() -> None:
     print(f"exported {len(profiles)} member profiles")
 
 
+def export_bill_alternatives() -> None:
+    """bill_alternatives 테이블을 web/data/bill-alternatives.json으로 내보낸다.
+
+    테이블이 없거나 비어 있으면 저장소에 커밋된 web/data/bill-alternatives.json을 유지한다.
+    """
+    path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(path):
+        return
+    from fetch_bill_alternatives import build_alternatives_payload, load_alternatives_from_db
+
+    records = load_alternatives_from_db(path)
+    if not records:
+        print("bill-alternatives 내보내기 건너뜀 (0건) — 기존 web/data/bill-alternatives.json 유지")
+        return
+
+    payload = build_alternatives_payload(records)
+    _dump(os.path.join(DATA_DIR, "bill-alternatives.json"), payload)
+    print(
+        f"exported {payload['alt_count']} bill alternatives "
+        f"({payload['merged_count']} merged bills)"
+    )
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
@@ -1011,6 +1034,7 @@ def main() -> int:
     export_seminars()
     export_speech_stats()
     export_member_profiles()
+    export_bill_alternatives()
     if skipped:
         print(f"skipped {skipped} incomplete bill rows")
     return 0

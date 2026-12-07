@@ -107,6 +107,10 @@ jobs:
         continue-on-error: true
         run: uv run python fetch_member_profiles.py
 
+      - name: Collect bill alternatives (alternative <-> merged bills)
+        continue-on-error: true
+        run: uv run python fetch_bill_alternatives.py
+
       - name: Backfill (summarize pending)
         id: backfill
         continue-on-error: true

@@ -11,6 +11,7 @@ import {
 } from "@/components/MemberSeminarTopics";
 import {
   getAllMembers,
+  getBillAlternatives,
   getBillMap,
   getMember,
   getMemberProfile,
@@ -101,9 +102,10 @@ export default async function MemberPage({ params }) {
   const profile = getMemberProfile(member.mona_cd);
   const billMap = getBillMap();
   const staticBillIds = getStaticBillIds();
+  const billAlternatives = getBillAlternatives();
 
   const enrichedRecent = proposals
-    .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .map((p) => enrichMemberProposal(p, billMap, staticBillIds, billAlternatives))
     .filter(Boolean);
 
   const needsProposalFallback =
@@ -118,7 +120,7 @@ export default async function MemberPage({ params }) {
       ? data.key_proposals
       : selectKeyProposals(fallbackBills ?? proposals, 5)
   )
-    .map((p) => enrichMemberProposal(p, billMap, staticBillIds))
+    .map((p) => enrichMemberProposal(p, billMap, staticBillIds, billAlternatives))
     .filter(Boolean);
 
   const outcomeCounts =
@@ -131,7 +133,7 @@ export default async function MemberPage({ params }) {
       (billIds ?? [])
         .map((bid) => billMap.get(bid))
         .filter(Boolean)
-        .map((b) => enrichMemberProposal(b, billMap, staticBillIds))
+        .map((b) => enrichMemberProposal(b, billMap, staticBillIds, billAlternatives))
         .filter(Boolean),
     ]),
   );

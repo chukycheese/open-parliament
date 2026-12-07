@@ -3,6 +3,7 @@
  */
 import { procStatusGroup } from "./billStatus.mjs";
 import { billHref } from "./billPartition.mjs";
+import { resolveMergedIntoSummary } from "./billAlternatives.mjs";
 import { share } from "./seminars.mjs";
 import { OTHER_TOPIC, TOPIC_ORDER } from "./topicTags.mjs";
 
@@ -81,7 +82,12 @@ export function countProposalOutcomes(bills = []) {
  * 정적/동적 내부 법안 페이지(`/bills/[id]/` 또는 `/bills/view/?id=...`)를 우선 쓰고,
  * 미요약 의안은 국회 의안정보시스템(`detail_link`)으로 폴백한다.
  */
-export function enrichMemberProposal(proposal, billMap = null, staticBillIds = null) {
+export function enrichMemberProposal(
+  proposal,
+  billMap = null,
+  staticBillIds = null,
+  billAlternatives = null,
+) {
   if (!proposal) return null;
   const billId = proposal.bill_id ?? null;
   const analyzed = billId && billMap ? billMap.get(billId) ?? null : null;
@@ -99,6 +105,11 @@ export function enrichMemberProposal(proposal, billMap = null, staticBillIds = n
     href = proposal.detail_link;
   }
 
+  const merged_into = resolveMergedIntoSummary(resolvedId, billAlternatives, {
+    billMap,
+    staticBillIds,
+  });
+
   return {
     bill_id: resolvedId,
     bill_name: proposal.bill_name || analyzed?.bill_name || "",
@@ -108,6 +119,7 @@ export function enrichMemberProposal(proposal, billMap = null, staticBillIds = n
     one_line_summary: proposal.one_line_summary || analyzed?.one_line_summary || null,
     href,
     isInternal,
+    merged_into,
   };
 }
 

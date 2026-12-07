@@ -31,12 +31,58 @@ function buildTimeline(bill) {
   return events.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
-export default function BillArticle({ bill, staticDetail = false }) {
+export default function BillArticle({
+  bill,
+  staticDetail = false,
+  altRelation = null,
+}) {
   const status = describeProcStatus(bill.proc_result);
   const statusLabel = status.isPending
     ? "계류 (위원회·본회의 심사 전)"
     : status.label;
   const timeline = buildTimeline(bill);
+  const relation = altRelation ?? bill.alt_relation ?? null;
+
+  const renderAltLink = (item, fallbackLabel) => {
+    const label = item.bill_name || fallbackLabel;
+    if (!item.href) return <span className="bill-alt-title">{label}</span>;
+    if (item.isInternal) {
+      return (
+        <a href={item.href} className="bill-alt-title">
+          {label}
+        </a>
+      );
+    }
+    return (
+      <a
+        href={item.href}
+        className="bill-alt-title"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {label} ↗
+      </a>
+    );
+  };
+
+  const renderMergedItem = (item) => (
+    <li key={item.bill_id} className="bill-alt-item">
+      <div className="bill-alt-row">
+        {renderAltLink(item, "원안 법안")}
+        <span className="bill-alt-meta">
+          {item.proposer ? <span>{item.proposer}</span> : null}
+          {item.propose_dt ? (
+            <span className="subtle">{formatDate(item.propose_dt)}</span>
+          ) : null}
+        </span>
+      </div>
+    </li>
+  );
+
+  const visibleMerged =
+    relation?.type === "alternative" ? relation.merged_bills.slice(0, 6) : [];
+  const hiddenMerged =
+    relation?.type === "alternative" ? relation.merged_bills.slice(6) : [];
 
   return (
     <>
@@ -93,6 +139,68 @@ export default function BillArticle({ bill, staticDetail = false }) {
                   </li>
                 ))}
               </ol>
+            </section>
+          ) : null}
+
+          {relation?.type === "merged_into" ? (
+            <section className="section bill-alt-section" aria-labelledby="bill-alt-heading">
+              <h2 id="bill-alt-heading">대안 반영 안내</h2>
+              <div className="bill-alt-callout">
+                <p className="bill-alt-desc">
+                  이 법안은 위원회 심사를 거쳐 대안반영폐기 처리되었으며, 아래 위원회 대안에 통합 반영되었습니다.
+                </p>
+                <div className="bill-alt-row">
+                  {renderAltLink(relation.alternative, "위원회 대안")}
+                  <span className="bill-alt-meta">
+                    {relation.alternative.bill_no ? (
+                      <span className="badge">의안 {relation.alternative.bill_no}</span>
+                    ) : null}
+                    {relation.alternative.proc_result ? (
+                      <span
+                        className={`badge vote-badge ${
+                          describeProcStatus(relation.alternative.proc_result).tone
+                        }`}
+                      >
+                        {describeProcStatus(relation.alternative.proc_result).label}
+                      </span>
+                    ) : null}
+                    {relation.alternative.proposer ? (
+                      <span>{relation.alternative.proposer}</span>
+                    ) : null}
+                    {relation.alternative.proc_dt ? (
+                      <span className="subtle">
+                        의결 {formatDate(relation.alternative.proc_dt)}
+                      </span>
+                    ) : relation.alternative.propose_dt ? (
+                      <span className="subtle">
+                        제안 {formatDate(relation.alternative.propose_dt)}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {relation?.type === "alternative" ? (
+            <section className="section bill-alt-section" aria-labelledby="bill-alt-heading">
+              <h2 id="bill-alt-heading">
+                이 대안에 반영된 법안 ({relation.merged_count}건)
+              </h2>
+              <p className="subtle">
+                위원회 대안으로 통합 심사되면서 함께 대안반영폐기된 발의안 목록입니다.
+              </p>
+              <ul className="bill-alt-list">
+                {visibleMerged.map(renderMergedItem)}
+              </ul>
+              {hiddenMerged.length ? (
+                <details className="details bill-alt-more">
+                  <summary>나머지 {hiddenMerged.length}건 더 보기</summary>
+                  <ul className="bill-alt-list bill-alt-list-rest">
+                    {hiddenMerged.map(renderMergedItem)}
+                  </ul>
+                </details>
+              ) : null}
             </section>
           ) : null}
 

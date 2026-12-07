@@ -4,6 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
   getBill,
+  getBillAlternativeRelation,
   getStaticBills,
   staticParamsOrFallback,
 } from "@/lib/data";
@@ -45,12 +46,13 @@ export default async function BillPage({ params }) {
   const { id } = await params;
   const bill = getBill(id);
   if (!bill) notFound();
+  const altRelation = getBillAlternativeRelation(id);
 
   return (
     <>
       <SiteHeader />
       <main className="shell page">
-        <BillArticle bill={bill} staticDetail />
+        <BillArticle bill={bill} staticDetail altRelation={altRelation} />
       </main>
       <SiteFooter />
     </>

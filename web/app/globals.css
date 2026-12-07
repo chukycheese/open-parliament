@@ -5069,3 +5069,119 @@ a.member-bill-title:hover {
 .member-career-list-rest {
   margin-top: 8px;
 }
+
+/* 위원회 대안 <-> 대안반영폐기 양방향 연결 */
+.bill-alt-callout {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: grid;
+  gap: 8px;
+}
+
+.bill-alt-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.bill-alt-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bill-alt-item {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.bill-alt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.bill-alt-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+a.bill-alt-title {
+  color: var(--accent);
+}
+
+a.bill-alt-title:hover {
+  text-decoration: underline;
+}
+
+.bill-alt-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.bill-alt-more {
+  margin-top: 10px;
+}
+
+.bill-alt-more::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.bill-alt-more:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bill-alt-more::details-content {
+    transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out allow-discrete;
+  }
+}
+
+.bill-alt-list-rest {
+  margin-top: 8px;
+}
+
+.member-bill-alt {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.member-bill-alt-label {
+  font-weight: 600;
+}
+
+.member-bill-alt-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.member-bill-alt-link:hover {
+  text-decoration: underline;
+}

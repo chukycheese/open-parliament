@@ -22,6 +22,7 @@ import {
   selectStaticBillIds,
   toIndexEntry,
 } from "../lib/billPartition.mjs";
+import { resolveBillAlternativeRelation } from "../lib/billAlternatives.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -44,7 +45,9 @@ function main() {
   );
   const votes = readJson(path.join(DATA_DIR, "votes.json"), []);
   const members = readJson(path.join(DATA_DIR, "members.json"), []);
+  const billAlternatives = readJson(path.join(DATA_DIR, "bill-alternatives.json"), null);
   const partyLookup = buildPartyLookup(members);
+  const billMap = new Map(bills.map((bill) => [bill.bill_id, bill]));
   const staticIds = selectStaticBillIds(bills, votes, STATIC_BILL_LIMIT);
 
   fs.rmSync(CHUNKS_DIR, { recursive: true, force: true });
@@ -59,7 +62,14 @@ function main() {
     const slice = bills.slice(start, start + CHUNK_SIZE);
     const chunkPayload = {};
     for (const bill of slice) {
-      chunkPayload[bill.bill_id] = bill;
+      const altRelation = resolveBillAlternativeRelation(
+        bill.bill_id,
+        billAlternatives,
+        { billMap, staticBillIds: staticIds },
+      );
+      chunkPayload[bill.bill_id] = altRelation
+        ? { ...bill, alt_relation: altRelation }
+        : bill;
       chunkMap[bill.bill_id] = chunkIndex;
       indexEntries.push(
         toIndexEntry(bill, chunkIndex, staticIds.has(bill.bill_id), partyLookup),
