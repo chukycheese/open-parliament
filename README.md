@@ -191,16 +191,18 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 - **수집** (`fetch_bill_alternatives.py`): 의안정보시스템 `POST /bill/bi/bill/detail/anBillInfo.do`
   (파라미터는 `billId` 하나)로 대안 법안의 「대안정보」 탭을 읽습니다. 응답 HTML에는 `대안` 표(대안 법안 자신)와
   `대안반영폐기 의안(N)` 표(이 대안에 반영된 원안)가 있고, 같은 표가 PC·모바일용으로 두 번 나와 첫 묶음만 씁니다.
-  대안 목록은 `/bill/bi/bill/state/suggestBillPage.do` + `searchBillStatePaging.do`(`stateId=suggest`)에서 받습니다
-  (제22대 123건, 2026-12-07 실측).
+  대안 후보는 `/bill/bi/bill/state/suggestBillPage.do`(`stateId=suggest`) 미처리 대안 목록과
+  `bills.db`·`bills_dlt.duckdb`의 의결·번호 부여 `%(대안)%` 법안(`find_db_substitute_candidates()`)을 함께 수집하며,
+  기준선 JSON(`1,028건` 대안 · `5,241건` 반영 원안)을 누적 보존합니다.
 - **원안→대안 방향**: 원안 페이지의 탭은 원안이 어느 대안으로 갔는지 주지 않으므로(2026-12-07 실측 — 자기 자신만 표시),
   대안별 반영 원안을 모은 뒤 뒤집어 `by_original` 색인을 만듭니다.
-- **저장**: `bills.db`의 `bill_alternatives`·`bill_alternative_links`와 `web/data/bill-alternatives.json`(git 포함).
-  `dlt_collect.py`의 `collect_alternatives()`가 매일 갱신하고 `export_json.py`가 DB에서 다시 내보냅니다.
-  DB가 없으면 저장소에 커밋된 JSON을 그대로 씁니다.
+- **저장·내보내기**: `bills.db`의 `bill_alternatives`·`bill_alternative_links`와 `web/data/bill-alternatives.json`(git 포함).
+  `daily-pipeline.yml`의 독립 step이 `fetch_bill_alternatives.py`를 매일 실행하고, `export_json.py`는 커밋된 기준선 JSON과
+  SQLite 연결 테이블을 병합해 내보냅니다. DB가 없으면 저장소에 커밋된 JSON을 그대로 씁니다.
 - **처리결과 보강**: 연결에 있는 원안은 `proc_result`가 비어 있을 때 `대안반영폐기`로 채웁니다(처리일은 대안 의결일).
 - **화면**: 법안 상세(정적 `/bills/[id]/`·동적 `/bills/view/`) 상단에 원안이면 `대안 반영 안내`, 대안이면
-  `이 대안에 반영된 법안`을 표시하고, 의원 상세의 발의 카드에는 `↳ 반영 대안:`을 붙입니다.
+  `이 대안에 반영된 법안`을 표시하고, 의원 상세의 발의 카드에는 `↳ 반영 대안:`을 붙입니다. 동적 상세(`/bills/view/`)는
+  빌드 시 생성된 해시 버킷(`public/data/bills/buckets/<0..63>.json`)에 내장된 `alt` 컨텍스트로 단일 요청 렌더링합니다.
 
 ## 회기 활동 (/sessions) — 이슈 #23
 
@@ -270,9 +272,9 @@ GitHub App에 `workflows` 권한이 없어 워크플로 YAML에 별도 step을 �
 ### 원문 보관 정책과 `bills.db` 크기 (R2 업로드 300 MiB)
 
 R2 업로드 단계(`wrangler r2 object put`)는 **300 MiB를 넘는 파일을 거부합니다**. 2026-12-07
-정기 실행에서 `bills.db`가 309 MiB가 되어 `Upload DB to R2`가 실패했습니다(파이프라인 run
-47713645938). 워크플로 YAML은 GitHub App에 `workflows` 쓰기 권한이 없어 고칠 수 없으므로
-**코드에서** 해결합니다.
+정기 실행에서 `bills.db`가 309 MiB가 되어 `Upload DB to R2`가 실패한 뒤(파이프라인 run 47713645938),
+코드 차원의 보관·크기 예산(`speech_topics.enforce_size_budget()`)에 더해 `.github/workflows/daily-pipeline.yml`과
+`build-and-deploy.yml`을 **`bills.db.gz` 압축 업로드·다운로드**(PR #92)로 전환해 182일 보관 및 자동 원문 복구가 활성화되어 있습니다.
 
 **보관 정책은 워크플로의 업로드 방식에 따라 두 갈래입니다** (`speech_topics.retention_policy()`).
 
@@ -388,6 +390,18 @@ NIM 무료 티어는 분당 요청 수를 넘기면 429를 반환합니다. `sum
 | `NVIDIA_API_ATTEMPTS` | 6 | 429·일시 오류 재시도 횟수 |
 | `NVIDIA_RETRY_MAX` | 60 | 429 백오프 상한(초) |
 | `NVIDIA_RATE_LIMIT_ABORT` | 15 | 429 연속 발생 시 중단 기준 |
+
+## 검색 최적화 · 수동 관리 데이터 기준
+
+- **경량 검색 및 버킷 상세** (`web/scripts/build-bill-index.mjs`, `web/lib/billPartition.mjs`):
+  - 전역 검색(`Cmd/Ctrl+K`)·홈 필터는 요약·태그를 뺀 경량 인덱스 `bills-index-lite.json`(v3)을 우선 불러오고,
+    필요 시 `bills-index.json`(v2)으로 점진 보강합니다. `budget-index.json`으로 `/budget` 예산·결산 안건도 검색합니다.
+  - 동적 법안 상세(`/bills/view/?id=...`)는 FNV-1a 64개 해시 버킷(`public/data/bills/buckets/<0..63>.json`)에서
+    단일 요청으로 로드합니다.
+- **정적 사이트맵** (`web/lib/seoRoutes.mjs`, `web/scripts/build-seo.mjs`): `/budget/`, `/seminars/`, `/sessions/`를 포함한 11개 최상위 탭과 정적 법안·표결·의원 경로를 `sitemap.xml`에 반영합니다.
+- **수동·참고 데이터 기준**:
+  - `web/data/trials.json`(수사·재판 현황): 기준일 `2026-11-30` (신규 선고·기소 반영 시 수동 점검·갱신 필요)
+  - `web/data/member-profiles.json`(당선 전 경력·고등교육 학력): 총 321명 중 경력 321명, 학력 319명 수록(승계 비례대표 등 선관위·열린국회 학력 미공개 2명 제외)
 
 ## 원칙
 
