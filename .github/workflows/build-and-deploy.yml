@@ -47,7 +47,12 @@ jobs:
       - name: Download DB from R2 (if exists)
         run: |
           web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || { rm -f bills_dlt.duckdb; echo "No existing DuckDB in R2"; }
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite in R2"; }
+          if web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db.gz" --file bills.db.gz --remote; then
+            gunzip -f bills.db.gz
+          else
+            rm -f bills.db.gz
+            web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite in R2"; }
+          fi
 
       - name: Verify DB
         id: verify_db

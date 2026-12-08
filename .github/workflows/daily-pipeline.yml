@@ -69,7 +69,12 @@ jobs:
       - name: Download DB from R2 (if exists)
         run: |
           web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote || { rm -f bills_dlt.duckdb; echo "No existing DuckDB, starting fresh"; }
-          web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite, starting fresh"; }
+          if web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db.gz" --file bills.db.gz --remote; then
+            gunzip -f bills.db.gz
+          else
+            rm -f bills.db.gz
+            web/node_modules/.bin/wrangler r2 object get "$R2_BUCKET/bills.db" --file bills.db --remote || { rm -f bills.db; echo "No existing SQLite, starting fresh"; }
+          fi
 
       - name: Collect (dlt -> DuckDB)
         env:
@@ -78,6 +83,8 @@ jobs:
           SKIP_SEMINAR_COLLECT: "1"
           SKIP_ATTENDANCE_COLLECT: "1"
           SKIP_SPEECH_COLLECT: "1"
+          SKIP_ALTERNATIVES_COLLECT: "1"
+          SKIP_BUDGET_COLLECT: "1"
         run: uv run python dlt_collect.py
 
       - name: Sync DuckDB -> SQLite
@@ -107,6 +114,14 @@ jobs:
         continue-on-error: true
         run: uv run python fetch_member_profiles.py
 
+      - name: Collect bill alternatives (alternative <-> merged bills)
+        continue-on-error: true
+        run: uv run python fetch_bill_alternatives.py
+
+      - name: Collect budget & settlement bills
+        continue-on-error: true
+        run: uv run python fetch_budget.py
+
       - name: Backfill (summarize pending)
         id: backfill
         continue-on-error: true
@@ -120,7 +135,7 @@ jobs:
             --workers "$WORKERS" \
             --max-seconds "$MAX_SECONDS" \
             --checkpoint-every "$CHECKPOINT_EVERY" \
-            --checkpoint-cmd 'uv run python migrate_to_duckdb.py && uv run python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote'
+            --checkpoint-cmd 'uv run python migrate_to_duckdb.py && uv run python verify_db.py && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote && gzip -c bills.db > bills.db.gz && web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db.gz" --file bills.db.gz --remote && rm -f bills.db.gz'
 
       - name: Retry failed
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
@@ -155,7 +170,9 @@ jobs:
         if: ${{ !cancelled() && steps.verify_db.outcome == 'success' }}
         run: |
           web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills_dlt.duckdb" --file bills_dlt.duckdb --remote
-          web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db" --file bills.db --remote
+          gzip -c bills.db > bills.db.gz
+          web/node_modules/.bin/wrangler r2 object put "$R2_BUCKET/bills.db.gz" --file bills.db.gz --remote
+          rm -f bills.db.gz
 
       - name: Fail job if backfill exceeded threshold
         if: ${{ steps.backfill.outcome == 'failure' }}

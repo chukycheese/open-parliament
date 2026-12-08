@@ -28,7 +28,7 @@ jobs:
   web-tests:
     name: Web unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,3 +45,6 @@ jobs:
 
       - name: Run Web unit tests
         run: cd web && node --test lib/*.test.mjs
+
+      - name: Build web (static export check)
+        run: cd web && npm run build
