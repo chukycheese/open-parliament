@@ -6,14 +6,28 @@ import { billHref } from "@/lib/billPartition.mjs";
 import {
   loadBillsIndex,
   loadBillsIndexLite,
+  loadBudgetIndex,
   loadMembersIndex,
   loadVotesIndex,
 } from "@/lib/billsClient";
 import { searchEntities } from "@/lib/globalSearch.mjs";
 
+const QUICK_SHORTCUTS = [
+  { href: "/budget/", label: "예산·결산" },
+  { href: "/seminars/", label: "세미나" },
+  { href: "/sessions/", label: "회기" },
+  { href: "/stats/", label: "통계" },
+  { href: "/trials/", label: "재판" },
+];
+
 export default function GlobalSearchModal({ open, onClose, onToggle }) {
   const [query, setQuery] = useState("");
-  const [data, setData] = useState({ bills: null, members: null, votes: null });
+  const [data, setData] = useState({
+    bills: null,
+    members: null,
+    votes: null,
+    budgets: null,
+  });
   const [billsLoading, setBillsLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef(null);
@@ -23,6 +37,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     billsFull: false,
     members: false,
     votes: false,
+    budgets: false,
   });
 
   useEffect(() => {
@@ -72,6 +87,17 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
       });
     }
 
+    if (data.budgets === null && !startedRef.current.budgets) {
+      startedRef.current.budgets = true;
+      loadBudgetIndex().then((budgets) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
+          budgets: Array.isArray(budgets) ? budgets : [],
+        }));
+      });
+    }
+
     if (data.bills === null && !startedRef.current.bills) {
       startedRef.current.bills = true;
       setBillsLoading(true);
@@ -94,9 +120,10 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           setBillsLoading(false);
         });
     }
-  }, [open, data.bills, data.members, data.votes]);
+  }, [open, data.bills, data.members, data.votes, data.budgets]);
 
-  const quickLoading = data.members === null && data.votes === null;
+  const quickLoading =
+    data.members === null && data.votes === null && data.budgets === null;
 
   const grouped = useMemo(
     () =>
@@ -104,6 +131,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         bills: data.bills ?? [],
         members: data.members ?? [],
         votes: data.votes ?? [],
+        budgets: data.budgets ?? [],
       }),
     [query, data],
   );
@@ -135,6 +163,25 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         href: `/votes/${encodeURIComponent(v.bill_id)}/`,
         title: v.bill_name,
         meta: [v.proc_dt, v.proc_result, `찬성 ${v.yes_cnt ?? 0}`].filter(Boolean).join(" · "),
+      });
+    }
+    for (const bg of grouped.budgets) {
+      const params = new URLSearchParams();
+      if (bg.budget_year != null) params.set("year", String(bg.budget_year));
+      if (bg.kind) params.set("kind", String(bg.kind));
+      const qs = params.toString();
+      items.push({
+        key: `budget-${bg.bill_id || bg.bill_name}`,
+        group: "예산·결산",
+        href: qs ? `/budget/?${qs}` : "/budget/",
+        title: bg.bill_name,
+        meta: [
+          bg.budget_year != null ? `${bg.budget_year}년` : null,
+          bg.kind,
+          bg.plenary_result || "심사 중",
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     }
     return items;
@@ -209,7 +256,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="법안명, 의원명, 지역구, 표결, #키워드 검색…"
+            placeholder="법안명, 의원명, 지역구, 표결, 예산·결산, #키워드 검색…"
             autoComplete="off"
           />
           <button
@@ -228,8 +275,20 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           ) : !trimmed ? (
             <div className="global-search-empty">
               <p>
-                법안명, 의원명, 상임위 또는 표결명을 입력해 바로 이동하세요. (ESC로 닫기)
+                법안명, 의원명, 상임위, 표결 또는 예산·결산 안건을 입력해 바로 이동하세요. (ESC로 닫기)
               </p>
+              <div className="global-search-shortcuts" aria-label="주요 페이지 바로가기">
+                {QUICK_SHORTCUTS.map((sc) => (
+                  <a
+                    key={sc.href}
+                    href={sc.href}
+                    className="global-search-shortcut"
+                    onClick={() => onClose()}
+                  >
+                    {sc.label} →
+                  </a>
+                ))}
+              </div>
               {billsLoading ? (
                 <p className="global-search-status">
                   법안 검색 인덱스를 백그라운드에서 불러오는 중…
@@ -240,7 +299,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
             <p className="global-search-empty">
               {billsLoading
                 ? "법안 검색 인덱스를 불러오는 중…"
-                : `“${trimmed}”에 일치하는 법안·의원·표결이 없습니다.`}
+                : `“${trimmed}”에 일치하는 법안·의원·표결·예산안이 없습니다.`}
             </p>
           ) : (
             <>
