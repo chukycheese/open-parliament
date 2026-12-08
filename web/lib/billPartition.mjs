@@ -160,11 +160,43 @@ export function encodeCompactBillIndex(entries = []) {
 }
 
 /**
- * Decode compact v2 payload (or pass through legacy v1 array) into bill index entries.
+ * Encode `toIndexEntry` objects into lightweight v3 index without `one_line_summary`/`tags`
+ * (~3.5x smaller wire payload for instant search/filter startup).
+ */
+export function encodeLiteBillIndex(entries = []) {
+  const full = encodeCompactBillIndex(entries);
+  return {
+    v: 3,
+    committees: full.committees,
+    parties: full.parties,
+    kinds: full.kinds,
+    results: full.results,
+    rows: full.rows.map((r) => [
+      r[0],
+      r[1],
+      r[2],
+      r[3],
+      r[4],
+      r[5],
+      r[6],
+      r[7],
+      r[8],
+      r[9],
+      r[12],
+      r[13],
+      r[14],
+    ]),
+  };
+}
+
+/**
+ * Decode compact v2/v3 payload (or pass through legacy v1 array) into bill index entries.
  */
 export function decodeCompactBillIndex(payload) {
   if (Array.isArray(payload)) return payload;
-  if (!payload || payload.v !== 2 || !Array.isArray(payload.rows)) return [];
+  if (!payload || (payload.v !== 2 && payload.v !== 3) || !Array.isArray(payload.rows)) {
+    return [];
+  }
 
   const committees = Array.isArray(payload.committees) ? payload.committees : [];
   const parties = Array.isArray(payload.parties) ? payload.parties : [];
@@ -172,6 +204,30 @@ export function decodeCompactBillIndex(payload) {
   const results = Array.isArray(payload.results) ? payload.results : [];
 
   const at = (list, idx) => (typeof idx === "number" && idx >= 0 ? list[idx] ?? null : null);
+
+  if (payload.v === 3) {
+    return payload.rows.map((r) => {
+      const billId = r[0];
+      return {
+        bill_id: billId,
+        bill_no: r[1] ?? null,
+        bill_name: r[2] ?? "",
+        proposer: r[3] ?? "",
+        proposer_party: at(parties, r[4]),
+        proposer_kind: at(kinds, r[5]),
+        committee: at(committees, r[6]),
+        propose_date: r[7] ?? "",
+        proc_result: at(results, r[8]),
+        proc_dt: r[9] ?? null,
+        one_line_summary: "",
+        tags: [],
+        detail_link: decodeDetailLink(r[10], billId),
+        c: r[11] ?? 0,
+        s: r[12] ? 1 : 0,
+        lite: true,
+      };
+    });
+  }
 
   return payload.rows.map((r) => {
     const billId = r[0];

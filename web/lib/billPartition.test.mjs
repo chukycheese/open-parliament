@@ -7,6 +7,7 @@ import {
   buildPartyLookup,
   decodeCompactBillIndex,
   encodeCompactBillIndex,
+  encodeLiteBillIndex,
   resolveProposerParty,
   selectStaticBillIds,
   toIndexEntry,
@@ -143,6 +144,16 @@ describe("billPartition helpers", () => {
 
     const decoded = decodeCompactBillIndex(encoded);
     assert.deepEqual(decoded, entries);
+
+    const encodedLite = encodeLiteBillIndex(entries);
+    assert.equal(encodedLite.v, 3);
+    const decodedLite = decodeCompactBillIndex(encodedLite);
+    assert.equal(decodedLite.length, 3);
+    assert.equal(decodedLite[0].bill_id, "PRC_1");
+    assert.equal(decodedLite[0].one_line_summary, "");
+    assert.deepEqual(decodedLite[0].tags, []);
+    assert.equal(decodedLite[0].detail_link, entries[0].detail_link);
+    assert.equal(decodedLite[0].lite, true);
 
     const legacyV1 = [{ bill_id: "LEGACY_1", bill_name: "레거시" }];
     assert.equal(decodeCompactBillIndex(legacyV1), legacyV1);

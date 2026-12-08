@@ -21,6 +21,7 @@ import {
   billBucket,
   buildPartyLookup,
   encodeCompactBillIndex,
+  encodeLiteBillIndex,
   selectStaticBillIds,
   toIndexEntry,
 } from "../lib/billPartition.mjs";
@@ -83,6 +84,10 @@ function main() {
   const compactIndex = encodeCompactBillIndex(indexEntries);
   fs.writeFileSync(indexPath, `${JSON.stringify(compactIndex)}\n`);
 
+  const liteIndexPath = path.join(PUBLIC_DATA_DIR, "bills-index-lite.json");
+  const liteIndex = encodeLiteBillIndex(indexEntries);
+  fs.writeFileSync(liteIndexPath, `${JSON.stringify(liteIndex)}\n`);
+
   const votesIndexPath = path.join(PUBLIC_DATA_DIR, "votes-index.json");
   const compactVotes = votes
     .filter((v) => v?.bill_id)
@@ -100,6 +105,7 @@ function main() {
   fs.writeFileSync(votesIndexPath, `${JSON.stringify(compactVotes)}\n`);
 
   const indexKb = (fs.statSync(indexPath).size / 1024).toFixed(0);
+  const liteKb = (fs.statSync(liteIndexPath).size / 1024).toFixed(0);
   const staticCount = indexEntries.filter((entry) => entry.s === 1).length;
   // 위원회 대안 연결은 export_json.py가 별도로 쓰지만, DB 없이 빌드하는 폴백에서도
   // 동적 상세(/bills/view/)가 읽을 수 있도록 데이터 폴더 사본을 정적 폴더로 복사한다.
@@ -108,7 +114,7 @@ function main() {
     fs.copyFileSync(alternativesSrc, path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"));
   }
   console.log(
-    `bills-index(v2): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · ${indexKb}KB · votes-index ${compactVotes.length}건`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건`,
   );
 }
 

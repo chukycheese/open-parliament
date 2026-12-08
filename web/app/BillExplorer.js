@@ -13,7 +13,7 @@ import {
 } from "@/lib/billFilter.mjs";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
 import { kindLabel, kindOf, UNKNOWN_KIND } from "@/lib/proposerKind.mjs";
-import { loadBillsIndex } from "@/lib/billsClient";
+import { loadBillsIndex, loadBillsIndexLite } from "@/lib/billsClient";
 import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
 import TagBookmarkList from "@/components/TagBookmarkList";
 import BillBookmarkButton from "@/components/BillBookmarkButton";
@@ -94,17 +94,26 @@ export default function BillExplorer({
   const querySaved =
     bookmarks && trimmedQuery ? isKeywordBookmarked(bookmarks, trimmedQuery) : false;
 
-  // 전체 목록(법안 인덱스, gzip 3MB)은 첫 화면에 필요하지 않다. 검색·필터·정렬·
-  // 페이지 이동을 처음 할 때 한 번만 받는다 (#41). 첫 화면은 서버가 넣은
-  // initialBills 30건으로 그린다.
+  // 전체 목록은 먼저 경량 인덱스(bills-index-lite.json)로 즉시 띄우고,
+  // 요약·태그·CSV용 전체 인덱스는 백그라운드로 이어서 채운다 (#41, #95).
   const loadIndex = useCallback(() => {
     if (indexRequestedRef.current) return;
     indexRequestedRef.current = true;
     setIndexLoading(true);
-    loadBillsIndex()
+    loadBillsIndexLite()
       .then((data) => {
-        setAllBills(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setAllBills(list);
         setIndexLoading(false);
+        if (list[0]?.lite) {
+          loadBillsIndex()
+            .then((full) => {
+              if (Array.isArray(full) && full.length > 0) {
+                setAllBills(full);
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch((err) => {
         indexRequestedRef.current = false;
