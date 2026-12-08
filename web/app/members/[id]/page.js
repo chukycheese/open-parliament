@@ -1,6 +1,7 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
+import MemberActivitySummary from "@/components/MemberActivitySummary";
 import MemberPartners from "@/components/MemberPartners";
 import MemberProfileSection from "@/components/MemberProfileSection";
 import {
@@ -51,7 +52,9 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const data = getMember(id);
   if (!data) return { title: "의원 정보 없음" };
-  const description = `${data.member.poly_nm} · ${data.member.orig_nm} · 표결 참여 현황`;
+  const description = [data.member.poly_nm, data.member.orig_nm, "표결 참여 현황"]
+    .filter(Boolean)
+    .join(" · ");
   return {
     title: `${data.member.hg_nm} 의원`,
     description,
@@ -189,7 +192,7 @@ export default async function MemberPage({ params }) {
                 >
                   {member.poly_nm}
                 </span>
-                <span className="badge">{member.orig_nm}</span>
+                <span className="badge">{member.orig_nm || "선거구 정보 없음"}</span>
                 {member.reele_gbn_nm ? (
                   <span className="badge">{member.reele_gbn_nm}</span>
                 ) : null}
@@ -231,9 +234,17 @@ export default async function MemberPage({ params }) {
           </header>
 
           <div className="article-body">
+            <MemberActivitySummary
+              member={member}
+              participation={participation}
+              thinSample={thinSample}
+              trialCount={trials.length}
+              passedCount={outcomeCounts.passed}
+            />
+
             <MemberTopicSummary memberId={member.mona_cd} stats={seminarStats} />
 
-            <section className="section">
+            <section className="section" id="committee">
               <h2>소속 위원회</h2>
               <p>{member.cmits || "정보 없음"}</p>
               <p className="subtle">
@@ -276,7 +287,7 @@ export default async function MemberPage({ params }) {
               </section>
             ) : null}
 
-            <section className="section">
+            <section className="section" id="bills">
               <h2>발의 현황</h2>
               <div className="vote-tally">
                 <span className="vote-chip">
@@ -356,7 +367,7 @@ export default async function MemberPage({ params }) {
               </p>
             </section>
 
-            <section className="section">
+            <section className="section" id="votes">
               <h2>본회의 표결 참여 ({member.vote_total}건)</h2>
               {participation && participation.total ? (
                 <div className="party-line">
@@ -387,7 +398,7 @@ export default async function MemberPage({ params }) {
                 </div>
               ) : null}
               {member.attendance ? (
-                <div className="party-line att-member">
+                <div className="party-line att-member" id="attendance">
                   <div className="party-line-summary">
                     <span className="party-line-rate">
                       {member.attendance.plenary?.rate ?? "—"}
