@@ -6,6 +6,12 @@ on:
     paths:
       - "web/**"
       - "export_json.py"
+      - "export_speeches.py"
+      - "fetch_bill_alternatives.py"
+      - "fetch_member_profiles.py"
+      - "seminar_hosts.py"
+      - "db.py"
+      - "db_duckdb.py"
       - "verify_db.py"
       - ".github/workflows/deploy-web.yml"
       - ".github/workflows/build-and-deploy.yml"
