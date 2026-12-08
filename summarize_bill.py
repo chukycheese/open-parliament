@@ -146,7 +146,7 @@ class BillSummary(BaseModel):
     tags: List[str] = Field(description="키워드 태그 3~5개 (예: #태그)")
 
 INSTRUCTION = """
-제시된 대한민국 국회 법률안의 [제안이유] 및 [주요내용] 텍스트를 분석하여 구조화된 데이터로 추출하세요.
+대한민국 국회 법률안의 [제안이유] 및 [주요내용] 텍스트를 분석하여 구조화된 데이터로 추출하세요.
 
 [지침]
 1. 과장이나 주관적 수식어를 배제하고, 원문에 근거하여 중립적이고 명확한 사실 위주로 작성하세요.
@@ -157,6 +157,7 @@ INSTRUCTION = """
    - stakeholder_impact.citizens / industry: 각 1문장, 120자 이내
    - issues_and_debates: 200자 이내
    - tags: 3~5개
+4. 작성 지침이나 요약 과정에 대한 메타 발언 없이 법안의 내용과 쟁점만 직접 서술하세요.
 """
 
 def get_nim_client(api_key: Optional[str] = None) -> OpenAI:
