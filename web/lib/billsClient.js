@@ -1,6 +1,7 @@
 import { billBucket, decodeCompactBillIndex } from "./billPartition.mjs";
 
 let indexPromise = null;
+let liteIndexPromise = null;
 let membersIndexPromise = null;
 let votesIndexPromise = null;
 let alternativesPromise = null;
@@ -24,6 +25,19 @@ export function loadBillsIndex() {
       });
   }
   return indexPromise;
+}
+
+export function loadBillsIndexLite() {
+  if (indexPromise) return indexPromise;
+  if (!liteIndexPromise) {
+    liteIndexPromise = fetchJson("/data/bills-index-lite.json")
+      .then((data) => decodeCompactBillIndex(data))
+      .catch(() => {
+        liteIndexPromise = null;
+        return loadBillsIndex();
+      });
+  }
+  return liteIndexPromise;
 }
 
 export function loadMembersIndex() {

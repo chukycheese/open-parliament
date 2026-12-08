@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { billHref } from "@/lib/billPartition.mjs";
 import {
   loadBillsIndex,
+  loadBillsIndexLite,
   loadMembersIndex,
   loadVotesIndex,
 } from "@/lib/billsClient";
@@ -17,7 +18,12 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef(null);
   const mountedRef = useRef(true);
-  const startedRef = useRef({ bills: false, members: false, votes: false });
+  const startedRef = useRef({
+    bills: false,
+    billsFull: false,
+    members: false,
+    votes: false,
+  });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -69,13 +75,16 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     if (data.bills === null && !startedRef.current.bills) {
       startedRef.current.bills = true;
       setBillsLoading(true);
-      loadBillsIndex()
+      loadBillsIndexLite()
         .then((bills) => {
           if (!mountedRef.current) return;
           setData((prev) => ({
             ...prev,
             bills: Array.isArray(bills) ? bills : [],
           }));
+          if (Array.isArray(bills) && bills[0] && !bills[0].lite) {
+            startedRef.current.billsFull = true;
+          }
           setBillsLoading(false);
         })
         .catch(() => {
@@ -134,6 +143,29 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
   useEffect(() => {
     setActiveIdx(0);
   }, [query, open]);
+
+  // 경량 인덱스에서 제목·발의자·상임위로 못 찾은 경우(요약·태그 검색) 전체 인덱스로 보강
+  useEffect(() => {
+    if (!open || startedRef.current.billsFull || !data.bills?.length) return;
+    if (!data.bills[0]?.lite) return;
+    if (query.trim().length < 2 || grouped.bills.length > 0) return;
+
+    startedRef.current.billsFull = true;
+    setBillsLoading(true);
+    loadBillsIndex()
+      .then((full) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
+          bills: Array.isArray(full) ? full : prev.bills,
+        }));
+        setBillsLoading(false);
+      })
+      .catch(() => {
+        startedRef.current.billsFull = false;
+        if (mountedRef.current) setBillsLoading(false);
+      });
+  }, [open, query, data.bills, grouped.bills.length]);
 
   if (!open) return null;
 
