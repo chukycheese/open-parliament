@@ -4,6 +4,7 @@ let indexPromise = null;
 let liteIndexPromise = null;
 let membersIndexPromise = null;
 let votesIndexPromise = null;
+let budgetIndexPromise = null;
 let alternativesPromise = null;
 const bucketPromises = new Map();
 
@@ -58,6 +59,16 @@ export function loadVotesIndex() {
     });
   }
   return votesIndexPromise;
+}
+
+export function loadBudgetIndex() {
+  if (!budgetIndexPromise) {
+    budgetIndexPromise = fetchJson("/data/budget-index.json").catch(() => {
+      budgetIndexPromise = null;
+      return [];
+    });
+  }
+  return budgetIndexPromise;
 }
 
 /**

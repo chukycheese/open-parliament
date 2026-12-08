@@ -29,6 +29,22 @@ const FIXTURES = {
     { bill_id: "V1", bill_name: "반도체 특별법 대안", proc_result: "원안가결" },
     { bill_id: "V2", bill_name: "민생회복지원금 특별조치법", proc_result: "수정가결" },
   ],
+  budgets: [
+    {
+      bill_id: "BG1",
+      bill_name: "2026년도 예산안",
+      kind: "본예산",
+      budget_year: 2026,
+      plenary_result: "수정가결",
+    },
+    {
+      bill_id: "BG2",
+      bill_name: "2025년도 반도체기금운용계획안",
+      kind: "기금",
+      budget_year: 2025,
+      plenary_result: "원안가결",
+    },
+  ],
 };
 
 describe("globalSearch helpers", () => {
@@ -37,11 +53,12 @@ describe("globalSearch helpers", () => {
       bills: [],
       members: [],
       votes: [],
+      budgets: [],
       total: 0,
     });
   });
 
-  it("matches across bills, members, and votes case-insensitively", () => {
+  it("matches across bills, members, votes, and budgets case-insensitively", () => {
     const res = searchEntities("반도체", FIXTURES);
     assert.equal(res.bills.length, 1);
     assert.equal(res.bills[0].bill_id, "B1");
@@ -49,7 +66,13 @@ describe("globalSearch helpers", () => {
     assert.equal(res.members[0].mona_cd, "M2");
     assert.equal(res.votes.length, 1);
     assert.equal(res.votes[0].bill_id, "V1");
-    assert.equal(res.total, 3);
+    assert.equal(res.budgets.length, 1);
+    assert.equal(res.budgets[0].bill_id, "BG2");
+    assert.equal(res.total, 4);
+
+    const budgetByYear = searchEntities("2026", FIXTURES);
+    assert.equal(budgetByYear.budgets.length, 1);
+    assert.equal(budgetByYear.budgets[0].bill_id, "BG1");
 
     const aiRes = searchEntities("ai", FIXTURES);
     assert.equal(aiRes.bills[0].bill_id, "B2");

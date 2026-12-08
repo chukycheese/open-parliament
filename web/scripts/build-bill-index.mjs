@@ -104,6 +104,24 @@ function main() {
     }));
   fs.writeFileSync(votesIndexPath, `${JSON.stringify(compactVotes)}\n`);
 
+  const rawBudget = readJson(path.join(DATA_DIR, "budget.json"), null);
+  const budgetItems = Array.isArray(rawBudget?.items) ? rawBudget.items : [];
+  const compactBudgets = budgetItems
+    .filter((b) => b?.bill_id || b?.bill_name)
+    .map((b) => ({
+      bill_id: b.bill_id ?? null,
+      bill_no: b.bill_no ?? null,
+      bill_name: b.bill_name ?? "",
+      kind: b.kind ?? null,
+      budget_year: b.budget_year ?? null,
+      plenary_result: b.plenary_result ?? null,
+      plenary_dt: b.plenary_dt ?? null,
+    }));
+  fs.writeFileSync(
+    path.join(PUBLIC_DATA_DIR, "budget-index.json"),
+    `${JSON.stringify(compactBudgets)}\n`,
+  );
+
   const indexKb = (fs.statSync(indexPath).size / 1024).toFixed(0);
   const liteKb = (fs.statSync(liteIndexPath).size / 1024).toFixed(0);
   const staticCount = indexEntries.filter((entry) => entry.s === 1).length;
@@ -114,7 +132,7 @@ function main() {
     fs.copyFileSync(alternativesSrc, path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"));
   }
   console.log(
-    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건`,
   );
 }
 

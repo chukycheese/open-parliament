@@ -1,14 +1,14 @@
 /**
- * Case-insensitive client-side search across bills, members, and plenary votes.
+ * Case-insensitive client-side search across bills, members, plenary votes, and budget items.
  */
 export function searchEntities(
   query,
-  { bills = [], members = [], votes = [] } = {},
+  { bills = [], members = [], votes = [], budgets = [] } = {},
   limitPerGroup = 5,
 ) {
   const needle = String(query || "").trim().toLowerCase();
   if (!needle) {
-    return { bills: [], members: [], votes: [], total: 0 };
+    return { bills: [], members: [], votes: [], budgets: [], total: 0 };
   }
 
   const matchedMembers = [];
@@ -47,10 +47,32 @@ export function searchEntities(
     }
   }
 
+  const matchedBudgets = [];
+  for (const bg of budgets ?? []) {
+    const haystack = [
+      bg?.bill_name,
+      bg?.kind,
+      bg?.budget_year != null ? String(bg.budget_year) : null,
+      bg?.plenary_result,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (haystack.includes(needle)) {
+      matchedBudgets.push(bg);
+      if (matchedBudgets.length >= limitPerGroup) break;
+    }
+  }
+
   return {
     bills: matchedBills,
     members: matchedMembers,
     votes: matchedVotes,
-    total: matchedBills.length + matchedMembers.length + matchedVotes.length,
+    budgets: matchedBudgets,
+    total:
+      matchedBills.length +
+      matchedMembers.length +
+      matchedVotes.length +
+      matchedBudgets.length,
   };
 }
