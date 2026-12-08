@@ -1,5 +1,21 @@
 export const STATIC_BILL_LIMIT = 2000;
 export const CHUNK_SIZE = 500;
+export const BUCKET_COUNT = 64;
+
+/**
+ * Compute a deterministic [0, bucketCount) bucket index for a bill_id (FNV-1a 32-bit).
+ */
+export function billBucket(billId, bucketCount = BUCKET_COUNT) {
+  const safeCount = Math.max(1, Number(bucketCount) || BUCKET_COUNT);
+  const str = billId == null ? "" : String(billId);
+  if (!str) return 0;
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % safeCount;
+}
 
 /**
  * Select bill IDs that receive pre-rendered static detail pages (/bills/[id]/):

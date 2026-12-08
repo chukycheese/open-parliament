@@ -1,11 +1,10 @@
-import { decodeCompactBillIndex } from "./billPartition.mjs";
+import { billBucket, decodeCompactBillIndex } from "./billPartition.mjs";
 
 let indexPromise = null;
 let membersIndexPromise = null;
 let votesIndexPromise = null;
-let chunkMapPromise = null;
 let alternativesPromise = null;
-const chunkPromises = new Map();
+const bucketPromises = new Map();
 
 async function fetchJson(url) {
   const response = await fetch(url);
@@ -47,16 +46,6 @@ export function loadVotesIndex() {
   return votesIndexPromise;
 }
 
-export function loadBillChunkMap() {
-  if (!chunkMapPromise) {
-    chunkMapPromise = fetchJson("/data/bills/chunk-map.json").catch((err) => {
-      chunkMapPromise = null;
-      throw err;
-    });
-  }
-  return chunkMapPromise;
-}
-
 /**
  * 위원회 대안 ↔ 대안반영폐기 연결 (이슈 #80). 없으면 null로 두고 상세는 그대로 보여 준다.
  */
@@ -71,18 +60,15 @@ export function loadBillAlternatives() {
 }
 
 export async function loadBillDetail(billId) {
-  const chunkMap = await loadBillChunkMap();
-  const chunkIdx = chunkMap?.[billId];
-  if (chunkIdx === undefined || chunkIdx === null) {
-    return null;
-  }
-  if (!chunkPromises.has(chunkIdx)) {
-    const promise = fetchJson(`/data/bills/chunks/${chunkIdx}.json`).catch((err) => {
-      chunkPromises.delete(chunkIdx);
+  if (!billId) return null;
+  const bucketIdx = billBucket(billId);
+  if (!bucketPromises.has(bucketIdx)) {
+    const promise = fetchJson(`/data/bills/buckets/${bucketIdx}.json`).catch((err) => {
+      bucketPromises.delete(bucketIdx);
       throw err;
     });
-    chunkPromises.set(chunkIdx, promise);
+    bucketPromises.set(bucketIdx, promise);
   }
-  const chunk = await chunkPromises.get(chunkIdx);
-  return chunk?.[billId] ?? null;
+  const bucket = await bucketPromises.get(bucketIdx);
+  return bucket?.[billId] ?? null;
 }

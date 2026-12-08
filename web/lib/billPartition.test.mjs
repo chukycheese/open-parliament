@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BUCKET_COUNT,
+  billBucket,
   billHref,
   buildPartyLookup,
   decodeCompactBillIndex,
@@ -153,5 +155,15 @@ describe("billPartition helpers", () => {
       billHref({ bill_id: "PRC_2/A", s: 0 }),
       "/bills/view/?id=PRC_2%2FA",
     );
+  });
+
+  it("assigns deterministic hash buckets in [0, BUCKET_COUNT) with safe empty fallback", () => {
+    assert.equal(billBucket(""), 0);
+    assert.equal(billBucket(null), 0);
+    const id = "PRC_P2O6M0M9I0I7H1I6G2G2F4N5N8L6M5";
+    const bucket = billBucket(id);
+    assert.equal(Number.isInteger(bucket), true);
+    assert.equal(bucket >= 0 && bucket < BUCKET_COUNT, true);
+    assert.equal(billBucket(id), bucket);
   });
 });
