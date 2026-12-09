@@ -7,6 +7,7 @@ describe("STATIC_SITEMAP_ROUTES", () => {
     for (const expected of [
       "/",
       "/bills/view/",
+      "/petitions/",
       "/votes/",
       "/budget/",
       "/members/",

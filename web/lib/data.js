@@ -10,6 +10,7 @@ import {
 } from "./billPartition.mjs";
 import { buildFilterOptions } from "./billFilter.mjs";
 import { buildMemberProposalsReverseMap } from "./billOpinion.mjs";
+import { findPetitionsForBill, todayKstIso } from "./petitions.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
@@ -215,4 +216,26 @@ export function getMemberProposalsReverseMap() {
   const reverse = buildMemberProposalsReverseMap(getMemberProposalsMap());
   if (CACHE_BILLS) __proposalsReverseCache = reverse;
   return reverse;
+}
+
+/** 국민동의청원 (fetch_petitions.py 산출물, 이슈 #104). */
+export function getPetitionsData() {
+  return readJson("petitions.json");
+}
+
+export function getPetitions() {
+  const data = getPetitionsData();
+  return Array.isArray(data?.petitions) ? data.petitions : [];
+}
+
+export function getPetition(petitId) {
+  if (!petitId) return null;
+  return getPetitions().find((p) => p?.petit_id === petitId) ?? null;
+}
+
+export function getPetitionsForBill(billId) {
+  const data = getPetitionsData();
+  const petitions = Array.isArray(data?.petitions) ? data.petitions : [];
+  const today = data?.as_of_date || todayKstIso();
+  return findPetitionsForBill(petitions, billId, today);
 }

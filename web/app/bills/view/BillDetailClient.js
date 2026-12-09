@@ -2,42 +2,60 @@
 
 import { useEffect, useState } from "react";
 import BillArticle from "@/components/BillArticle";
-import { loadBillDetail } from "@/lib/billsClient";
+import RelatedPetitionsBlock from "@/components/RelatedPetitionsBlock";
+import { loadBillDetail, loadBillPetitions } from "@/lib/billsClient";
+import { decoratePetition, todayKstIso } from "@/lib/petitions.mjs";
 import { SITE_TITLE } from "@/lib/seo";
 
 export default function BillDetailClient() {
-  const [state, setState] = useState({ status: "loading", bill: null, error: null });
+  const [state, setState] = useState({
+    status: "loading",
+    bill: null,
+    relatedPetitions: [],
+    error: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
     const id = new URLSearchParams(window.location.search).get("id")?.trim();
 
     if (!id) {
-      setState({ status: "missing-id", bill: null, error: null });
+      setState({ status: "missing-id", bill: null, relatedPetitions: [], error: null });
       return () => {
         cancelled = true;
       };
     }
 
-    loadBillDetail(id)
-      .then((bill) => {
+    Promise.all([loadBillDetail(id), loadBillPetitions()])
+      .then(([bill, petitionsData]) => {
         if (cancelled) return;
         if (!bill) {
-          setState({ status: "not-found", bill: null, error: null });
+          setState({ status: "not-found", bill: null, relatedPetitions: [], error: null });
           return;
         }
+        const today = petitionsData?.as_of_date || todayKstIso();
+        const rawRelated = petitionsData?.by_bill?.[id] ?? [];
+        const relatedPetitions = rawRelated
+          .map((p) => decoratePetition(p, today))
+          .sort((a, b) => (a.ended === b.ended ? 0 : a.ended ? 1 : -1));
         document.title = `${bill.bill_name} · ${SITE_TITLE}`;
         setState({
           status: "ready",
           bill,
           alternative: bill.alt ?? null,
           opinion: bill.opinion ?? null,
+          relatedPetitions,
           error: null,
         });
       })
       .catch((err) => {
         if (cancelled) return;
-        setState({ status: "error", bill: null, error: err?.message || "오류가 발생했습니다." });
+        setState({
+          status: "error",
+          bill: null,
+          relatedPetitions: [],
+          error: err?.message || "오류가 발생했습니다.",
+        });
       });
 
     return () => {
@@ -80,10 +98,13 @@ export default function BillDetailClient() {
   }
 
   return (
-    <BillArticle
-      bill={state.bill}
-      alternative={state.alternative}
-      opinion={state.opinion}
-    />
+    <>
+      <BillArticle
+        bill={state.bill}
+        alternative={state.alternative}
+        opinion={state.opinion}
+      />
+      <RelatedPetitionsBlock petitions={state.relatedPetitions} />
+    </>
   );
 }

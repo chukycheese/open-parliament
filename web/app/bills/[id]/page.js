@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import BillArticle from "@/components/BillArticle";
+import RelatedPetitionsBlock from "@/components/RelatedPetitionsBlock";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
@@ -12,6 +13,7 @@ import {
   getLegislativeNotices,
   getMemberContacts,
   getMemberProposalsReverseMap,
+  getPetitionsForBill,
   getStaticBillIds,
   getStaticBills,
   staticParamsOrFallback,
@@ -70,6 +72,7 @@ export default async function BillPage({ params }) {
     votes: getAllVotes(),
     alternative,
   });
+  const relatedPetitions = getPetitionsForBill(id);
 
   return (
     <>
@@ -81,6 +84,7 @@ export default async function BillPage({ params }) {
           alternative={alternative}
           opinion={opinion}
         />
+        <RelatedPetitionsBlock petitions={relatedPetitions} />
       </main>
       <SiteFooter />
     </>

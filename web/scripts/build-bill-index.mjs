@@ -30,6 +30,7 @@ import {
   buildBillOpinionContext,
   buildMemberProposalsReverseMap,
 } from "../lib/billOpinion.mjs";
+import { buildBillPetitionsIndex } from "../lib/petitions.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -151,8 +152,34 @@ function main() {
   if (fs.existsSync(alternativesSrc)) {
     fs.copyFileSync(alternativesSrc, path.join(PUBLIC_DATA_DIR, "bill-alternatives.json"));
   }
+
+  const rawPetitions = readJson(path.join(DATA_DIR, "petitions.json"), null);
+  const petitionList = Array.isArray(rawPetitions?.petitions) ? rawPetitions.petitions : [];
+  const billPetitions = {
+    as_of_date: rawPetitions?.as_of_date ?? null,
+    by_bill: buildBillPetitionsIndex(petitionList),
+  };
+  fs.writeFileSync(
+    path.join(PUBLIC_DATA_DIR, "bill-petitions.json"),
+    `${JSON.stringify(billPetitions)}\n`,
+  );
+  const petitionsIndex = petitionList.map((p) => ({
+    petit_id: p.petit_id,
+    title: p.title,
+    stage: p.stage,
+    is_ongoing: Boolean(p.is_ongoing),
+    agree_count: p.agree_count ?? 0,
+    agree_end_date: p.agree_end_date ?? null,
+    committee: p.committee ?? null,
+    realm: p.realm ?? null,
+    result_label: p.result_label ?? null,
+  }));
+  fs.writeFileSync(
+    path.join(PUBLIC_DATA_DIR, "petitions-index.json"),
+    `${JSON.stringify(petitionsIndex)}\n`,
+  );
   console.log(
-    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건`,
   );
 }
 

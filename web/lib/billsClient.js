@@ -6,6 +6,8 @@ let membersIndexPromise = null;
 let votesIndexPromise = null;
 let budgetIndexPromise = null;
 let alternativesPromise = null;
+let billPetitionsPromise = null;
+let petitionsIndexPromise = null;
 const bucketPromises = new Map();
 
 async function fetchJson(url) {
@@ -82,6 +84,28 @@ export function loadBillAlternatives() {
     });
   }
   return alternativesPromise;
+}
+
+/** 법안-청원 연결 인덱스 (이슈 #104). 없거나 비어 있으면 null을 돌려준다. */
+export function loadBillPetitions() {
+  if (!billPetitionsPromise) {
+    billPetitionsPromise = fetchJson("/data/bill-petitions.json").catch(() => {
+      billPetitionsPromise = null;
+      return null;
+    });
+  }
+  return billPetitionsPromise;
+}
+
+/** 전체 검색용 국민동의청원 인덱스 (이슈 #104). */
+export function loadPetitionsIndex() {
+  if (!petitionsIndexPromise) {
+    petitionsIndexPromise = fetchJson("/data/petitions-index.json").catch(() => {
+      petitionsIndexPromise = null;
+      return [];
+    });
+  }
+  return petitionsIndexPromise;
 }
 
 export async function loadBillDetail(billId) {
