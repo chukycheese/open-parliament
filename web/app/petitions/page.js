@@ -1,3 +1,4 @@
+import ParticipateTabs from "@/components/ParticipateTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getPetitions, getPetitionsData } from "@/lib/data";
@@ -41,6 +42,8 @@ export default function PetitionsPage() {
           진행 중인 청원은 남은 동의 수(50,000 − 현재 동의 수)와 마감일을 함께
           보여 주고, 기간이 지난 청원은 분리해 심사·처리 결과만 추적합니다.
         </p>
+
+        <ParticipateTabs active="petitions" />
 
         <div className="meta-line">
           {data?.as_of_date ? (
