@@ -3,12 +3,11 @@ import SiteHeader from "@/components/SiteHeader";
 import BookmarksView from "./BookmarksView";
 import { pageMetadata } from "@/lib/seo";
 
-
 export const metadata = pageMetadata({
   path: "/bookmarks/",
-  title: "북마크",
+  title: "내 장부",
   description:
-    "저장한 법안과 관심 의원, 저장한 키워드로 최신 법안을 모아 봅니다.",
+    "저장한 지역구 의원과 관심 법안의 상태 변동, 관심 의원·키워드를 한곳에서 확인합니다.",
 });
 
 export default function BookmarksPage() {
@@ -17,12 +16,12 @@ export default function BookmarksPage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">내 북마크</p>
-        <h1 className="page-title">저장한 법안·관심 의원·키워드</h1>
+        <p className="eyebrow">내 장부</p>
+        <h1 className="page-title">저장한 법안·지역구 의원·키워드</h1>
         <p className="page-lead">
-          저장한 내용은 이 브라우저에만 남습니다(로그인 없음). 법안 목록·상세에서
-          법안을 저장하고, 의원 상세에서 관심 의원을, 법안 목록·상세에서 검색어나
-          태그를 저장하면 여기에 모입니다.
+          저장한 내역과 지역구는 이 브라우저에만 남습니다(로그인 없음). 다시
+          방문하면 저장한 법안의 처리 상태·입법예고·위원회 대안 반영 여부를
+          최신 국회 기록과 비교해 알려 드립니다.
         </p>
 
         <BookmarksView />

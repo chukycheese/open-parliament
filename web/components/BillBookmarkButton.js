@@ -13,6 +13,8 @@ import { isBillBookmarked, toggleBillBookmark } from "@/lib/bookmarks";
 export default function BillBookmarkButton({
   bill,
   staticDetail = false,
+  noticeState,
+  hasAlt,
   className = "",
 }) {
   const bookmarks = useBookmarks();
@@ -22,7 +24,11 @@ export default function BillBookmarkButton({
   if (!bill?.bill_id) return null;
 
   function handleClick() {
-    const nowSaved = toggleBillBookmark(bill, { staticDetail });
+    const nowSaved = toggleBillBookmark(bill, {
+      staticDetail,
+      noticeState,
+      hasAlt,
+    });
     setAnnounce(
       nowSaved
         ? `"${bill.bill_name || "법안"}"을 저장한 법안에 추가했습니다.`

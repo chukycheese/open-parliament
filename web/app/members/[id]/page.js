@@ -1,6 +1,7 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
+import CitationCopyButton from "@/components/CitationCopyButton";
 import MemberActivitySummary from "@/components/MemberActivitySummary";
 import MemberPartners from "@/components/MemberPartners";
 import MemberProfileSection from "@/components/MemberProfileSection";
@@ -29,6 +30,7 @@ import {
   selectKeyProposals,
 } from "@/lib/memberBills.mjs";
 import { cleanCommitteeText, cleanDistrictText } from "@/lib/memberDisplay.mjs";
+import { formatMemberCitation } from "@/lib/citation.mjs";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
@@ -229,6 +231,12 @@ export default async function MemberPage({ params }) {
                     hg_nm: member.hg_nm,
                     poly_nm: member.poly_nm,
                   }}
+                />
+                <CitationCopyButton
+                  text={formatMemberCitation(member, {
+                    participation: thinSample ? null : participation,
+                    passedCount: outcomeCounts.passed,
+                  })}
                 />
                 <a href={`/members/compare/?a=${member.mona_cd}`}>
                   다른 의원과 비교하기 →

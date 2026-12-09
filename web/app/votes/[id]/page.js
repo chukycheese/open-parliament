@@ -2,6 +2,8 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllVotes, getVote, staticParamsOrFallback } from "@/lib/data";
 import VoteRoster from "@/components/VoteRoster";
+import CitationCopyButton from "@/components/CitationCopyButton";
+import { formatVoteCitation } from "@/lib/citation.mjs";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
@@ -120,6 +122,9 @@ export default async function VotePage({ params }) {
                 등록되어 있습니다.
               </p>
             ) : null}
+            <div className="article-bookmark-row">
+              <CitationCopyButton text={formatVoteCitation(vote)} />
+            </div>
           </header>
 
           <div className="article-body">

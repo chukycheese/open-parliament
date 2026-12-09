@@ -6,6 +6,7 @@ let membersIndexPromise = null;
 let votesIndexPromise = null;
 let budgetIndexPromise = null;
 let alternativesPromise = null;
+let ongoingNoticesPromise = null;
 let billPetitionsPromise = null;
 let petitionsIndexPromise = null;
 const bucketPromises = new Map();
@@ -84,6 +85,19 @@ export function loadBillAlternatives() {
     });
   }
   return alternativesPromise;
+}
+
+/**
+ * 진행 중인 입법예고 경량 인덱스 (이슈 #118). 없으면 빈 객체로 대체한다.
+ */
+export function loadOngoingNotices() {
+  if (!ongoingNoticesPromise) {
+    ongoingNoticesPromise = fetchJson("/data/ongoing-notices.json").catch(() => {
+      ongoingNoticesPromise = null;
+      return { as_of: null, by_bill_id: {} };
+    });
+  }
+  return ongoingNoticesPromise;
 }
 
 /** 법안-청원 연결 인덱스 (이슈 #104). 없거나 비어 있으면 null을 돌려준다. */

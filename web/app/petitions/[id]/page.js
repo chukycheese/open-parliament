@@ -1,6 +1,8 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import CitationCopyButton from "@/components/CitationCopyButton";
 import { billHref } from "@/lib/billPartition.mjs";
+import { formatPetitionCitation } from "@/lib/citation.mjs";
 import {
   getBillMap,
   getPetition,
@@ -129,6 +131,9 @@ export default async function PetitionDetailPage({ params }) {
                   ? ` · ${formatDate(petition.resultDisplay.date)}`
                   : ""}
               </span>
+            </div>
+            <div className="article-bookmark-row">
+              <CitationCopyButton text={formatPetitionCitation(petition)} />
             </div>
           </header>
 

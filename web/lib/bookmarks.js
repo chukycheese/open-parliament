@@ -15,6 +15,8 @@
  * 반드시 클라이언트 컴포넌트의 useEffect 이후에만 호출한다(useBookmarks 훅).
  */
 
+import { procStatusGroup } from "./billStatus.mjs";
+
 export const BOOKMARK_KEY = "op.bookmarks.v1";
 export const BOOKMARK_EVENT = "op:bookmarks-changed";
 
@@ -51,14 +53,39 @@ function normalizeMember(raw) {
   };
 }
 
+export function normalizeNoticeState(value) {
+  const s = String(value ?? "").trim();
+  if (s === "ongoing" || s === "closed" || s === "none") return s;
+  return "";
+}
+
+export function isOngoingNoticeEntry(notice) {
+  if (!notice || typeof notice !== "object") return false;
+  const status = String(notice.status ?? notice.state ?? "").trim();
+  if (status === "closed" || status === "none") return false;
+  if (status === "ongoing") return true;
+  return Boolean(notice.end_date || notice.start_date || notice.bill_no);
+}
+
 /**
  * 법안 북마크는 목록을 그리기에 충분한 스냅샷만 저장한다. bill_id 만 있으면
  * 되고, 나머지 표시용 필드는 없으면 빈 문자열로 둔다.
+ * 기존 저장분(saved_* 필드 없음)도 proc_result 기준으로 자연스럽게 보완한다.
  */
 function normalizeBillBookmark(raw) {
   if (!raw || typeof raw !== "object") return null;
   const bill_id = String(raw.bill_id ?? "").trim();
   if (!bill_id) return null;
+  const proc_result = String(raw.proc_result ?? "").trim();
+  const saved_proc_result =
+    raw.saved_proc_result !== undefined && raw.saved_proc_result !== null
+      ? String(raw.saved_proc_result).trim()
+      : proc_result;
+  const saved_notice_state = normalizeNoticeState(raw.saved_notice_state);
+  const saved_has_alt =
+    raw.saved_has_alt !== undefined && raw.saved_has_alt !== null
+      ? Boolean(raw.saved_has_alt)
+      : procStatusGroup(proc_result).key === "alternative";
   return {
     bill_id,
     bill_name: String(raw.bill_name ?? "").trim(),
@@ -67,12 +94,15 @@ function normalizeBillBookmark(raw) {
     proposer_party: String(raw.proposer_party ?? "").trim(),
     committee: String(raw.committee ?? "").trim(),
     propose_date: String(raw.propose_date ?? "").trim(),
-    proc_result: String(raw.proc_result ?? "").trim(),
+    proc_result,
     proc_dt: String(raw.proc_dt ?? "").trim(),
     one_line_summary: String(raw.one_line_summary ?? "").trim(),
     // 정적 상세 페이지(/bills/[id]/)가 있는 법안인지. 없으면 /bills/view/ 로 보낸다.
     s: raw.s === 1 || raw.s === true ? 1 : 0,
     savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
+    saved_proc_result,
+    saved_notice_state,
+    saved_has_alt,
   };
 }
 
@@ -80,11 +110,17 @@ function normalizeBillBookmark(raw) {
  * 법안 목록 항목(색인 엔트리)이나 상세 법안을 저장용 스냅샷으로 바꾼다.
  * `staticDetail` 은 정적 상세 페이지에서 저장할 때 true 로 넘긴다.
  */
-export function toBookmarkEntry(bill, { staticDetail = false } = {}) {
+export function toBookmarkEntry(
+  bill,
+  { staticDetail = false, noticeState, hasAlt } = {},
+) {
   if (!bill || typeof bill !== "object") return null;
   return normalizeBillBookmark({
     ...bill,
     s: staticDetail || bill.s === 1 || bill.s === true ? 1 : 0,
+    saved_notice_state:
+      noticeState !== undefined ? noticeState : bill.saved_notice_state,
+    saved_has_alt: hasAlt !== undefined ? Boolean(hasAlt) : bill.saved_has_alt,
   });
 }
 
@@ -259,6 +295,57 @@ export function removeBillBookmark(billId) {
     ...current,
     bills: current.bills.filter((b) => b.bill_id !== id),
   });
+}
+
+/**
+ * 저장한 법안의 변동 확인 시 기준 스냅샷을 최신 상태로 갱신한다.
+ */
+export function acknowledgeBillChanges(
+  billId,
+  { latestBill = null, latestNotice = null, hasAlt } = {},
+) {
+  const id = String(billId ?? "").trim();
+  if (!id) return null;
+  const current = readBookmarks();
+  let updatedEntry = null;
+  const bills = current.bills.map((entry) => {
+    if (entry.bill_id !== id) return entry;
+    const nextProcResult =
+      latestBill && typeof latestBill === "object"
+        ? String(latestBill.proc_result ?? "").trim()
+        : entry.saved_proc_result;
+    const nextProcDt =
+      latestBill && typeof latestBill === "object"
+        ? String(latestBill.proc_dt ?? "").trim()
+        : entry.proc_dt;
+    const nextCommittee =
+      latestBill && typeof latestBill === "object" && latestBill.committee
+        ? String(latestBill.committee).trim()
+        : entry.committee;
+    const nextNoticeState = isOngoingNoticeEntry(latestNotice)
+      ? "ongoing"
+      : entry.saved_notice_state === "ongoing" || entry.saved_notice_state === "closed"
+        ? "closed"
+        : "none";
+    const nextHasAlt =
+      hasAlt !== undefined
+        ? Boolean(hasAlt)
+        : entry.saved_has_alt || procStatusGroup(nextProcResult).key === "alternative";
+
+    updatedEntry = normalizeBillBookmark({
+      ...entry,
+      committee: nextCommittee,
+      proc_result: nextProcResult,
+      proc_dt: nextProcDt,
+      saved_proc_result: nextProcResult,
+      saved_notice_state: nextNoticeState,
+      saved_has_alt: nextHasAlt,
+    });
+    return updatedEntry;
+  });
+  if (!updatedEntry) return null;
+  writeBookmarks({ ...current, bills });
+  return updatedEntry;
 }
 
 export function clearBookmarks() {

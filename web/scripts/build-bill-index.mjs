@@ -29,6 +29,7 @@ import { alternativeContext } from "../lib/billAlternatives.mjs";
 import {
   buildBillOpinionContext,
   buildMemberProposalsReverseMap,
+  buildOngoingNoticesIndex,
 } from "../lib/billOpinion.mjs";
 import { buildBillPetitionsIndex } from "../lib/petitions.mjs";
 
@@ -178,8 +179,14 @@ function main() {
     path.join(PUBLIC_DATA_DIR, "petitions-index.json"),
     `${JSON.stringify(petitionsIndex)}\n`,
   );
+
+  const ongoingNotices = buildOngoingNoticesIndex(noticesPayload);
+  const ongoingNoticesPath = path.join(PUBLIC_DATA_DIR, "ongoing-notices.json");
+  fs.writeFileSync(ongoingNoticesPath, `${JSON.stringify(ongoingNotices)}\n`);
+  const ongoingCount = Object.keys(ongoingNotices.by_bill_id).length;
+
   console.log(
-    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건 · ongoing-notices ${ongoingCount}건`,
   );
 }
 
