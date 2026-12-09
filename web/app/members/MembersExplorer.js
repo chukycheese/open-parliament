@@ -5,12 +5,24 @@ import { partyColor } from "@/lib/parties";
 import { statusTone } from "@/lib/trialConstants";
 import { participationOf } from "@/lib/voteParticipation.mjs";
 import { parseFilterParams, syncUrlParams } from "@/lib/urlFilters.mjs";
+import {
+  ALL as ALL_DISTRICTS,
+  PROPORTIONAL,
+  buildDistrictFilter,
+  buildDistrictIndex,
+  describeDistrictSelection,
+  districtsOfSido,
+  resolveDistrictSelection,
+} from "@/lib/districts.mjs";
+import { clearMyDistrict, readMyDistrict, writeMyDistrict } from "@/lib/myDistrict.mjs";
 
 const ALL_PARTIES = "전체";
 const NO_MEMBERS = [];
 const MEMBER_URL_SCHEMA = {
   q: { default: "" },
   party: { default: ALL_PARTIES },
+  sido: { default: ALL_DISTRICTS },
+  district: { default: ALL_DISTRICTS },
   trials: { default: false },
   departed: { default: true },
 };
@@ -43,7 +55,7 @@ function groupByParty(list) {
     .map(([name, items]) => [name, [...items].sort(byName)]);
 }
 
-function MemberChip({ member, trialInfo }) {
+function MemberChip({ member, trialInfo, district }) {
   const departed = member.status === "이탈";
   const info = trialInfo[member.hg_nm];
   const participation = participationOf(member);
@@ -61,11 +73,16 @@ function MemberChip({ member, trialInfo }) {
           {member.hg_nm}
           {departed ? <span className="member-departed-badge">이탈</span> : null}
         </strong>
-        <span className="subtle">
-          {departed
-            ? [member.poly_nm, member.active_period].filter(Boolean).join(" · ")
-            : member.orig_nm}
-        </span>
+        {departed ? (
+          <span className="member-chip-district">
+            {[member.poly_nm, member.active_period].filter(Boolean).join(" · ")}
+          </span>
+        ) : (
+          <span className="member-chip-district">
+            {district && !district.proportional ? <span className="sr-only">지역구 </span> : null}
+            {district ? district.display : "지역구 정보 없음"}
+          </span>
+        )}
         {info ? (
           <span className={`member-trial-badge status-${statusTone(info.group)}`}>
             수사·재판 {info.count}건 · {info.group}
@@ -87,34 +104,79 @@ function MemberChip({ member, trialInfo }) {
 export default function MembersExplorer({ members = [], departed = [], trialInfo = {} }) {
   const [query, setQuery] = useState("");
   const [party, setParty] = useState(ALL_PARTIES);
+  const [sido, setSido] = useState(ALL_DISTRICTS);
+  const [district, setDistrict] = useState(ALL_DISTRICTS);
   const [trialsOnly, setTrialsOnly] = useState(false);
   const [includeDeparted, setIncludeDeparted] = useState(true);
+  const [savedDistrict, setSavedDistrict] = useState(null);
+  const [noteDismissed, setNoteDismissed] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
   const searchRef = useRef(null);
+
+  // 지역구 색인은 재직 의원 기준으로 한 번만 만든다(299명 규모라 비용이 작다).
+  const districtIndex = useMemo(() => buildDistrictIndex(members), [members]);
+  const selection = useMemo(
+    () => resolveDistrictSelection(districtIndex, { sido, district }),
+    [districtIndex, sido, district],
+  );
+  const selectedDistrict =
+    selection.district === ALL_DISTRICTS ? null : districtIndex.byFull.get(selection.district);
+  const selectedSidoGroup =
+    selection.sido === ALL_DISTRICTS
+      ? null
+      : districtIndex.groups.find((group) => group.key === selection.sido);
 
   // output: "export"라 서버 쿼리 처리가 없다. 마운트 후 window.location에서 읽는다.
   useEffect(() => {
     const readQuery = () => {
       const next = parseFilterParams(window.location.search, MEMBER_URL_SCHEMA);
+      const restored = resolveDistrictSelection(districtIndex, {
+        sido: next.sido,
+        district: next.district,
+      });
       setQuery(next.q);
       setParty(next.party);
+      setSido(restored.sido);
+      setDistrict(restored.district);
       setTrialsOnly(next.trials);
       setIncludeDeparted(next.departed);
+      setSavedDistrict(readMyDistrict());
       setUrlReady(true);
     };
     readQuery();
     window.addEventListener("popstate", readQuery);
     return () => window.removeEventListener("popstate", readQuery);
-  }, []);
+  }, [districtIndex]);
 
   // 필터/검색어가 바뀌면 주소를 갱신해 공유·뒤로가기·새로고침에 대응한다.
   useEffect(() => {
     if (!urlReady) return;
     syncUrlParams(
-      { q: query, party, trials: trialsOnly, departed: includeDeparted },
+      {
+        q: query,
+        party,
+        sido: selection.sido,
+        district: selection.district,
+        trials: trialsOnly,
+        departed: includeDeparted,
+      },
       MEMBER_URL_SCHEMA,
     );
-  }, [urlReady, query, party, trialsOnly, includeDeparted]);
+  }, [urlReady, query, party, selection.sido, selection.district, trialsOnly, includeDeparted]);
+
+  // 특정 선거구를 고르면 "내 지역구"로 기억한다(첫 화면 진입점이 이 값을 읽는다).
+  useEffect(() => {
+    if (!urlReady || !selectedDistrict) return;
+    setNoteDismissed(false);
+    setSavedDistrict(
+      writeMyDistrict({
+        sido: selection.sido,
+        district: selectedDistrict.full,
+        label: selectedDistrict.display,
+        members: selectedDistrict.members.map((member) => member.hg_nm),
+      }),
+    );
+  }, [urlReady, selectedDistrict, selection.sido]);
 
   const tokens = useMemo(() => tokensOf(query), [query]);
 
@@ -133,19 +195,25 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
   }, [members, departed, includeDeparted, party]);
 
   const { activeMatches, departedMatches } = useMemo(() => {
+    const inDistrict = buildDistrictFilter(districtIndex, selection);
     const keep = (member) => {
       if (party !== ALL_PARTIES && member.poly_nm !== party) return false;
       if (trialsOnly && !trialInfo[member.hg_nm]) return false;
+      if (!inDistrict(member)) return false;
       return matchesMember(member, tokens);
     };
     return {
       activeMatches: members.filter(keep).sort(byName),
       departedMatches: departed.filter(keep).sort(byName),
     };
-  }, [members, departed, party, trialsOnly, trialInfo, tokens]);
+  }, [members, departed, party, trialsOnly, trialInfo, tokens, districtIndex, selection]);
 
   const hasFilter =
-    query.trim() !== "" || party !== ALL_PARTIES || trialsOnly || !includeDeparted;
+    query.trim() !== "" ||
+    party !== ALL_PARTIES ||
+    selection.sido !== ALL_DISTRICTS ||
+    trialsOnly ||
+    !includeDeparted;
 
   const visibleDeparted = includeDeparted ? departedMatches : NO_MEMBERS;
 
@@ -157,17 +225,108 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
 
   const total = activeMatches.length + visibleDeparted.length;
   const hasData = members.length + departed.length > 0;
+  const districtLabel = describeDistrictSelection(districtIndex, selection);
 
   const reset = () => {
     setQuery("");
     setParty(ALL_PARTIES);
+    setSido(ALL_DISTRICTS);
+    setDistrict(ALL_DISTRICTS);
     setTrialsOnly(false);
     setIncludeDeparted(true);
     searchRef.current?.focus();
   };
 
+  const chooseSido = (nextSido) => {
+    setSido(nextSido);
+    setDistrict(ALL_DISTRICTS);
+  };
+
+  const districtOptionLabel = (entry) => {
+    const names = entry.members.map((member) => member.hg_nm);
+    const shown = names.length <= 3 ? names : [...names.slice(0, 3), `외 ${names.length - 3}명`];
+    return shown.length ? `${entry.label} · ${shown.join(", ")}` : entry.label;
+  };
+
   return (
     <>
+      <section className="district-browse" id="district-browse" aria-labelledby="district-browse-title">
+        <div className="district-browse-head">
+          <h2 className="district-browse-title" id="district-browse-title">
+            지역구로 찾기
+          </h2>
+          <p className="subtle district-browse-hint">
+            시·도를 고르면 그 안의 선거구를 고를 수 있습니다.
+          </p>
+        </div>
+        <div className="filter-grid district-grid">
+          <div className="field">
+            <label htmlFor="member-sido">시·도</label>
+            <select
+              id="member-sido"
+              value={selection.sido}
+              onChange={(event) => chooseSido(event.target.value)}
+            >
+              <option value={ALL_DISTRICTS}>
+                전체 지역 ({members.length}명)
+              </option>
+              {districtIndex.groups.map((group) => (
+                <option key={group.key} value={group.key}>
+                  {group.key === PROPORTIONAL ? "비례대표 의원" : group.label} ({group.count})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="member-district">선거구</label>
+            <select
+              id="member-district"
+              value={selection.district}
+              disabled={selection.sido === ALL_DISTRICTS}
+              onChange={(event) => setDistrict(event.target.value)}
+            >
+              {selection.sido === ALL_DISTRICTS ? (
+                <option value={ALL_DISTRICTS}>시·도를 먼저 고르세요</option>
+              ) : (
+                <>
+                  <option value={ALL_DISTRICTS}>
+                    {selection.sido} 전체 ({selectedSidoGroup?.count ?? 0})
+                  </option>
+                  {districtsOfSido(districtIndex, selection.sido).map((entry) => (
+                    <option key={entry.full} value={entry.full}>
+                      {districtOptionLabel(entry)}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+          </div>
+        </div>
+        {selectedDistrict && !noteDismissed ? (
+          <p className="district-saved-note">
+            <span>
+              내 지역구로 기억했습니다: <strong>{selectedDistrict.display}</strong>
+              {selectedDistrict.members.length
+                ? ` · ${selectedDistrict.members.map((member) => member.hg_nm).join(", ")} 의원`
+                : null}
+            </span>
+            {savedDistrict ? (
+              <button
+                type="button"
+                className="district-clear"
+                onClick={() => {
+                  clearMyDistrict();
+                  setSavedDistrict(null);
+                  setNoteDismissed(true);
+                }}
+              >
+                기억 지우기
+              </button>
+            ) : null}
+          </p>
+        ) : null}
+      </section>
+
       <div className="toolbar members-toolbar">
         <div className="field">
           <label htmlFor="member-search">검색</label>
@@ -245,7 +404,11 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
 
       <div className="members-result-line">
         <p className="result-count" role="status" aria-live="polite">
-          {hasFilter ? `검색 결과 ${total}명` : `전체 ${total}명`}
+          {districtLabel
+            ? `${districtLabel} 의원 ${total}명`
+            : hasFilter
+              ? `검색 결과 ${total}명`
+              : `전체 ${total}명`}
           {hasFilter && includeDeparted && departedMatches.length
             ? ` · 임기 중 이탈 ${departedMatches.length}명 포함`
             : null}
@@ -279,7 +442,8 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
           )}
           <p className="empty-hint">
             지역구는 &ldquo;용인&rdquo;, &ldquo;강남구&rdquo;, &ldquo;비례대표&rdquo;처럼
-            시·군·구 단위로 입력해 보세요.
+            시·군·구 단위로 입력해 보세요. 위의 &ldquo;지역구로 찾기&rdquo;에서 시·도를
+            고르면 선거구 목록을 볼 수 있습니다.
           </p>
           {!includeDeparted && departedMatches.length ? (
             <p className="empty-hint">
@@ -305,7 +469,12 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
               </h2>
               <div className="member-grid">
                 {list.map((member) => (
-                  <MemberChip key={member.mona_cd} member={member} trialInfo={trialInfo} />
+                  <MemberChip
+                    key={member.mona_cd}
+                    member={member}
+                    trialInfo={trialInfo}
+                    district={districtIndex.byMemberId.get(member.mona_cd)}
+                  />
                 ))}
               </div>
             </section>
@@ -320,7 +489,12 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
               </p>
               <div className="member-grid">
                 {visibleDeparted.map((member) => (
-                  <MemberChip key={member.mona_cd} member={member} trialInfo={trialInfo} />
+                  <MemberChip
+                    key={member.mona_cd}
+                    member={member}
+                    trialInfo={trialInfo}
+                    district={districtIndex.byMemberId.get(member.mona_cd)}
+                  />
                 ))}
               </div>
             </section>

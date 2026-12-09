@@ -1,6 +1,7 @@
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import StaleDataBanner from "@/components/StaleDataBanner";
+import MyDistrictEntry from "@/components/MyDistrictEntry";
 import {
   getAllBills,
   getBillFilterOptions,
@@ -45,6 +46,8 @@ export default function HomePage() {
         </div>
 
         <StaleDataBanner updated={meta.updated} />
+
+        <MyDistrictEntry />
 
         <BillExplorer
           initialBills={initialBills}
