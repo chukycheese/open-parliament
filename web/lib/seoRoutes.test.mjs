@@ -6,6 +6,7 @@ describe("STATIC_SITEMAP_ROUTES", () => {
   it("includes all static top-level tabs including budget, seminars, and sessions", () => {
     for (const expected of [
       "/",
+      "/bills/",
       "/bills/view/",
       "/participate/",
       "/notices/",

@@ -1,5 +1,6 @@
 export const STATIC_SITEMAP_ROUTES = [
   "/",
+  "/bills/",
   "/bills/view/",
   "/participate/",
   "/notices/",

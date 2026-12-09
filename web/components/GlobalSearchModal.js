@@ -12,6 +12,7 @@ import {
   loadVotesIndex,
 } from "@/lib/billsClient";
 import { searchEntities } from "@/lib/globalSearch.mjs";
+import { buildBillsFilterHref } from "@/lib/urlFilters.mjs";
 
 const QUICK_SHORTCUTS = [
   { href: "/petitions/", label: "국민동의청원" },
@@ -370,7 +371,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         <div className="global-search-footer">
           <span>↑↓ 이동 · Enter 열기</span>
           <a
-            href={trimmed ? `/?q=${encodeURIComponent(trimmed)}` : "/"}
+            href={buildBillsFilterHref(trimmed ? { q: trimmed } : {})}
             onClick={() => onClose()}
           >
             전체 법안 목록에서 보기 →

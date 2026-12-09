@@ -1,22 +1,33 @@
+import HomeBriefingClient from "@/components/HomeBriefingClient";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import StaleDataBanner from "@/components/StaleDataBanner";
-import MyDistrictEntry from "@/components/MyDistrictEntry";
 import {
   getAllBills,
-  getBillFilterOptions,
-  getBillListPreview,
+  getAllMembers,
+  getAllVotes,
+  getBillAlternatives,
+  getLegislativeNotices,
   getMeta,
+  getPetitionsData,
+  getStaticBillIds,
 } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { buildHomeBriefing } from "@/lib/homeBriefing.mjs";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
-import BillExplorer from "./BillExplorer";
 
 export default function HomePage() {
   const bills = getAllBills();
   const meta = getMeta(bills);
-  const initialBills = getBillListPreview(30);
-  const initialFilters = getBillFilterOptions();
+  const briefing = buildHomeBriefing({
+    bills,
+    votes: getAllVotes(),
+    billAlternatives: getBillAlternatives(),
+    legislativeNotices: getLegislativeNotices(),
+    petitionsData: getPetitionsData(),
+    members: getAllMembers(),
+    staticBillIds: getStaticBillIds(),
+  });
 
   return (
     <>
@@ -24,19 +35,15 @@ export default function HomePage() {
 
       <main className="shell page">
         <p className="eyebrow">{SITE_TITLE}</p>
-        <h1 className="page-title">
-          새로 발의된 법안을
-          <br />
-          한눈에
-        </h1>
+        <h1 className="page-title">오늘의 국회 장부</h1>
         <p className="page-lead">
-          {SITE_DESCRIPTION} 발의 법안의 제안이유와 주요 내용은 원문에 근거해 AI가
-          정리하며, 판단과 평가는 하지 않습니다.
+          {SITE_DESCRIPTION} 내 지역구 의원의 활동과 지금 의견을 낼 수 있는
+          입법예고·국민동의청원, 실제로 진전된 국회 안건을 한눈에 정리했습니다.
         </p>
 
         <div className="meta-line">
           <span>
-            분석된 법안 <strong>{meta.count}건</strong>
+            분석된 법안 <strong>{meta.count.toLocaleString("ko-KR")}건</strong>
           </span>
           {meta.updated ? (
             <span>
@@ -48,18 +55,12 @@ export default function HomePage() {
               최신 발의일 <strong>{formatDate(meta.latestProposeDate)}</strong>
             </span>
           ) : null}
-          <span>출처 국회 의안정보시스템</span>
+          <span>출처 국회 의안정보시스템 · 열린국회정보</span>
         </div>
 
         <StaleDataBanner meta={meta} />
 
-        <MyDistrictEntry />
-
-        <BillExplorer
-          initialBills={initialBills}
-          totalCount={meta.count}
-          initialFilters={initialFilters}
-        />
+        <HomeBriefingClient briefing={briefing} totalBillsCount={meta.count} />
       </main>
 
       <SiteFooter />

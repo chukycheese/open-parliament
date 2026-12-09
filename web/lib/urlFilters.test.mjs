@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildBillsFilterHref,
   buildFilterQueryString,
+  getLegacyBillRedirectHref,
   parseFilterParams,
 } from "./urlFilters.mjs";
 
@@ -77,5 +79,30 @@ describe("urlFilters helpers", () => {
     assert.equal(params.get("page"), "2");
     assert.equal(params.get("departed"), "0");
     assert.equal(params.has("sort"), false);
+  });
+
+  it("builds /bills/ filter links and detects legacy root query redirects", () => {
+    assert.equal(buildBillsFilterHref(), "/bills/");
+    assert.equal(buildBillsFilterHref({ q: "", committee: "전체" }), "/bills/");
+    assert.equal(
+      buildBillsFilterHref({ q: "반도체" }),
+      "/bills/?q=%EB%B0%98%EB%8F%84%EC%B2%B4",
+    );
+    assert.equal(
+      buildBillsFilterHref({ committee: "법제사법위원회", status: "대안반영" }),
+      "/bills/?committee=%EB%B2%95%EC%A0%9C%EC%82%AC%EB%B2%95%EC%9C%84%EC%9B%90%ED%9A%8C&status=%EB%8C%80%EC%95%88%EB%B0%98%EC%98%81",
+    );
+
+    assert.equal(getLegacyBillRedirectHref(""), null);
+    assert.equal(getLegacyBillRedirectHref("?utm_source=x"), null);
+    assert.equal(getLegacyBillRedirectHref("?q="), null);
+    assert.equal(getLegacyBillRedirectHref("?q=AI"), "/bills/?q=AI");
+    assert.equal(
+      getLegacyBillRedirectHref("?committee=법제사법위원회&status=가결"),
+      "/bills/?committee=법제사법위원회&status=가결",
+    );
+    for (const key of ["q", "committee", "status", "party", "kind", "tag", "proposer", "sort"]) {
+      assert.equal(getLegacyBillRedirectHref(`?${key}=test`), `/bills/?${key}=test`);
+    }
   });
 });

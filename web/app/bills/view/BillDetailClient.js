@@ -76,7 +76,7 @@ export default function BillDetailClient() {
       <div className="empty" role="status" aria-live="polite">
         요청한 법안을 찾을 수 없습니다.
         <br />
-        <a className="empty-reset" href="/">
+        <a className="empty-reset" href="/bills/">
           법안 목록으로 돌아가기
         </a>
       </div>
@@ -90,7 +90,7 @@ export default function BillDetailClient() {
         <br />
         {state.error}
         <br />
-        <a className="empty-reset" href="/">
+        <a className="empty-reset" href="/bills/">
           법안 목록으로 돌아가기
         </a>
       </div>
