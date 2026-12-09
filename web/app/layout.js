@@ -1,5 +1,6 @@
 import "./globals.css";
 import {
+  FEED_TITLE,
   OG_DEFAULTS,
   OG_IMAGE,
   SITE_DESCRIPTION,
@@ -11,7 +12,7 @@ export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_TITLE,
-    template: "%s · 국회 법안 브리프",
+    template: `%s · ${SITE_TITLE}`,
   },
   description: SITE_DESCRIPTION,
   icons: {
@@ -42,7 +43,7 @@ export const metadata = {
       "application/rss+xml": [
         {
           url: "/feed.xml",
-          title: "OpenParliament — 국회 법안 브리프",
+          title: FEED_TITLE,
         },
       ],
     },

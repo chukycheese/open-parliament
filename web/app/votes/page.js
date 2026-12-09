@@ -21,7 +21,7 @@ export default function VotesPage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">본회의 표결</h1>
         <p className="page-lead">
           22대 국회 본회의에서 표결된 의안과 결과입니다. 의원별 찬성·반대·기권·불참

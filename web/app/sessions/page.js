@@ -20,7 +20,7 @@ export default function SessionsPage() {
     <>
       <SiteHeader />
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">회기 활동</h1>
         <p className="page-lead">
           국회는 정기회와 임시회로 나뉘어 열립니다. 회기마다 며칠 동안 문을 열었고

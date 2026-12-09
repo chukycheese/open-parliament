@@ -16,16 +16,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { FEED_TITLE, SITE_DESCRIPTION, SITE_URL } from "../lib/seo.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
 const OUT_DIR = path.join(WEB_DIR, "out");
 const OUT_FILE = path.join(OUT_DIR, "feed.xml");
 
-const SITE_URL = "https://open-parliament.inkstone.workers.dev";
-const CHANNEL_TITLE = "OpenParliament — 국회 법안 브리프";
-const CHANNEL_DESC =
-  "22대 국회에 새로 발의된 법안과 본회의 표결을 요약해 전하는 의정 모니터링 브리프입니다.";
+const CHANNEL_TITLE = FEED_TITLE;
+const CHANNEL_DESC = SITE_DESCRIPTION;
 const MAX_ITEMS = 50;
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
