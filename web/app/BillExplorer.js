@@ -57,7 +57,9 @@ export default function BillExplorer({
   useEffect(() => {
     const applyFromUrl = () => {
       const next = parseFilterParams(window.location.search, BILL_URL_SCHEMA);
-      setQuery(next.q);
+      const rawParams = new URLSearchParams(window.location.search);
+      const tagFallback = rawParams.get("tag")?.trim() || "";
+      setQuery(next.q || tagFallback);
       setCommittee(next.committee);
       setProcStatus(next.status);
       setParty(next.party);

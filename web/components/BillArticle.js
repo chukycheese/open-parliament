@@ -48,8 +48,8 @@ export default function BillArticle({
 
   return (
     <>
-      <a href="/" className="breadcrumb">
-        ← 목록으로
+      <a href="/bills/" className="breadcrumb">
+        ← 법안 목록으로
       </a>
 
       <article>

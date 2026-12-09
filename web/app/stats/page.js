@@ -40,7 +40,7 @@ export default function StatsPage() {
               <code>scripts/build-stats.mjs</code>가 집계를 만들며, 데이터가 없으면
               이 페이지가 비어 있습니다.
             </p>
-            <a className="empty-reset" href="/">
+            <a className="empty-reset" href="/bills/">
               법안 목록으로
             </a>
           </div>

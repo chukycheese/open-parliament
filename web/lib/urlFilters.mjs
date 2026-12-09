@@ -85,6 +85,49 @@ export function buildFilterQueryString(state, schema, existingSearch = "") {
   return params.toString();
 }
 
+export const BILLS_ROUTE = "/bills/";
+export const LEGACY_BILL_QUERY_KEYS = Object.freeze([
+  "q",
+  "committee",
+  "status",
+  "party",
+  "kind",
+  "tag",
+  "proposer",
+  "sort",
+]);
+
+/**
+ * Build a link to the bill explorer (/bills/) with optional filter query parameters.
+ */
+export function buildBillsFilterHref(filters = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters ?? {})) {
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (!text || text === "전체") continue;
+    params.set(key, text);
+  }
+  const qs = params.toString();
+  return qs ? `${BILLS_ROUTE}?${qs}` : BILLS_ROUTE;
+}
+
+/**
+ * Return "/bills/?..." redirect target when legacy root query params are present, else null.
+ */
+export function getLegacyBillRedirectHref(search, targetPath = BILLS_ROUTE) {
+  const raw = String(search || "").trim();
+  if (!raw) return null;
+  const normalized = raw.startsWith("?") ? raw : `?${raw}`;
+  const params = new URLSearchParams(normalized);
+  const hasLegacyKey = LEGACY_BILL_QUERY_KEYS.some((key) => {
+    const val = params.get(key);
+    return val !== null && val !== "";
+  });
+  if (!hasLegacyKey) return null;
+  return `${targetPath}${normalized}`;
+}
+
 /**
  * Synchronize filter state into window.location using history.replaceState without reloading.
  */

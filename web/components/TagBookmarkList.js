@@ -3,6 +3,7 @@
 import { useState } from "react";
 import useBookmarks from "./useBookmarks";
 import { isKeywordBookmarked, toggleKeywordBookmark } from "@/lib/bookmarks";
+import { buildBillsFilterHref } from "@/lib/urlFilters.mjs";
 
 /**
  * 법안 tags[] 키워드 저장 토글 (법안 목록·법안 상세 공용).
@@ -32,7 +33,7 @@ export default function TagBookmarkList({ tags }) {
               className={`tag-pill${saved ? " is-saved" : ""}`}
             >
               <a
-                href={`/?q=${encodeURIComponent(queryText)}`}
+                href={buildBillsFilterHref({ q: queryText })}
                 className="tag-link"
                 title={`"${queryText}" 관련 법안 검색`}
               >
