@@ -1,4 +1,5 @@
 import { parseDistrict } from "@/lib/districts.mjs";
+import { cleanCommitteeText } from "@/lib/memberDisplay.mjs";
 
 const EMPTY = "—";
 
@@ -38,6 +39,7 @@ export default function MemberActivitySummary({
   passedCount = 0,
 }) {
   const district = parseDistrict(member?.orig_nm);
+  const committeeText = cleanCommitteeText(member?.cmits);
   const proposeCounts = member?.propose_counts ?? null;
   const plenary = member?.attendance?.plenary ?? null;
   const committee = member?.attendance?.committee ?? null;
@@ -52,8 +54,8 @@ export default function MemberActivitySummary({
 
       <Tile
         label="소속 위원회"
-        value={member?.cmits || "정보 없음"}
-        href={member?.cmits ? "#committee" : undefined}
+        value={committeeText ?? "정보 없음"}
+        href={committeeText ? "#committee" : undefined}
       />
 
       {proposeCounts ? (

@@ -30,7 +30,7 @@ from typing import Any, Dict
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 
-from db import init_vote_tables, normalize_party  # noqa: E402
+from db import init_vote_tables, normalize_cmits, normalize_party  # noqa: E402
 from db_duckdb import get_all_bills as get_all_bills_duck  # noqa: E402
 from seminar_hosts import build_name_index, looks_like_member_name, match_members  # noqa: E402
 
@@ -516,6 +516,7 @@ def export_members_and_votes(attendance=None):
     public_dir = os.path.join(DATA_DIR, "..", "public", "members")
     for m in members:
         m["poly_nm"] = normalize_party(m.get("poly_nm"))
+        m["cmits"] = normalize_cmits(m.get("cmits"))
         url = m.get("photo_url") or ""
         if url:
             ext = os.path.splitext(url)[1].lower() or ".jpg"

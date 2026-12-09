@@ -70,6 +70,8 @@ def get_member_extras() -> Dict[str, Dict[str, str]]:
 
 def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dict[str, Any]]:
     """현역 국회의원 목록을 조회합니다. (22대 기준 299명, 사진·프로필 링크 포함)"""
+    from db import normalize_cmits
+
     rows = _get_rows(MEMBERS_SERVICE, {"pIndex": 1, "pSize": page_size}, api_key)
     extras = get_member_extras()
     return [
@@ -79,7 +81,7 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
             "poly_nm": r.get("POLY_NM"),
             "orig_nm": r.get("ORIG_NM"),
             "elect_gbn_nm": r.get("ELECT_GBN_NM"),
-            "cmits": r.get("CMITS"),
+            "cmits": normalize_cmits(r.get("CMITS")),
             "reele_gbn_nm": r.get("REELE_GBN_NM"),
             "sex_gbn_nm": r.get("SEX_GBN_NM"),
             "units": r.get("UNITS"),
@@ -94,31 +96,6 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
 FORMER_SERVICE = "nfzegpkvaclgtscxt"  # 역대 국회의원 의원이력 (재직자 미포함)
 DEPARTED_INFO_API = "npffdutiapkzbfyvr"  # 역대 국회의원 인적사항 (ENG_NM 포함)
 UNIT_CD_22 = "100022"  # 제22대 경력대수코드
-
-
-def get_former_members(api_key: Optional[str] = None) -> List[Dict[str, Any]]:
-    """22대에서 이탈한 의원(사퇴·제명·상실·승계 후보 등)의 이력을 조회합니다.
-
-    '역대 국회의원 의원이력' API는 재직자를 제외하고 반환하므로, 현역 목록과 합치면
-    22대에서 한 번이라도 의원이었던 사람 전원이 됩니다.
-    """
-    rows_all: List[Dict[str, Any]] = []
-    page = 1
-    while True:
-        rows = _get_rows(
-            FORMER_SERVICE,
-            {"pIndex": page, "pSize": 100, "PROFILE_UNIT_CD": UNIT_CD_22},
-            api_key,
-        )
-        rows_all += rows
-        if len(rows) < 100:
-            break
-        page += 1
-
-    PARTY_KEYWORDS = (
-        "더불어민주당", "더불어민주연합", "국민의힘", "국민의미래", "조국혁신당",
-        "개혁신당", "진보당", "기본소득당", "사회민주당", "무소속",
-    )
 
 
 _FORMER_PARTY_KEYWORDS = (
@@ -150,6 +127,8 @@ def parse_former_member_row(
         "poly_nm": resolved_party,
         "orig_nm": region,
         "elect_gbn_nm": "비례대표" if "비례대표" in sj else "지역구",
+        # 역대 의원이력·인적사항 API는 위원회(CMITS)를 제공하지 않으므로 빈 값으로 둔다(추정 금지).
+        "cmits": None,
         "units": row.get("PROFILE_UNIT_NM") or "제22대",
         "status": "이탈",
         "active_period": row.get("FRTO_DATE"),
