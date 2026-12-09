@@ -5786,3 +5786,368 @@ a.member-bill-title:hover {
     font-size: 15px;
   }
 }
+
+/* 의원 목록 검색 + 소관위원회 분할 툴바 */
+.members-toolbar-split {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+/* 법안 상세 '의견 보내기' 블록 (이슈 #105) */
+.opinion-block {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.opinion-head h2 {
+  margin: 0 0 6px;
+}
+
+.opinion-subtitle {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.opinion-notice {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  margin-bottom: 16px;
+}
+
+.opinion-notice-ongoing {
+  border-color: var(--status-passed-border);
+  background: var(--status-passed-soft);
+}
+
+.opinion-notice-closed,
+.opinion-notice-none {
+  border-color: var(--status-pending-border);
+  background: var(--status-pending-soft);
+}
+
+.opinion-notice-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.opinion-badge-ongoing {
+  background: var(--surface);
+  color: var(--status-passed);
+  border: 1px solid var(--status-passed-border);
+  font-weight: 700;
+}
+
+.opinion-badge-closed {
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  font-weight: 600;
+}
+
+.opinion-dday {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--status-passed);
+}
+
+.opinion-notice-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.opinion-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.opinion-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  word-break: keep-all;
+}
+
+.opinion-cta:hover {
+  opacity: 0.92;
+}
+
+.opinion-hint {
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.opinion-notice-empty {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.opinion-notice-desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.opinion-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.opinion-channel-card {
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.opinion-channel-card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.opinion-channel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.opinion-channel-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.opinion-channel-name a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.opinion-channel-name a:hover {
+  text-decoration: underline;
+}
+
+.opinion-channel-empty {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.opinion-contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.opinion-contact-list li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.opinion-contact-list a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.opinion-contact-list a:hover {
+  text-decoration: underline;
+}
+
+.opinion-contact-label {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.opinion-fallback-link {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.opinion-fallback-link a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.opinion-fallback-link a:hover {
+  text-decoration: underline;
+}
+
+.opinion-source {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.opinion-draft-wrap {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.opinion-draft-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.opinion-draft-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.opinion-draft-panel {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opinion-stance-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.opinion-draft-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.opinion-draft-fields .field {
+  min-width: 0;
+}
+
+.opinion-draft-fields input,
+.opinion-draft-fields textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.opinion-draft-fields textarea {
+  resize: vertical;
+}
+
+.opinion-preview-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.opinion-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.opinion-copy-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.opinion-copy-btn:hover {
+  border-color: var(--accent);
+}
+
+.opinion-preview-text {
+  margin: 0;
+  padding: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.opinion-safety-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .members-toolbar-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opinion-block {
+    padding: 14px;
+  }
+
+  .opinion-channels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opinion-cta,
+  .opinion-draft-toggle {
+    width: 100%;
+  }
+}

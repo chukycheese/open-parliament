@@ -87,6 +87,10 @@ def get_members(page_size: int = 300, api_key: Optional[str] = None) -> List[Dic
             "units": r.get("UNITS"),
             "photo_url": extras.get(r["MONA_CD"], {}).get("photo_url", ""),
             "profile_url": extras.get(r["MONA_CD"], {}).get("profile_url", ""),
+            "tel_no": (r.get("TEL_NO") or "").strip() or None,
+            "e_mail": (r.get("E_MAIL") or "").strip() or None,
+            "homepage": (r.get("HOMEPAGE") or "").strip() or None,
+            "assem_addr": (r.get("ASSEM_ADDR") or "").strip() or None,
         }
         for r in rows
         if r.get("MONA_CD")

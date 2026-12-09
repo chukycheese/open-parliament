@@ -31,6 +31,7 @@ export default function BillDetailClient() {
           status: "ready",
           bill,
           alternative: bill.alt ?? null,
+          opinion: bill.opinion ?? null,
           error: null,
         });
       })
@@ -78,5 +79,11 @@ export default function BillDetailClient() {
     );
   }
 
-  return <BillArticle bill={state.bill} alternative={state.alternative} />;
+  return (
+    <BillArticle
+      bill={state.bill}
+      alternative={state.alternative}
+      opinion={state.opinion}
+    />
+  );
 }

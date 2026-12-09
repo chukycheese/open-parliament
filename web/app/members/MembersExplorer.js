@@ -15,12 +15,15 @@ import {
   resolveDistrictSelection,
 } from "@/lib/districts.mjs";
 import { clearMyDistrict, readMyDistrict, writeMyDistrict } from "@/lib/myDistrict.mjs";
+import { extractCommitteeOptions, matchesCommittee } from "@/lib/billOpinion.mjs";
 
 const ALL_PARTIES = "전체";
+const ALL_COMMITTEES = "전체";
 const NO_MEMBERS = [];
 const MEMBER_URL_SCHEMA = {
   q: { default: "" },
   party: { default: ALL_PARTIES },
+  committee: { default: ALL_COMMITTEES },
   sido: { default: ALL_DISTRICTS },
   district: { default: ALL_DISTRICTS },
   trials: { default: false },
@@ -104,6 +107,7 @@ function MemberChip({ member, trialInfo, district }) {
 export default function MembersExplorer({ members = [], departed = [], trialInfo = {} }) {
   const [query, setQuery] = useState("");
   const [party, setParty] = useState(ALL_PARTIES);
+  const [committee, setCommittee] = useState(ALL_COMMITTEES);
   const [sido, setSido] = useState(ALL_DISTRICTS);
   const [district, setDistrict] = useState(ALL_DISTRICTS);
   const [trialsOnly, setTrialsOnly] = useState(false);
@@ -136,6 +140,7 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
       });
       setQuery(next.q);
       setParty(next.party);
+      setCommittee(next.committee);
       setSido(restored.sido);
       setDistrict(restored.district);
       setTrialsOnly(next.trials);
@@ -155,6 +160,7 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
       {
         q: query,
         party,
+        committee,
         sido: selection.sido,
         district: selection.district,
         trials: trialsOnly,
@@ -162,7 +168,7 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
       },
       MEMBER_URL_SCHEMA,
     );
-  }, [urlReady, query, party, selection.sido, selection.district, trialsOnly, includeDeparted]);
+  }, [urlReady, query, party, committee, selection.sido, selection.district, trialsOnly, includeDeparted]);
 
   // 특정 선거구를 고르면 "내 지역구"로 기억한다(첫 화면 진입점이 이 값을 읽는다).
   useEffect(() => {
@@ -194,10 +200,21 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
     return list;
   }, [members, departed, includeDeparted, party]);
 
+  const committeeOptions = useMemo(() => {
+    const opts = extractCommitteeOptions(members);
+    if (committee !== ALL_COMMITTEES && !opts.includes(committee)) {
+      return [committee, ...opts];
+    }
+    return opts;
+  }, [members, committee]);
+
   const { activeMatches, departedMatches } = useMemo(() => {
     const inDistrict = buildDistrictFilter(districtIndex, selection);
     const keep = (member) => {
       if (party !== ALL_PARTIES && member.poly_nm !== party) return false;
+      if (committee !== ALL_COMMITTEES && !matchesCommittee(member.cmits, committee)) {
+        return false;
+      }
       if (trialsOnly && !trialInfo[member.hg_nm]) return false;
       if (!inDistrict(member)) return false;
       return matchesMember(member, tokens);
@@ -206,11 +223,12 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
       activeMatches: members.filter(keep).sort(byName),
       departedMatches: departed.filter(keep).sort(byName),
     };
-  }, [members, departed, party, trialsOnly, trialInfo, tokens, districtIndex, selection]);
+  }, [members, departed, party, committee, trialsOnly, trialInfo, tokens, districtIndex, selection]);
 
   const hasFilter =
     query.trim() !== "" ||
     party !== ALL_PARTIES ||
+    committee !== ALL_COMMITTEES ||
     selection.sido !== ALL_DISTRICTS ||
     trialsOnly ||
     !includeDeparted;
@@ -230,6 +248,7 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
   const reset = () => {
     setQuery("");
     setParty(ALL_PARTIES);
+    setCommittee(ALL_COMMITTEES);
     setSido(ALL_DISTRICTS);
     setDistrict(ALL_DISTRICTS);
     setTrialsOnly(false);
@@ -327,7 +346,7 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
         ) : null}
       </section>
 
-      <div className="toolbar members-toolbar">
+      <div className="toolbar members-toolbar members-toolbar-split">
         <div className="field">
           <label htmlFor="member-search">검색</label>
           <input
@@ -345,6 +364,21 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
             placeholder="지역구·의원명 (예: 용인, 강남, 비례대표)"
             autoComplete="off"
           />
+        </div>
+        <div className="field">
+          <label htmlFor="member-committee">소관위원회</label>
+          <select
+            id="member-committee"
+            value={committee}
+            onChange={(event) => setCommittee(event.target.value)}
+          >
+            <option value={ALL_COMMITTEES}>전체 위원회</option>
+            {committeeOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -406,9 +440,11 @@ export default function MembersExplorer({ members = [], departed = [], trialInfo
         <p className="result-count" role="status" aria-live="polite">
           {districtLabel
             ? `${districtLabel} 의원 ${total}명`
-            : hasFilter
-              ? `검색 결과 ${total}명`
-              : `전체 ${total}명`}
+            : committee !== ALL_COMMITTEES
+              ? `${committee} 소속 의원 ${total}명`
+              : hasFilter
+                ? `검색 결과 ${total}명`
+                : `전체 ${total}명`}
           {hasFilter && includeDeparted && departedMatches.length
             ? ` · 임기 중 이탈 ${departedMatches.length}명 포함`
             : null}

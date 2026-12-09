@@ -3,14 +3,21 @@ import BillArticle from "@/components/BillArticle";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
+  getAllMembers,
+  getAllVotes,
   getBill,
   getBillAlternatives,
   getBillMap,
+  getCommitteeContacts,
+  getLegislativeNotices,
+  getMemberContacts,
+  getMemberProposalsReverseMap,
   getStaticBillIds,
   getStaticBills,
   staticParamsOrFallback,
 } from "@/lib/data";
 import { alternativeContext } from "@/lib/billAlternatives.mjs";
+import { buildBillOpinionContext } from "@/lib/billOpinion.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
 
 export const dynamicParams = false;
@@ -54,12 +61,26 @@ export default async function BillPage({ params }) {
     staticIds: getStaticBillIds(),
     knownIds: getBillMap(),
   });
+  const opinion = buildBillOpinionContext(bill, {
+    noticesPayload: getLegislativeNotices(),
+    committeeContactsPayload: getCommitteeContacts(),
+    memberContactsPayload: getMemberContacts(),
+    members: getAllMembers(),
+    memberProposalsReverse: getMemberProposalsReverseMap(),
+    votes: getAllVotes(),
+    alternative,
+  });
 
   return (
     <>
       <SiteHeader />
       <main className="shell page">
-        <BillArticle bill={bill} staticDetail alternative={alternative} />
+        <BillArticle
+          bill={bill}
+          staticDetail
+          alternative={alternative}
+          opinion={opinion}
+        />
       </main>
       <SiteFooter />
     </>

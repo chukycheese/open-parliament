@@ -26,6 +26,10 @@ import {
   toIndexEntry,
 } from "../lib/billPartition.mjs";
 import { alternativeContext } from "../lib/billAlternatives.mjs";
+import {
+  buildBillOpinionContext,
+  buildMemberProposalsReverseMap,
+} from "../lib/billOpinion.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -50,6 +54,12 @@ function main() {
   const votes = readJson(path.join(DATA_DIR, "votes.json"), []);
   const members = readJson(path.join(DATA_DIR, "members.json"), []);
   const alternatives = readJson(path.join(DATA_DIR, "bill-alternatives.json"), null);
+  const noticesPayload = readJson(path.join(DATA_DIR, "legislative-notices.json"), null);
+  const committeeContactsPayload = readJson(path.join(DATA_DIR, "committee-contacts.json"), null);
+  const memberContactsPayload = readJson(path.join(DATA_DIR, "member-contacts.json"), null);
+  const memberProposals = readJson(path.join(DATA_DIR, "member-proposals.json"), null);
+  const memberProposalsReverse = buildMemberProposalsReverseMap(memberProposals);
+  const voteMap = new Map(votes.filter((v) => v?.bill_id).map((v) => [v.bill_id, v]));
   const partyLookup = buildPartyLookup(members);
   const staticIds = selectStaticBillIds(bills, votes, STATIC_BILL_LIMIT);
   const knownIds = new Set(bills.map((b) => b.bill_id));
@@ -68,7 +78,17 @@ function main() {
       staticIds,
       knownIds,
     });
-    buckets[bucketIdx][bill.bill_id] = alt ? { ...bill, alt } : bill;
+    const opinion = buildBillOpinionContext(bill, {
+      noticesPayload,
+      committeeContactsPayload,
+      memberContactsPayload,
+      members,
+      memberProposalsReverse,
+      votes: voteMap,
+      alternative: alt,
+    });
+    const entry = alt ? { ...bill, alt, opinion } : { ...bill, opinion };
+    buckets[bucketIdx][bill.bill_id] = entry;
     indexEntries.push(
       toIndexEntry(bill, bucketIdx, staticIds.has(bill.bill_id), partyLookup),
     );

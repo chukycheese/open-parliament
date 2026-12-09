@@ -1,0 +1,2703 @@
+{
+  "source": {
+    "name": "열린국회정보 Open API (국회의원 인적사항)",
+    "service": "nwvrqwxyaytdsfvhu",
+    "url": "https://open.assembly.go.kr/portal/openapi/nwvrqwxyaytdsfvhu"
+  },
+  "as_of": "2026-12-09",
+  "generated_at": "2026-12-09T13:16:02Z",
+  "count": 299,
+  "members": {
+    "T2T8225E": {
+      "mona_cd": "T2T8225E",
+      "hg_nm": "강경숙",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-5601",
+      "email": "gracesook52@rebuildingk.kr",
+      "homepage": "https://blog.naver.com/grace6752",
+      "office": "의원회관 515호"
+    },
+    "L2I9861C": {
+      "mona_cd": "L2I9861C",
+      "hg_nm": "강대식",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5275",
+      "email": "kds21341@naver.com",
+      "homepage": null,
+      "office": "의원회관 341호"
+    },
+    "8P37634C": {
+      "mona_cd": "8P37634C",
+      "hg_nm": "강득구",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2747~9",
+      "email": "mainsail440@daum.net",
+      "homepage": "http://blog.naver.com/dulipapa",
+      "office": "의원회관 814호"
+    },
+    "9901388T": {
+      "mona_cd": "9901388T",
+      "hg_nm": "강명구",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2844~6",
+      "email": "myounggu.power@gmail.com",
+      "homepage": "https://blog.naver.com/0909kmg",
+      "office": "의원회관 1018호"
+    },
+    "GX22581L": {
+      "mona_cd": "GX22581L",
+      "hg_nm": "강민국",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-0797",
+      "email": "strongwind01@naver.com",
+      "homepage": "https://www.youtube.com/@strongwind01",
+      "office": "의원회관 1007호"
+    },
+    "NQO7187X": {
+      "mona_cd": "NQO7187X",
+      "hg_nm": "강선영",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1571",
+      "email": "335kang@naver.com",
+      "homepage": "https://blog.naver.com/335kang",
+      "office": "의원회관 335호"
+    },
+    "MNZ4401T": {
+      "mona_cd": "MNZ4401T",
+      "hg_nm": "강선우",
+      "poly_nm": "무소속",
+      "tel": "02-784-5761~3",
+      "email": "gangseo.kap@gmail.com",
+      "homepage": "http://blog.naver.com/gangseo-kap",
+      "office": "의원회관 418호"
+    },
+    "42K7317Y": {
+      "mona_cd": "42K7317Y",
+      "hg_nm": "강승규",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7141",
+      "email": "teamkang9@gmail.com",
+      "homepage": "https://www.assembly.go.kr/members/22nd/KANGSEUNGKYOO",
+      "office": "의원회관 605호"
+    },
+    "5KV96424": {
+      "mona_cd": "5KV96424",
+      "hg_nm": "강준현",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6950",
+      "email": "jhkang315@gmail.com",
+      "homepage": "https://blog.naver.com/kangjunhyeon_",
+      "office": "의원회관 637호"
+    },
+    "HS39431V": {
+      "mona_cd": "HS39431V",
+      "hg_nm": "고동진",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8450",
+      "email": "dj_koh7163@naver.com",
+      "homepage": null,
+      "office": "의원회관 1014호"
+    },
+    "WCD5518S": {
+      "mona_cd": "WCD5518S",
+      "hg_nm": "고민정",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4630",
+      "email": "kominjung21@gmail.com",
+      "homepage": "https://blog.naver.com/kominjung629",
+      "office": "의원회관 629호"
+    },
+    "REG96285": {
+      "mona_cd": "REG96285",
+      "hg_nm": "곽규택",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5970",
+      "email": "kktlaw@naver.com",
+      "homepage": "blog.naver.com/kktlaw",
+      "office": "의원회관 528호"
+    },
+    "FIE6569O": {
+      "mona_cd": "FIE6569O",
+      "hg_nm": "곽상언",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2890",
+      "email": "jongno.kwak@gmail.com",
+      "homepage": "https://blog.naver.com/kwaksangeon",
+      "office": "의원회관 327호"
+    },
+    "7469929V": {
+      "mona_cd": "7469929V",
+      "hg_nm": "구자근",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3190",
+      "email": "can929292@naver.com",
+      "homepage": "http://blog.naver.com/can929292",
+      "office": "의원회관 408호"
+    },
+    "LG63087O": {
+      "mona_cd": "LG63087O",
+      "hg_nm": "권영세",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3103",
+      "email": "yskys2020@naver.com",
+      "homepage": "https://blog.naver.com/yskys2020",
+      "office": "의원회관 450호"
+    },
+    "LYY5513O": {
+      "mona_cd": "LYY5513O",
+      "hg_nm": "권영진",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3136",
+      "email": "kyjtongil@naver.com",
+      "homepage": "https://blog.naver.com/mywaykyj",
+      "office": "의원회관 713호"
+    },
+    "C7E79345": {
+      "mona_cd": "C7E79345",
+      "hg_nm": "권칠승",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1250",
+      "email": "anotherk7@gmail.com",
+      "homepage": "http://blog.naver.com/k7wins",
+      "office": "의원회관 325호"
+    },
+    "EFU76868": {
+      "mona_cd": "EFU76868",
+      "hg_nm": "권향엽",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1270",
+      "email": "ironkwon24@gmail.com (회관), ironregion24@gmail.com (지역)",
+      "homepage": "https://blog.naver.com/khy2955",
+      "office": "의원회관 832호"
+    },
+    "TQP7167T": {
+      "mona_cd": "TQP7167T",
+      "hg_nm": "김건",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5076",
+      "email": "gkim338@naver.com",
+      "homepage": null,
+      "office": "의원회관 338"
+    },
+    "X1K3667J": {
+      "mona_cd": "X1K3667J",
+      "hg_nm": "김교흥",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1261 / 032-565-0806",
+      "email": "kimkh4u@naver.com",
+      "homepage": null,
+      "office": "의원회관 720호"
+    },
+    "HE08888N": {
+      "mona_cd": "HE08888N",
+      "hg_nm": "김기웅",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8630(국회) 053-476-9563(지역)",
+      "email": "assembly0915@naver.com",
+      "homepage": "https://blog.naver.com/assembly0915",
+      "office": "의원회관 432호"
+    },
+    "3CC88975": {
+      "mona_cd": "3CC88975",
+      "hg_nm": "김기표",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4840",
+      "email": "kimgipyo24@naver.com",
+      "homepage": "https://blog.naver.com/bucheon_lawyer",
+      "office": "의원회관 324호"
+    },
+    "X7I4680R": {
+      "mona_cd": "X7I4680R",
+      "hg_nm": "김기현",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3874",
+      "email": "together.eut@gmail.com",
+      "homepage": null,
+      "office": "의원회관 550호"
+    },
+    "QHL3248U": {
+      "mona_cd": "QHL3248U",
+      "hg_nm": "김남국",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9640",
+      "email": "lawmaker0415@daum.net",
+      "homepage": null,
+      "office": "의원회관 640"
+    },
+    "IUX1829H": {
+      "mona_cd": "IUX1829H",
+      "hg_nm": "김남근",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2470",
+      "email": "namgeunkim10@gmail.com",
+      "homepage": "https://blog.naver.com/droith9",
+      "office": "의원회관 929호"
+    },
+    "SKP6181Y": {
+      "mona_cd": "SKP6181Y",
+      "hg_nm": "김남준",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8957",
+      "email": "njkim8765@gmail.com",
+      "homepage": "https://blog.naver.com/njkim8765",
+      "office": "의원회관 804호"
+    },
+    "NXB3178C": {
+      "mona_cd": "NXB3178C",
+      "hg_nm": "김남희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6195",
+      "email": "knh@na.go.kr",
+      "homepage": "https://blog.naver.com/kimnamhee2027",
+      "office": "의원회관 738호"
+    },
+    "ANS8383S": {
+      "mona_cd": "ANS8383S",
+      "hg_nm": "김대식",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4195~7",
+      "email": "dskimbless@naver.com",
+      "homepage": "https://blog.naver.com/sasang_dskim",
+      "office": "의원회관 934호"
+    },
+    "LH97552Q": {
+      "mona_cd": "LH97552Q",
+      "hg_nm": "김도읍",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1740",
+      "email": "ldek3525@naver.com",
+      "homepage": "http://www.kimdoeup.com",
+      "office": "의원회관 452호"
+    },
+    "MIS62075": {
+      "mona_cd": "MIS62075",
+      "hg_nm": "김동아",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2620",
+      "email": "dongah1021@gmail.com",
+      "homepage": "https://www.facebook.com/dongahkim1945",
+      "office": "의원회관 507호"
+    },
+    "86R9476S": {
+      "mona_cd": "86R9476S",
+      "hg_nm": "김문수",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6471",
+      "email": "assemblymoonsu@gmail.com",
+      "homepage": "https://blog.naver.com/88moons",
+      "office": "의원회관 540호"
+    },
+    "3BC6890E": {
+      "mona_cd": "3BC6890E",
+      "hg_nm": "김미애",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5680",
+      "email": "015miae@naver.com",
+      "homepage": "http://blog.naver.com/015law",
+      "office": "의원회관 716호"
+    },
+    "MLH1404S": {
+      "mona_cd": "MLH1404S",
+      "hg_nm": "김민석",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2390",
+      "email": "newkms2030@gmail.com",
+      "homepage": "https://blog.naver.com/newmskim2030",
+      "office": "의원회관 506호"
+    },
+    "TCP9838Y": {
+      "mona_cd": "TCP9838Y",
+      "hg_nm": "김민전",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2601",
+      "email": "mgk2224@naver.com",
+      "homepage": "http://blog.naver.com/mgk2224",
+      "office": "의원회관 634호"
+    },
+    "8Q88373R": {
+      "mona_cd": "8Q88373R",
+      "hg_nm": "김병기",
+      "poly_nm": "무소속",
+      "tel": "02-784-1322",
+      "email": "the.kim.weapon@gmail.com",
+      "homepage": "http://blog.naver.com/kim-weapon",
+      "office": "의원회관 920호"
+    },
+    "GF286398": {
+      "mona_cd": "GF286398",
+      "hg_nm": "김병주",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4177",
+      "email": "kimbyungjoo62@gmail.com",
+      "homepage": "https://bit.ly/3jeADHA",
+      "office": "의원회관 447호"
+    },
+    "1Y73132H": {
+      "mona_cd": "1Y73132H",
+      "hg_nm": "김상훈",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2310",
+      "email": "kshdg11@gmail.com",
+      "homepage": "http://kimsh.or.kr",
+      "office": "의원회관 944호"
+    },
+    "ZYP7962W": {
+      "mona_cd": "ZYP7962W",
+      "hg_nm": "김석기",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4170",
+      "email": "7882576kj@hanmail.net",
+      "homepage": "http://blog.naver.com/podoriksk",
+      "office": "의원회관 1010호"
+    },
+    "JNL7001A": {
+      "mona_cd": "JNL7001A",
+      "hg_nm": "김선교",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2491",
+      "email": "kimsg5358@naver.com",
+      "homepage": null,
+      "office": "의원회관 916호"
+    },
+    "7GW5372Y": {
+      "mona_cd": "7GW5372Y",
+      "hg_nm": "김선민",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-4591",
+      "email": "22.ksunmin@gmail.com",
+      "homepage": "https://blog.naver.com/sunmean",
+      "office": "의원회관 551호"
+    },
+    "DOZ1588B": {
+      "mona_cd": "DOZ1588B",
+      "hg_nm": "김성범",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6450",
+      "email": "sbkimjeju@naver.com",
+      "homepage": null,
+      "office": "의원회관 921"
+    },
+    "9D939735": {
+      "mona_cd": "9D939735",
+      "hg_nm": "김성원",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6566/1370",
+      "email": "kimsw910@naver.com",
+      "homepage": "https://blog.naver.com/v0413ksw",
+      "office": "의원회관 910호"
+    },
+    "XSP20229": {
+      "mona_cd": "XSP20229",
+      "hg_nm": "김성환",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6271",
+      "email": "kimnowongu@gmail.com",
+      "homepage": "https://blog.naver.com/human-nowon",
+      "office": "의원회관 504호"
+    },
+    "88O1334C": {
+      "mona_cd": "88O1334C",
+      "hg_nm": "김성회",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3870",
+      "email": "kshoi72@naver.com",
+      "homepage": "https://blog.naver.com/kshoi72",
+      "office": "의원회관 715호"
+    },
+    "1SR94244": {
+      "mona_cd": "1SR94244",
+      "hg_nm": "김소희",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2374",
+      "email": "shkay73@naver.com",
+      "homepage": null,
+      "office": "의원회관 435호"
+    },
+    "5K93695T": {
+      "mona_cd": "5K93695T",
+      "hg_nm": "김승수",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9518",
+      "email": "kiminnotank@naver.com",
+      "homepage": "https://blog.naver.com/kiminnotank",
+      "office": "의원회관 710호"
+    },
+    "ATB59635": {
+      "mona_cd": "ATB59635",
+      "hg_nm": "김승원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5285",
+      "email": "swkimsuwon@gmail.com",
+      "homepage": "http://blog.naver.com/sw_with_suwon",
+      "office": "의원회관 928호"
+    },
+    "B7D7534L": {
+      "mona_cd": "B7D7534L",
+      "hg_nm": "김영배",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1521",
+      "email": "yb7841521@gmail.com",
+      "homepage": "https://blog.naver.com/clubyb",
+      "office": "의원회관 627호"
+    },
+    "5765663F": {
+      "mona_cd": "5765663F",
+      "hg_nm": "김영진",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8410",
+      "email": "youngjink840@naver.com",
+      "homepage": null,
+      "office": "의원회관 901호"
+    },
+    "7BM2933Y": {
+      "mona_cd": "7BM2933Y",
+      "hg_nm": "김영호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4020~2",
+      "email": "kim-youngho@naver.com",
+      "homepage": "https://blog.naver.com/frencisco",
+      "office": "의원회관 404호"
+    },
+    "8O34202I": {
+      "mona_cd": "8O34202I",
+      "hg_nm": "김영환",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8731",
+      "email": "saseyoung@naver.com",
+      "homepage": "https://blog.naver.com/saseyoung",
+      "office": "의원회관 740호"
+    },
+    "CNZ51556": {
+      "mona_cd": "CNZ51556",
+      "hg_nm": "김예지",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9515",
+      "email": "yeajijoy@gmail.com",
+      "homepage": null,
+      "office": "의원회관 601호"
+    },
+    "NB64509Z": {
+      "mona_cd": "NB64509Z",
+      "hg_nm": "김용만",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2634",
+      "email": "ymk0814@naver.com",
+      "homepage": "https://cafe.naver.com/ymk19190301",
+      "office": "의원회관 815호"
+    },
+    "OFE45081": {
+      "mona_cd": "OFE45081",
+      "hg_nm": "김용민",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1530",
+      "email": "fopeopler76@gmail.com",
+      "homepage": "http://blog.naver.com/fopeopler",
+      "office": "의원회관 922호"
+    },
+    "EPI69383": {
+      "mona_cd": "EPI69383",
+      "hg_nm": "김용태",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3285",
+      "email": "official_yt@naver.com",
+      "homepage": null,
+      "office": "의원회관 334호"
+    },
+    "3UI95829": {
+      "mona_cd": "3UI95829",
+      "hg_nm": "김우영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6201",
+      "email": "kimeunpyung0@gmail.com",
+      "homepage": "https://blog.naver.com/ep202",
+      "office": "의원회관 809호"
+    },
+    "4L695580": {
+      "mona_cd": "4L695580",
+      "hg_nm": "김원이",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5080~2",
+      "email": "kimwoni923@gmail.com",
+      "homepage": "http://blog.naver.com/kimwoni8182",
+      "office": "의원회관 923호"
+    },
+    "LCZ1711I": {
+      "mona_cd": "LCZ1711I",
+      "hg_nm": "김위상",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3291",
+      "email": "wisangk@naver.com",
+      "homepage": null,
+      "office": "의원회관 911호"
+    },
+    "5N65159P": {
+      "mona_cd": "5N65159P",
+      "hg_nm": "김윤",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9761",
+      "email": "the.kimyoon@gmail.com",
+      "homepage": null,
+      "office": "의원회관 933호"
+    },
+    "JZY9937U": {
+      "mona_cd": "JZY9937U",
+      "hg_nm": "김윤덕",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4367~9",
+      "email": "ydkim22@naver.com",
+      "homepage": null,
+      "office": "의원회관 808호"
+    },
+    "L5P27909": {
+      "mona_cd": "L5P27909",
+      "hg_nm": "김은혜",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1238",
+      "email": "kimeunhye_official@naver.com",
+      "homepage": "https://blog.naver.com/kimeunhye_official",
+      "office": "의원회관 622호"
+    },
+    "FIC9046Z": {
+      "mona_cd": "FIC9046Z",
+      "hg_nm": "김의겸",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1524",
+      "email": "kek9580@gmail.com",
+      "homepage": "https://www.facebook.com/kyummy63",
+      "office": "의원회관 614호"
+    },
+    "X7E7893P": {
+      "mona_cd": "X7E7893P",
+      "hg_nm": "김장겸",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6346",
+      "email": "623kimjk@gmail.com",
+      "homepage": null,
+      "office": "의원회관 623호"
+    },
+    "57B28032": {
+      "mona_cd": "57B28032",
+      "hg_nm": "김재섭",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3851",
+      "email": "dobongstar24@naver.com",
+      "homepage": "https://blog.naver.com/dobongstar24",
+      "office": "의원회관 433호"
+    },
+    "DMP1439I": {
+      "mona_cd": "DMP1439I",
+      "hg_nm": "김재원",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-7451",
+      "email": "jwk@rebuildingk.kr",
+      "homepage": "https://www.riaa.co.kr",
+      "office": "의원회관 553호"
+    },
+    "E1J8836Y": {
+      "mona_cd": "E1J8836Y",
+      "hg_nm": "김정재",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6831",
+      "email": "lawjj@naver.com",
+      "homepage": null,
+      "office": "의원회관 914호"
+    },
+    "9LD2641Q": {
+      "mona_cd": "9LD2641Q",
+      "hg_nm": "김정호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5871",
+      "email": "kimjungho3359@daum.net",
+      "homepage": "http://www.kimjungho3359.com",
+      "office": "의원회관 609호"
+    },
+    "M2Q9024I": {
+      "mona_cd": "M2Q9024I",
+      "hg_nm": "김종민",
+      "poly_nm": "무소속",
+      "tel": "02-784-5920",
+      "email": "withmin413@gmail.com",
+      "homepage": null,
+      "office": "의원회관 508호"
+    },
+    "N378078V": {
+      "mona_cd": "N378078V",
+      "hg_nm": "김종양",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1751",
+      "email": "jykimm61@assembly.go.kr",
+      "homepage": null,
+      "office": "의원회관 937호"
+    },
+    "D6U6678O": {
+      "mona_cd": "D6U6678O",
+      "hg_nm": "김주영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5260",
+      "email": "gimpolovekjy@gmail.com",
+      "homepage": "https://blog.naver.com/peoplewin60",
+      "office": "의원회관 520호"
+    },
+    "YM42715P": {
+      "mona_cd": "YM42715P",
+      "hg_nm": "김준혁",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2195",
+      "email": "jhkim1789@naver.com",
+      "homepage": "https://blog.naver.com/jhkim1789",
+      "office": "의원회관 332호"
+    },
+    "8A05621B": {
+      "mona_cd": "8A05621B",
+      "hg_nm": "김준형",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-4091",
+      "email": "joonforpeace@gmail.com",
+      "homepage": "https://blog.naver.com/joonforpeace",
+      "office": "의원회관 414호"
+    },
+    "WMT66995": {
+      "mona_cd": "WMT66995",
+      "hg_nm": "김준환",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7901",
+      "email": "2026kimjh@gmail.com",
+      "homepage": null,
+      "office": "의원회관 613호"
+    },
+    "7ZS19508": {
+      "mona_cd": "7ZS19508",
+      "hg_nm": "김태규",
+      "poly_nm": "국민의힘",
+      "tel": "02-6788-6076",
+      "email": "taekyulsan@gmail.com",
+      "homepage": "https://www.facebook.com/taekyu.kim.146/",
+      "office": "의원회관 544호"
+    },
+    "1WE5693J": {
+      "mona_cd": "1WE5693J",
+      "hg_nm": "김태년",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4570, 031-751-4048",
+      "email": "ktn0320@daum.net",
+      "homepage": "https://blog.naver.com/ktn208",
+      "office": "의원회관 948호"
+    },
+    "6WK3815W": {
+      "mona_cd": "6WK3815W",
+      "hg_nm": "김태선",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2135",
+      "email": "kts230410@gmail.com",
+      "homepage": "https://assembly.go.kr/members/22st/KIMTAESEON",
+      "office": "의원회관 1019호"
+    },
+    "P0F1530P": {
+      "mona_cd": "P0F1530P",
+      "hg_nm": "김태호",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-0896~7",
+      "email": "907kth@naver.com",
+      "homepage": "https://blog.naver.com/chiutaeho",
+      "office": "의원회관 907호"
+    },
+    "NUB4941Z": {
+      "mona_cd": "NUB4941Z",
+      "hg_nm": "김한규",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5621",
+      "email": "hanqkim74@gmail.com",
+      "homepage": "https://www.instagram.com/hanqkim74",
+      "office": "의원회관 731호"
+    },
+    "7YL9580G": {
+      "mona_cd": "7YL9580G",
+      "hg_nm": "김현",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8780",
+      "email": "kimhyun0610@gmail.com",
+      "homepage": "https://www.facebook.com/cash0610",
+      "office": "의원회관 313호"
+    },
+    "6VC83722": {
+      "mona_cd": "6VC83722",
+      "hg_nm": "김현정",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6142",
+      "email": "ubuntu_21@naver.com",
+      "homepage": "https://blog.naver.com/ubuntu_21",
+      "office": "의원회관 732호"
+    },
+    "JEZ3130Q": {
+      "mona_cd": "JEZ3130Q",
+      "hg_nm": "김형동",
+      "poly_nm": "국민의힘",
+      "tel": "02-6788-6356",
+      "email": "khyungdong@naver.com",
+      "homepage": "https://www.facebook.com/khyungdong1016/",
+      "office": "의원회관 1016호"
+    },
+    "KBZ59750": {
+      "mona_cd": "KBZ59750",
+      "hg_nm": "김형연",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-1884",
+      "email": "gokhygo@gmail.com",
+      "homepage": "https://www.facebook.com/gokhygo/",
+      "office": "의원회관 416호"
+    },
+    "HRG9655C": {
+      "mona_cd": "HRG9655C",
+      "hg_nm": "김희정",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1255",
+      "email": "khjkorea@assembly.go.kr",
+      "homepage": "https://blog.naver.com/khjkorea1",
+      "office": "의원회관 708호"
+    },
+    "SLW27496": {
+      "mona_cd": "SLW27496",
+      "hg_nm": "나경원",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8975",
+      "email": "nakw63@naver.com",
+      "homepage": "http://blog.naver.com/nakw63",
+      "office": "의원회관 706호"
+    },
+    "04T3751T": {
+      "mona_cd": "04T3751T",
+      "hg_nm": "남인순",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5980",
+      "email": "nisoon@na.go.kr",
+      "homepage": "http://blog.naver.com/nisoon",
+      "office": "의원회관 748호"
+    },
+    "RUZ25800": {
+      "mona_cd": "RUZ25800",
+      "hg_nm": "노종면",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7351",
+      "email": "yesbupyeong@gmail.com",
+      "homepage": null,
+      "office": "의원회관 947호"
+    },
+    "FJK3396E": {
+      "mona_cd": "FJK3396E",
+      "hg_nm": "맹성규",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6181, 032-466-9100",
+      "email": "minjoomsk@naver.com",
+      "homepage": "https://blog.naver.com/minjoo_maeng",
+      "office": "의원회관 918호"
+    },
+    "J1G57517": {
+      "mona_cd": "J1G57517",
+      "hg_nm": "모경종",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1813",
+      "email": "moalarm2024@gmail.com",
+      "homepage": "https://blog.naver.com/moalarm",
+      "office": "의원회관 722호"
+    },
+    "GRP3908I": {
+      "mona_cd": "GRP3908I",
+      "hg_nm": "문금주",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1190",
+      "email": "moongj67@gmail.com",
+      "homepage": "https://blog.naver.com/mgj318",
+      "office": "의원회관 318호"
+    },
+    "D9I3309M": {
+      "mona_cd": "D9I3309M",
+      "hg_nm": "문대림",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2820",
+      "email": "moondaelim@naver.com",
+      "homepage": "https://www.facebook.com/mdl0010",
+      "office": "의원회관 419호"
+    },
+    "GOC54665": {
+      "mona_cd": "GOC54665",
+      "hg_nm": "문정복",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9850",
+      "email": "indobangrang@hanmail.net",
+      "homepage": "https://blog.naver.com/indobangrang",
+      "office": "의원회관 521호"
+    },
+    "4U29186R": {
+      "mona_cd": "4U29186R",
+      "hg_nm": "문진석",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9030",
+      "email": "jmoon123@naver.com",
+      "homepage": "https://blog.naver.com/jmoon123",
+      "office": "의원회관 628호"
+    },
+    "TZ228122": {
+      "mona_cd": "TZ228122",
+      "hg_nm": "민병덕",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9540",
+      "email": "anyangmin@gmail.com",
+      "homepage": "https://blog.naver.com/anyangmin",
+      "office": "의원회관 927호"
+    },
+    "O6D8329R": {
+      "mona_cd": "O6D8329R",
+      "hg_nm": "민홍철",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6490",
+      "email": "gikuchon@nate.com",
+      "homepage": "http://www.민사랑.com/",
+      "office": "의원회관 554호"
+    },
+    "IWR8966I": {
+      "mona_cd": "IWR8966I",
+      "hg_nm": "박균택",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9580",
+      "email": "7849580@naver.com",
+      "homepage": null,
+      "office": "의원회관 817호"
+    },
+    "W4X85128": {
+      "mona_cd": "W4X85128",
+      "hg_nm": "박대출",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6750",
+      "email": "dcparkjj@assembly.go.kr",
+      "homepage": "http://blog.naver.com/dcparkjj",
+      "office": "의원회관 844호"
+    },
+    "N4R2421C": {
+      "mona_cd": "N4R2421C",
+      "hg_nm": "박덕흠",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6550",
+      "email": "parkdukhyum@naver.com",
+      "homepage": null,
+      "office": "의원회관 604호"
+    },
+    "M4O5221T": {
+      "mona_cd": "M4O5221T",
+      "hg_nm": "박민규",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1631",
+      "email": "minkyucool@naver.com",
+      "homepage": "https://blog.naver.com/minkyucool",
+      "office": "의원회관 1023호"
+    },
+    "7R156073": {
+      "mona_cd": "7R156073",
+      "hg_nm": "박범계",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6960 (대전: 042-485-4413)",
+      "email": "pbk705@naver.com",
+      "homepage": null,
+      "office": "의원회관 837호"
+    },
+    "VA04150X": {
+      "mona_cd": "VA04150X",
+      "hg_nm": "박상웅",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7057",
+      "email": "parksw2789@naver.com",
+      "homepage": null,
+      "office": "의원회관 828호"
+    },
+    "HXT76735": {
+      "mona_cd": "HXT76735",
+      "hg_nm": "박상혁",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2417~9",
+      "email": "gimpo_park@naver.com",
+      "homepage": null,
+      "office": "의원회관 741호"
+    },
+    "VZA76236": {
+      "mona_cd": "VZA76236",
+      "hg_nm": "박선원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3740",
+      "email": "qkrsw20@naver.com",
+      "homepage": "https://blog.naver.com/qkrsw20",
+      "office": "의원회관 630호"
+    },
+    "X3170462": {
+      "mona_cd": "X3170462",
+      "hg_nm": "박성민",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1258",
+      "email": "smpark3340@naver.com",
+      "homepage": "http://blog.naver.com/usmpark",
+      "office": "의원회관 1008호"
+    },
+    "IL74008M": {
+      "mona_cd": "IL74008M",
+      "hg_nm": "박성준",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8430",
+      "email": "pksjoffice@naver.com",
+      "homepage": "https://blog.naver.com/pksjoffice",
+      "office": "의원회관 816호"
+    },
+    "NX534083": {
+      "mona_cd": "NX534083",
+      "hg_nm": "박성훈",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2855",
+      "email": "parksunghoon71@naver.com",
+      "homepage": "https://blog.naver.com/youngbusan2021",
+      "office": "의원회관 826호"
+    },
+    "Y0X4618N": {
+      "mona_cd": "Y0X4618N",
+      "hg_nm": "박수민",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7190",
+      "email": "parksm2028@gmail.com",
+      "homepage": "https://blog.naver.com/parksoomin_official",
+      "office": "의원회관 647호"
+    },
+    "FU87526G": {
+      "mona_cd": "FU87526G",
+      "hg_nm": "박수영",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3760",
+      "email": "psyfor2020@naver.com",
+      "homepage": "http://blog.naver.com/psyfor2020",
+      "office": "의원회관 437호"
+    },
+    "1JI2689F": {
+      "mona_cd": "1JI2689F",
+      "hg_nm": "박용갑",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7560~2/ (지역) 042-522-4478",
+      "email": "pyk393329@gmail.com",
+      "homepage": "https://blog.naver.com/pyk0307",
+      "office": "의원회관 702호"
+    },
+    "1A82234K": {
+      "mona_cd": "1A82234K",
+      "hg_nm": "박은정",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-3080",
+      "email": "bakeunjeong22@gmail.com",
+      "homepage": null,
+      "office": "의원회관 517호"
+    },
+    "4019850M": {
+      "mona_cd": "4019850M",
+      "hg_nm": "박정",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3781",
+      "email": "pjkorea21c@naver.com",
+      "homepage": "http://blog.naver.com/pjkorea21c",
+      "office": "의원회관 813호"
+    },
+    "6RD62559": {
+      "mona_cd": "6RD62559",
+      "hg_nm": "박정하",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2690",
+      "email": "newwonju643@naver.com",
+      "homepage": "https://blog.naver.com/newwonju2016",
+      "office": "의원회관 643호"
+    },
+    "HVV5250J": {
+      "mona_cd": "HVV5250J",
+      "hg_nm": "박정현",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2537 / 042-300-2024",
+      "email": "greenwind21@gmail.com",
+      "homepage": null,
+      "office": "의원회관 333호"
+    },
+    "AEJ19639": {
+      "mona_cd": "AEJ19639",
+      "hg_nm": "박정훈",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-0680",
+      "email": null,
+      "homepage": null,
+      "office": "의원회관 1017호"
+    },
+    "6AU2417B": {
+      "mona_cd": "6AU2417B",
+      "hg_nm": "박주민",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8690",
+      "email": "joomincenter@gmail.com",
+      "homepage": "https://blog.naver.com/joomincenter",
+      "office": "회관 608호"
+    },
+    "G6W8250J": {
+      "mona_cd": "G6W8250J",
+      "hg_nm": "박준태",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6430",
+      "email": "napark81@naver.com",
+      "homepage": "https://blog.naver.com/napark81",
+      "office": "의원회관 320"
+    },
+    "H7X3372O": {
+      "mona_cd": "H7X3372O",
+      "hg_nm": "박지원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8640",
+      "email": "withjiwon87@naver.com",
+      "homepage": "https://blog.naver.com/PostList.naver?blogId=withjiwon87&amp;skinType=&amp;skinId=&amp;from=menu&amp;userSelectMenu=true",
+      "office": "의원회관 1021호"
+    },
+    "8BF5855P": {
+      "mona_cd": "8BF5855P",
+      "hg_nm": "박지원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-0615~7",
+      "email": "jwp615@naver.com",
+      "homepage": "https://www.facebook.com/jwp615",
+      "office": "의원회관 615호"
+    },
+    "EMH4976E": {
+      "mona_cd": "EMH4976E",
+      "hg_nm": "박지혜",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3174",
+      "email": "u.future2024@gmail.com",
+      "homepage": "https://blog.naver.com/minjoo_no1",
+      "office": "의원회관 735호"
+    },
+    "GP21946O": {
+      "mona_cd": "GP21946O",
+      "hg_nm": "박충권",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7810",
+      "email": "teampark2024@gmail.com",
+      "homepage": null,
+      "office": "의원회관 915호"
+    },
+    "E2B3753X": {
+      "mona_cd": "E2B3753X",
+      "hg_nm": "박해철",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8901",
+      "email": "new_ansan@naver.com",
+      "homepage": "https://assembly.go.kr/members/22nd/PARKHAECHEOL",
+      "office": "의원회관 930호"
+    },
+    "6U243644": {
+      "mona_cd": "6U243644",
+      "hg_nm": "박형수",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4165",
+      "email": "7844165@naver.com",
+      "homepage": null,
+      "office": "의원회관 822호"
+    },
+    "S824682L": {
+      "mona_cd": "S824682L",
+      "hg_nm": "박홍근",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8370",
+      "email": "maumgil88@gmail.com",
+      "homepage": "http://blog.naver.com/bakhonggeun",
+      "office": "의원회관 641호"
+    },
+    "ZW43496R": {
+      "mona_cd": "ZW43496R",
+      "hg_nm": "박홍배",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1460",
+      "email": "plz.hongbae@gmail.com",
+      "homepage": null,
+      "office": "의원회관 542호"
+    },
+    "43Q3892U": {
+      "mona_cd": "43Q3892U",
+      "hg_nm": "박희승",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5031",
+      "email": "parkhs2024@gmail.com",
+      "homepage": "https://blog.naver.com/phs_063",
+      "office": "의원회관 519호"
+    },
+    "QQP4727N": {
+      "mona_cd": "QQP4727N",
+      "hg_nm": "배준영",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5087",
+      "email": "jyb116@naver.com",
+      "homepage": null,
+      "office": "의원회관 829호"
+    },
+    "4X525582": {
+      "mona_cd": "4X525582",
+      "hg_nm": "배현진",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2062",
+      "email": "trustbhj1015@naver.com",
+      "homepage": "http://blog.naver.com/trustbhj",
+      "office": "의원회관 1015호"
+    },
+    "YN160848": {
+      "mona_cd": "YN160848",
+      "hg_nm": "백선희",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-0924",
+      "email": "shbaek401@gmail.com",
+      "homepage": "facebook.com/61557198895863",
+      "office": "의원회관 401"
+    },
+    "MDC3257K": {
+      "mona_cd": "MDC3257K",
+      "hg_nm": "백승아",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8570",
+      "email": "bsa_teacher@naver.com",
+      "homepage": "https://litt.ly/bak.seung.a",
+      "office": "의원회관 835호"
+    },
+    "CAA7713A": {
+      "mona_cd": "CAA7713A",
+      "hg_nm": "백종헌",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3977",
+      "email": "bjh438@naver.com",
+      "homepage": null,
+      "office": "의원회관 438호"
+    },
+    "HSS7466Y": {
+      "mona_cd": "HSS7466Y",
+      "hg_nm": "백혜련",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6130",
+      "email": "bhrassembly0217@gmail.com",
+      "homepage": "https://blog.naver.com/baekhyeryun",
+      "office": "의원회관 1004호"
+    },
+    "GJ56729D": {
+      "mona_cd": "GJ56729D",
+      "hg_nm": "복기왕",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5512",
+      "email": "vsbok@naver.com",
+      "homepage": "https://blog.naver.com/vsbok",
+      "office": "의원회관 737호"
+    },
+    "6I88973D": {
+      "mona_cd": "6I88973D",
+      "hg_nm": "부승찬",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9130",
+      "email": "booseungchan.yongin@gmail.com",
+      "homepage": "https://blog.naver.com/booseungchan",
+      "office": "의원회관 726호"
+    },
+    "QQ429063": {
+      "mona_cd": "QQ429063",
+      "hg_nm": "서명옥",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8380",
+      "email": "assembly_ok@naver.com",
+      "homepage": "https://web.facebook.com/assembly.ok",
+      "office": "의원회관 845호"
+    },
+    "51A45980": {
+      "mona_cd": "51A45980",
+      "hg_nm": "서미화",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6441",
+      "email": "m2hwaseo@gmail.com",
+      "homepage": null,
+      "office": "의원회관 443호"
+    },
+    "L7J93733": {
+      "mona_cd": "L7J93733",
+      "hg_nm": "서범수",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6277",
+      "email": "shinmut@nate.com",
+      "homepage": null,
+      "office": "의원회관 410호"
+    },
+    "FOK3459D": {
+      "mona_cd": "FOK3459D",
+      "hg_nm": "서삼석",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9501",
+      "email": "3s0011@naver.com",
+      "homepage": "https://blog.naver.com/3s0011",
+      "office": "의원회관 904호"
+    },
+    "TKJ4800F": {
+      "mona_cd": "TKJ4800F",
+      "hg_nm": "서영교",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8490",
+      "email": "youngkyos@naver.com",
+      "homepage": "http://blog.naver.com/youngkyos",
+      "office": "의원회관 718호"
+    },
+    "XR24352K": {
+      "mona_cd": "XR24352K",
+      "hg_nm": "서영석",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9671",
+      "email": "guseng@hanmail.net",
+      "homepage": "http://blog.naver.com/guseng",
+      "office": "의원회관 645호"
+    },
+    "80C5885Z": {
+      "mona_cd": "80C5885Z",
+      "hg_nm": "서왕진",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-1845",
+      "email": "wjseo21@rebuildingk.kr",
+      "homepage": "https://blog.naver.com/wjseo21",
+      "office": "의원회관 516호"
+    },
+    "MR210505": {
+      "mona_cd": "MR210505",
+      "hg_nm": "서일준",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1797",
+      "email": "sijkorea@gmail.com",
+      "homepage": "http://blog.naver.com/greatgeoje",
+      "office": "의원회관 936호"
+    },
+    "P7U7800Z": {
+      "mona_cd": "P7U7800Z",
+      "hg_nm": "서지영",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8231",
+      "email": "jee21dongnae@naver.com",
+      "homepage": "https://m.blog.naver.com/jee21dongnae",
+      "office": "의원회관 709호"
+    },
+    "JP222486": {
+      "mona_cd": "JP222486",
+      "hg_nm": "서천호",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5390",
+      "email": "tjcjsgh2024@naver.com",
+      "homepage": "https://blog.naver.com/suhcheonho",
+      "office": "의원회관 619호"
+    },
+    "7XY7109I": {
+      "mona_cd": "7XY7109I",
+      "hg_nm": "성일종",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6290",
+      "email": "sij5140@naver.com",
+      "homepage": "https://blog.naver.com/sij5140",
+      "office": "의원회관 607호"
+    },
+    "ZDR63255": {
+      "mona_cd": "ZDR63255",
+      "hg_nm": "소병훈",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5020",
+      "email": "sotong848@daum.net",
+      "homepage": "http://blog.naver.com/sotongsa",
+      "office": "의원회관 848호"
+    },
+    "JSA8739I": {
+      "mona_cd": "JSA8739I",
+      "hg_nm": "손명수",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6355",
+      "email": "sonms@assembly.go.kr",
+      "homepage": "https://blog.naver.com/son_myoung_soo",
+      "office": "의원회관 537호"
+    },
+    "2KM3589W": {
+      "mona_cd": "2KM3589W",
+      "hg_nm": "손솔",
+      "poly_nm": "진보당",
+      "tel": "02-784-1781",
+      "email": "solpower523@gmail.com",
+      "homepage": null,
+      "office": "의원회관 523호"
+    },
+    "SQ36001H": {
+      "mona_cd": "SQ36001H",
+      "hg_nm": "송기헌",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6150",
+      "email": "peacesong1@naver.com",
+      "homepage": "http://www.peacesong1.blog.me",
+      "office": "의원회관 535호"
+    },
+    "CNW5754J": {
+      "mona_cd": "CNW5754J",
+      "hg_nm": "송석준",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3161",
+      "email": "734ssj@gmail.com",
+      "homepage": "http://blog.naver.com/seogjuns",
+      "office": "의원회관 734호"
+    },
+    "6EN68926": {
+      "mona_cd": "6EN68926",
+      "hg_nm": "송언석",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3011",
+      "email": null,
+      "homepage": null,
+      "office": "의원회관 427호"
+    },
+    "PAO22428": {
+      "mona_cd": "PAO22428",
+      "hg_nm": "송영길",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5477",
+      "email": "syg7633@naver.com",
+      "homepage": "http://blog.naver.com/songyounggil",
+      "office": "의원회관 818호"
+    },
+    "3249208I": {
+      "mona_cd": "3249208I",
+      "hg_nm": "송옥주",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-6661",
+      "email": "songok4740@naver.com",
+      "homepage": "http://blog.naver.com/songok4740",
+      "office": "의원회관 644호"
+    },
+    "RG972910": {
+      "mona_cd": "RG972910",
+      "hg_nm": "송재봉",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7380",
+      "email": "sjbong4381@naver.com",
+      "homepage": "https://blog.naver.com/jbs0151",
+      "office": "의원회관 315호"
+    },
+    "OWD1018N": {
+      "mona_cd": "OWD1018N",
+      "hg_nm": "신동욱",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9340~2",
+      "email": "dw7227@naver.com",
+      "homepage": "https://blog.naver.com/newseocho515",
+      "office": "의원회관 827호"
+    },
+    "RMC1840P": {
+      "mona_cd": "RMC1840P",
+      "hg_nm": "신성범",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5070",
+      "email": "sbumshin@naver.com",
+      "homepage": "https://blog.naver.com/sbumshin",
+      "office": "의원회관 636호"
+    },
+    "NPD75153": {
+      "mona_cd": "NPD75153",
+      "hg_nm": "신장식",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-3670",
+      "email": "shinjs6411@gmail.com",
+      "homepage": null,
+      "office": "의원회관 510호"
+    },
+    "M7O7878U": {
+      "mona_cd": "M7O7878U",
+      "hg_nm": "신정훈",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-6686",
+      "email": "shinjh744@naver.com",
+      "homepage": "https://blog.naver.com/newnaju21",
+      "office": "의원회관 744호"
+    },
+    "TST4507I": {
+      "mona_cd": "TST4507I",
+      "hg_nm": "안규백",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4180",
+      "email": "intoan429@gmail.com",
+      "homepage": "http://www.safe100.or.kr",
+      "office": "의원회관 807호"
+    },
+    "EB16073M": {
+      "mona_cd": "EB16073M",
+      "hg_nm": "안도걸",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4441",
+      "email": "ahndogeol@naver.com",
+      "homepage": "https://blog.naver.com/ahndogeol",
+      "office": "의원회관 442호"
+    },
+    "PYA8594I": {
+      "mona_cd": "PYA8594I",
+      "hg_nm": "안상훈",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6066",
+      "email": "ash_0515@naver.com",
+      "homepage": "https://blog.naver.com/ash_0515",
+      "office": "의원회관 917호"
+    },
+    "YOG1280B": {
+      "mona_cd": "YOG1280B",
+      "hg_nm": "안철수",
+      "poly_nm": "국민의힘",
+      "tel": "02-6788-6296",
+      "email": "csahn435@gmail.com",
+      "homepage": null,
+      "office": "의원회관 707호"
+    },
+    "W8L9421K": {
+      "mona_cd": "W8L9421K",
+      "hg_nm": "안태준",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6040",
+      "email": "antagt@naver.com",
+      "homepage": "https://blog.naver.com/antagt",
+      "office": "의원회관 840호"
+    },
+    "XEF29171": {
+      "mona_cd": "XEF29171",
+      "hg_nm": "안호영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9751",
+      "email": "ahnho065@gmail.com",
+      "homepage": "http://blog.naver.com/lawanhoyoung",
+      "office": "의원회관 454호"
+    },
+    "CK143054": {
+      "mona_cd": "CK143054",
+      "hg_nm": "양부남",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1422",
+      "email": "ybn733@naver.com",
+      "homepage": null,
+      "office": "의원회관 733호"
+    },
+    "8FB1535Y": {
+      "mona_cd": "8FB1535Y",
+      "hg_nm": "어기구",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4360",
+      "email": "kiyku@naver.com",
+      "homepage": "https://blog.naver.com/kiyku",
+      "office": "의원회관 632호"
+    },
+    "8348421R": {
+      "mona_cd": "8348421R",
+      "hg_nm": "엄태영",
+      "poly_nm": "국민의힘",
+      "tel": "02-6788-6756~9",
+      "email": "2040jd@gmail.com",
+      "homepage": "https://blog.naver.com/ty2394",
+      "office": "의원회관 821호"
+    },
+    "URX8075K": {
+      "mona_cd": "URX8075K",
+      "hg_nm": "염태영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3807",
+      "email": "best1yty@gmail.com",
+      "homepage": "https://blog.naver.com/ytysuwon",
+      "office": "의원회관 547호"
+    },
+    "OIA3741M": {
+      "mona_cd": "OIA3741M",
+      "hg_nm": "오기형",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4071",
+      "email": "okhyung628@naver.com",
+      "homepage": "http://blog.naver.com/okgihyoung",
+      "office": "의원회관 420호"
+    },
+    "BRU2690F": {
+      "mona_cd": "BRU2690F",
+      "hg_nm": "오세희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-0496",
+      "email": "oshee0530@gmail.com",
+      "homepage": "https://blog.naver.com/oshee0530",
+      "office": "의원회관 631호"
+    },
+    "GE71932C": {
+      "mona_cd": "GE71932C",
+      "hg_nm": "용혜인",
+      "poly_nm": "기본소득당",
+      "tel": "02-784-3063",
+      "email": "hello@yonghyein.kr",
+      "homepage": "https://yonghyein.kr",
+      "office": "의원회관 505호"
+    },
+    "XBT9550Q": {
+      "mona_cd": "XBT9550Q",
+      "hg_nm": "우원식",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3601~3",
+      "email": "reform1-1@hanmail.net",
+      "homepage": "https://blog.naver.com/reform111",
+      "office": "의원회관 501호"
+    },
+    "8UC4779G": {
+      "mona_cd": "8UC4779G",
+      "hg_nm": "우재준",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1511",
+      "email": "woooo617@naver.com",
+      "homepage": "https://blog.naver.com/jaejoon33",
+      "office": "의원회관 617호"
+    },
+    "GX38539O": {
+      "mona_cd": "GX38539O",
+      "hg_nm": "유동수",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3543",
+      "email": "newds61@naver.com",
+      "homepage": "http://blog.naver.com/newds61",
+      "office": "의원회관 810호"
+    },
+    "MU69217P": {
+      "mona_cd": "MU69217P",
+      "hg_nm": "유상범",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4760",
+      "email": "sbyoo64@naver.com",
+      "homepage": "https://blog.naver.com/sbyoo64",
+      "office": "의원회관 736호"
+    },
+    "JZV5283U": {
+      "mona_cd": "JZV5283U",
+      "hg_nm": "유영하",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5270",
+      "email": "22yyh620@naver.com",
+      "homepage": null,
+      "office": "의원회관 620호"
+    },
+    "KBK8836C": {
+      "mona_cd": "KBK8836C",
+      "hg_nm": "유용원",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2051",
+      "email": "bemil434@naver.com",
+      "homepage": null,
+      "office": "의원회관 434호"
+    },
+    "MRK4871S": {
+      "mona_cd": "MRK4871S",
+      "hg_nm": "유의동",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1930",
+      "email": "ptopen730@naver.com",
+      "homepage": "https://blog.naver.com/ptopen730",
+      "office": "의원회관 945호"
+    },
+    "GP07421U": {
+      "mona_cd": "GP07421U",
+      "hg_nm": "윤건영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1534",
+      "email": "younky926@gmail.com",
+      "homepage": "https://blog.naver.com/yky2015",
+      "office": "의원회관 727호"
+    },
+    "MSY7784L": {
+      "mona_cd": "MSY7784L",
+      "hg_nm": "윤상현",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4481",
+      "email": "shyoon@na.go.kr",
+      "homepage": null,
+      "office": "의원회관 529호"
+    },
+    "9VR65006": {
+      "mona_cd": "9VR65006",
+      "hg_nm": "윤영석",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4861",
+      "email": "7844861@naver.com",
+      "homepage": null,
+      "office": "의원회관 941호"
+    },
+    "W0154979": {
+      "mona_cd": "W0154979",
+      "hg_nm": "윤용근",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2704",
+      "email": "jebo.yg.official@gmail.com",
+      "homepage": "https://blog.naver.com/yyg0103",
+      "office": "의원회관 1003호"
+    },
+    "ZRF3039U": {
+      "mona_cd": "ZRF3039U",
+      "hg_nm": "윤재옥",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4871",
+      "email": "7882579@naver.com",
+      "homepage": null,
+      "office": "의원회관 843호"
+    },
+    "MQK9493H": {
+      "mona_cd": "MQK9493H",
+      "hg_nm": "윤종군",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2455",
+      "email": "ayjk1101@gmail.com",
+      "homepage": "http://blog.naver.com/yjk0638",
+      "office": "의원회관 1011호"
+    },
+    "3TP65086": {
+      "mona_cd": "3TP65086",
+      "hg_nm": "윤종오",
+      "poly_nm": "진보당",
+      "tel": "02-784-9721",
+      "email": "yjongo428@gmail.com",
+      "homepage": null,
+      "office": "428"
+    },
+    "JC14718Q": {
+      "mona_cd": "JC14718Q",
+      "hg_nm": "윤준병",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1860",
+      "email": "yjb870053@naver.com",
+      "homepage": "http://theminjb.com/",
+      "office": "의원회관 522호"
+    },
+    "8X15119P": {
+      "mona_cd": "8X15119P",
+      "hg_nm": "윤한홍",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2371",
+      "email": null,
+      "homepage": "https://blog.naver.com/uhh609",
+      "office": "의원회관 823호"
+    },
+    "M0A1658U": {
+      "mona_cd": "M0A1658U",
+      "hg_nm": "윤호중",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4961",
+      "email": "hjyun9292@naver.com",
+      "homepage": "http://blog.naver.com/hjyun327",
+      "office": "의원회관 648호"
+    },
+    "O7R5461J": {
+      "mona_cd": "O7R5461J",
+      "hg_nm": "윤후덕",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-6901",
+      "email": "yoons609@hanmail.net",
+      "homepage": "blog.naver.com/yuns609",
+      "office": "의원회관 943호"
+    },
+    "AEO5706C": {
+      "mona_cd": "AEO5706C",
+      "hg_nm": "이강일",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9401",
+      "email": "kilee905@naver.com",
+      "homepage": "https://blog.naver.com/kilee905",
+      "office": "의원회관 905호"
+    },
+    "I7R13867": {
+      "mona_cd": "I7R13867",
+      "hg_nm": "이개호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2165",
+      "email": "7880291@naver.com",
+      "homepage": "http://blog.naver.com/lgh59623",
+      "office": "의원회관 719호"
+    },
+    "7YC6702R": {
+      "mona_cd": "7YC6702R",
+      "hg_nm": "이건태",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3143",
+      "email": "mrleegt@gmail.com",
+      "homepage": "https://www.facebook.com/share/1CH5Grrasn/?mibextid=wwXIfr",
+      "office": "의원회관 833호"
+    },
+    "4A067125": {
+      "mona_cd": "4A067125",
+      "hg_nm": "이광재",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1626",
+      "email": "hanamkap@gmail.com",
+      "homepage": "https://blog.naver.com/lee_kwang_jae",
+      "office": "본관 636호 / 의원회관 701호"
+    },
+    "95J3282H": {
+      "mona_cd": "95J3282H",
+      "hg_nm": "이광희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-6746",
+      "email": "goanghee1@naver.com",
+      "homepage": "https://blog.naver.com/goanghee1",
+      "office": "의원회관 626호"
+    },
+    "W3U3344O": {
+      "mona_cd": "W3U3344O",
+      "hg_nm": "이기헌",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5750",
+      "email": "lkh502503@gmail.com",
+      "homepage": "https://lkh502503.tistory.com/",
+      "office": "의원회관 1020호"
+    },
+    "ROS6754L": {
+      "mona_cd": "ROS6754L",
+      "hg_nm": "이달희",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2316",
+      "email": "dalhee621@naver.com",
+      "homepage": "https://blog.naver.com/dalhee_33",
+      "office": "의원회관 621호"
+    },
+    "OSV9142K": {
+      "mona_cd": "OSV9142K",
+      "hg_nm": "이만희",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5901",
+      "email": "yc20002@naver.com",
+      "homepage": "http://band.us/@yc20002",
+      "office": "의원회관 819호"
+    },
+    "W8W95421": {
+      "mona_cd": "W8W95421",
+      "hg_nm": "이상식",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-6929, 031-321-9806",
+      "email": "leesang@assembly.go.kr",
+      "homepage": "blog.naver.com/ronin66",
+      "office": "의원회관 1024호"
+    },
+    "8L52480G": {
+      "mona_cd": "8L52480G",
+      "hg_nm": "이상휘",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6730",
+      "email": "winner4011@naver.com",
+      "homepage": "https://blog.naver.com/shonlee63",
+      "office": "의원회관 830호"
+    },
+    "WXJ8352N": {
+      "mona_cd": "WXJ8352N",
+      "hg_nm": "이성권",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6084",
+      "email": "sahalsk1015@naver.com",
+      "homepage": null,
+      "office": "의원회관 329호"
+    },
+    "N2P9317N": {
+      "mona_cd": "N2P9317N",
+      "hg_nm": "이성윤",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3071",
+      "email": "lsywin445@gmail.com",
+      "homepage": null,
+      "office": "의원회관 445호"
+    },
+    "WTR5885Y": {
+      "mona_cd": "WTR5885Y",
+      "hg_nm": "이소영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1051",
+      "email": "sylee0546@gmail.com",
+      "homepage": "https://blog.naver.com/soyoung8lee",
+      "office": "의원회관 739호"
+    },
+    "MRS4949T": {
+      "mona_cd": "MRS4949T",
+      "hg_nm": "이소희",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6264",
+      "email": "gossoheego@naver.com",
+      "homepage": null,
+      "office": "의원회관 616호"
+    },
+    "0R68099X": {
+      "mona_cd": "0R68099X",
+      "hg_nm": "이수진",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6351",
+      "email": "leesj545@daum.net",
+      "homepage": "https://blog.naver.com/sjl2778",
+      "office": "의원회관 545호"
+    },
+    "S9U45255": {
+      "mona_cd": "S9U45255",
+      "hg_nm": "이양수",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8150",
+      "email": "2yangs6288@naver.com",
+      "homepage": null,
+      "office": "의원회관 938호"
+    },
+    "JG77046J": {
+      "mona_cd": "JG77046J",
+      "hg_nm": "이언주",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-7471",
+      "email": "eonju5257@gmail.com",
+      "homepage": "https://blog.naver.com/k041036",
+      "office": "의원회관 839호"
+    },
+    "EBH1101V": {
+      "mona_cd": "EBH1101V",
+      "hg_nm": "이연희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4380",
+      "email": "yeonh2ee@gmail.com",
+      "homepage": null,
+      "office": "의원회관 319호"
+    },
+    "9JF4562W": {
+      "mona_cd": "9JF4562W",
+      "hg_nm": "이용선",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7727",
+      "email": "yslee9282@naver.com",
+      "homepage": "http://blog.naver.com/2020yslee",
+      "office": "의원회관 931호"
+    },
+    "6K79158C": {
+      "mona_cd": "6K79158C",
+      "hg_nm": "이용우",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8101",
+      "email": "lywchosim@naver.com",
+      "homepage": "https://blog.naver.com/lywchosim",
+      "office": "의원회관 926호"
+    },
+    "DWK26447": {
+      "mona_cd": "DWK26447",
+      "hg_nm": "이인선",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7610",
+      "email": "inseon0502@naver.com",
+      "homepage": null,
+      "office": "의원회관 549호"
+    },
+    "3ZR4438W": {
+      "mona_cd": "3ZR4438W",
+      "hg_nm": "이인영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6811~3",
+      "email": "liy1964@empal.com",
+      "homepage": "https://blog.naver.com/liy1964",
+      "office": "의원회관 801호"
+    },
+    "3LP22204": {
+      "mona_cd": "3LP22204",
+      "hg_nm": "이재강",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4410",
+      "email": "jaeganglee@gmail.com",
+      "homepage": "https://blog.naver.com/jaeganglee",
+      "office": "의원회관 723호"
+    },
+    "RKS3658I": {
+      "mona_cd": "RKS3658I",
+      "hg_nm": "이재관",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-7773",
+      "email": "minjoo_ljk0410@naver.com",
+      "homepage": "https://blog.naver.com/panmotvictory0601",
+      "office": "의원회관 705호"
+    },
+    "UQ282145": {
+      "mona_cd": "UQ282145",
+      "hg_nm": "이재정",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1366",
+      "email": "leejjlaw@gmail.com",
+      "homepage": "https://blog.naver.com/leejjlaw",
+      "office": "국회의사당 본청 511호"
+    },
+    "O0I2045I": {
+      "mona_cd": "O0I2045I",
+      "hg_nm": "이정문",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2350",
+      "email": "ljm935@na.go.kr",
+      "homepage": "https://blog.naver.com/jongmunlee415",
+      "office": "의원회관 935호"
+    },
+    "5762459L": {
+      "mona_cd": "5762459L",
+      "hg_nm": "이정헌",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6090",
+      "email": "532jhlee@gmail.com",
+      "homepage": "https://blog.naver.com/honeyvictory_",
+      "office": "의원회관 532호"
+    },
+    "HSW1214Q": {
+      "mona_cd": "HSW1214Q",
+      "hg_nm": "이종배",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4131~3",
+      "email": "victoryljb@naver.com",
+      "homepage": null,
+      "office": "의원회관 846호"
+    },
+    "NLS46526": {
+      "mona_cd": "NLS46526",
+      "hg_nm": "이종욱",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9630",
+      "email": "jinhae.jump@gmail.com",
+      "homepage": null,
+      "office": "의원회관 745호"
+    },
+    "WI719547": {
+      "mona_cd": "WI719547",
+      "hg_nm": "이주영",
+      "poly_nm": "개혁신당",
+      "tel": "02-784-3457",
+      "email": "teamjy538@gmail.com",
+      "homepage": "https://linktr.ee/jylee_nrp",
+      "office": "의원회관 538호"
+    },
+    "RBM5454A": {
+      "mona_cd": "RBM5454A",
+      "hg_nm": "이주희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3181",
+      "email": "leejuhee902@gmail.com",
+      "homepage": "https://blog.naver.com/juhee2024",
+      "office": "의원회관 902호"
+    },
+    "QWL7778X": {
+      "mona_cd": "QWL7778X",
+      "hg_nm": "이준석",
+      "poly_nm": "개혁신당",
+      "tel": "02-784-0790",
+      "email": "j7840790@gmail.com",
+      "homepage": "https://dongtanman.kr",
+      "office": "의원회관 530호"
+    },
+    "29V4537Y": {
+      "mona_cd": "29V4537Y",
+      "hg_nm": "이진숙",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8946~7",
+      "email": "leejinsook@assembly.go.kr",
+      "homepage": null,
+      "office": "의원회관 913호"
+    },
+    "TZP9391O": {
+      "mona_cd": "TZP9391O",
+      "hg_nm": "이철규",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9811",
+      "email": null,
+      "homepage": null,
+      "office": "의원회관 939호"
+    },
+    "V2R7430Z": {
+      "mona_cd": "V2R7430Z",
+      "hg_nm": "이춘석",
+      "poly_nm": "무소속",
+      "tel": "02-784-8091",
+      "email": "csa2418@naver.com",
+      "homepage": "https://facebook.com/ojig.igsan.ichunseog",
+      "office": "의원회관 806호"
+    },
+    "K5F2023J": {
+      "mona_cd": "K5F2023J",
+      "hg_nm": "이학영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8051",
+      "email": "youngcamp1@gmail.com",
+      "homepage": "http://blog.naver.com/leehackyoung",
+      "office": "의원회관 331호"
+    },
+    "CCU1009B": {
+      "mona_cd": "CCU1009B",
+      "hg_nm": "이해식",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2171",
+      "email": "leehaesik1113@gmail.com",
+      "homepage": null,
+      "office": "의원회관 730호"
+    },
+    "EVH1507C": {
+      "mona_cd": "EVH1507C",
+      "hg_nm": "이헌승",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-7911",
+      "email": "ilovebusanjin@hanmail.net",
+      "homepage": "https://blog.naver.com/g7member",
+      "office": "의원회관 425호"
+    },
+    "2S73768V": {
+      "mona_cd": "2S73768V",
+      "hg_nm": "이훈기",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3877",
+      "email": "hoongi2024@gmail.com",
+      "homepage": "https://blog.naver.com/sunhklee4862",
+      "office": "의원회관 721호"
+    },
+    "JVK71445": {
+      "mona_cd": "JVK71445",
+      "hg_nm": "임문영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4777",
+      "email": "lmy.gwangsan@gmail.com",
+      "homepage": "https://blog.naver.com/lmy_gwangsan",
+      "office": "의원회관 534호"
+    },
+    "X639721U": {
+      "mona_cd": "X639721U",
+      "hg_nm": "임미애",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8950",
+      "email": "326miae@gmail.com",
+      "homepage": null,
+      "office": "의원회관 326호"
+    },
+    "4T026790": {
+      "mona_cd": "4T026790",
+      "hg_nm": "임오경",
+      "poly_nm": "더불어민주당",
+      "tel": "국회) 784-6396 광명) 2682-0415",
+      "email": "lok0415@hanmail.net",
+      "homepage": "https://blog.naver.com/oklim777",
+      "office": "의원회관 729호"
+    },
+    "EH27538E": {
+      "mona_cd": "EH27538E",
+      "hg_nm": "임이자",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6970",
+      "email": "llj11@daum.net",
+      "homepage": "http://blog.naver.com/llj11",
+      "office": "의원회관 747호"
+    },
+    "RAJ1024Z": {
+      "mona_cd": "RAJ1024Z",
+      "hg_nm": "임종득",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4467",
+      "email": "bigmann64@naver.com",
+      "homepage": "https://www.facebook.com/lim.jongdeuk",
+      "office": "의원회관 909호"
+    },
+    "FH777496": {
+      "mona_cd": "FH777496",
+      "hg_nm": "임호선",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1730",
+      "email": "limhoseon2020@naver.com",
+      "homepage": "http://blog.naver.com/propol21",
+      "office": "의원회관 429호"
+    },
+    "RPN2293B": {
+      "mona_cd": "RPN2293B",
+      "hg_nm": "장경태",
+      "poly_nm": "무소속",
+      "tel": "02-784-3106",
+      "email": "letskt2020@gmail.com",
+      "homepage": "http://blog.naver.com/jktkt",
+      "office": "의원회관 834호"
+    },
+    "KFM1081G": {
+      "mona_cd": "KFM1081G",
+      "hg_nm": "장동혁",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2174",
+      "email": "dh337dh@naver.com",
+      "homepage": "www.youtube.com/@_jangdonghyuk_",
+      "office": "의원회관 602호"
+    },
+    "CIZ8557P": {
+      "mona_cd": "CIZ8557P",
+      "hg_nm": "장종태",
+      "poly_nm": "더불어민주당",
+      "tel": "02-6788-7077",
+      "email": "changjt@naver.com",
+      "homepage": "https://blog.naver.com/changjt",
+      "office": "의원회관 805호"
+    },
+    "2NV6751W": {
+      "mona_cd": "2NV6751W",
+      "hg_nm": "장철민",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2187",
+      "email": "jcm5440@gmail.com",
+      "homepage": "http://blog.naver.com/jcm5440",
+      "office": "의원회관 1009호"
+    },
+    "TJW93720": {
+      "mona_cd": "TJW93720",
+      "hg_nm": "전용기",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2843",
+      "email": "braveplane@gmail.com",
+      "homepage": "https://blog.naver.com/braveplane91",
+      "office": "의원회관 1001호"
+    },
+    "FYG6302V": {
+      "mona_cd": "FYG6302V",
+      "hg_nm": "전은수",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1045",
+      "email": "eunsu.asan@gmail.com",
+      "homepage": null,
+      "office": "의원회관 1005호"
+    },
+    "P8A4624C": {
+      "mona_cd": "P8A4624C",
+      "hg_nm": "전종덕",
+      "poly_nm": "진보당",
+      "tel": "02-784-2477",
+      "email": "jeonjd7877@gmail.com",
+      "homepage": "https://blog.naver.com/jjdjinbo",
+      "office": "의원회관 421호"
+    },
+    "QUR40502": {
+      "mona_cd": "QUR40502",
+      "hg_nm": "전진숙",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6120",
+      "email": "518jjs@naver.com",
+      "homepage": "https://blog.naver.com/gwangjusook",
+      "office": "의원회관 321호"
+    },
+    "25G2571T": {
+      "mona_cd": "25G2571T",
+      "hg_nm": "전현희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9530",
+      "email": "sotong0743@gmail.com",
+      "homepage": null,
+      "office": "의원회관 743호"
+    },
+    "DAY6557K": {
+      "mona_cd": "DAY6557K",
+      "hg_nm": "정동만",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8071",
+      "email": "dongbu1538@naver.com",
+      "homepage": "http://blog.naver.com/dongbu1538",
+      "office": "의원회관 1006호"
+    },
+    "ARP89147": {
+      "mona_cd": "ARP89147",
+      "hg_nm": "정동영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8340",
+      "email": "cdypeace@hanmail.net",
+      "homepage": "https://www.facebook.com/coreacdy",
+      "office": "의원회관 906호"
+    },
+    "CGW7415Z": {
+      "mona_cd": "CGW7415Z",
+      "hg_nm": "정성국",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5281",
+      "email": "sungkook337@naver.com",
+      "homepage": null,
+      "office": "의원회관 337호"
+    },
+    "V429892C": {
+      "mona_cd": "V429892C",
+      "hg_nm": "정성호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8991",
+      "email": "jsh35351@naver.com",
+      "homepage": "http://blog.naver.com/jsh35351",
+      "office": "의원회관 646호"
+    },
+    "8XE7026P": {
+      "mona_cd": "8XE7026P",
+      "hg_nm": "정연욱",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2717",
+      "email": "assembly847@naver.com",
+      "homepage": "https://blog.naver.com/only_suyeong",
+      "office": "의원회관 847호"
+    },
+    "LT72093S": {
+      "mona_cd": "LT72093S",
+      "hg_nm": "정일영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6651~3",
+      "email": "chung10park@naver.com",
+      "homepage": "https://blog.naver.com/chung10park",
+      "office": "의원회관 841호"
+    },
+    "LJK4960Z": {
+      "mona_cd": "LJK4960Z",
+      "hg_nm": "정점식",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6327",
+      "email": "jsjeong0403@naver.com",
+      "homepage": "https://blog.naver.com/jsjeong0403",
+      "office": "의원회관 714호"
+    },
+    "IC499858": {
+      "mona_cd": "IC499858",
+      "hg_nm": "정준호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1091",
+      "email": "jjhgj0503@naver.com",
+      "homepage": "https://blog.naver.com/cyclops53",
+      "office": "의원회관 546호"
+    },
+    "9HE7226N": {
+      "mona_cd": "9HE7226N",
+      "hg_nm": "정진욱",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2570",
+      "email": "chungco518@gmail.com",
+      "homepage": "https://blog.naver.com/chungchinookofficial",
+      "office": "의원회관 518호"
+    },
+    "2385336L": {
+      "mona_cd": "2385336L",
+      "hg_nm": "정청래",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4316",
+      "email": "ssaribi0415@naver.com",
+      "homepage": "https://blog.naver.com/mapopower",
+      "office": "의원회관 449호"
+    },
+    "XG348314": {
+      "mona_cd": "XG348314",
+      "hg_nm": "정춘생",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-9740",
+      "email": "choonsaeng1103@naver.com",
+      "homepage": "https://www.facebook.com/profile.php?id=100044755050168",
+      "office": "의원회관 513호"
+    },
+    "UHB5553T": {
+      "mona_cd": "UHB5553T",
+      "hg_nm": "정태호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5073",
+      "email": "jth5073@gmail.com",
+      "homepage": "https://blog.naver.com/2000jth",
+      "office": "의원회관 422호"
+    },
+    "BNV6535N": {
+      "mona_cd": "BNV6535N",
+      "hg_nm": "정혜경",
+      "poly_nm": "진보당",
+      "tel": "02-784-8940",
+      "email": "jhkjinbo@gmail.com",
+      "homepage": "https://linktr.ee/jhkjinbo",
+      "office": "의원회관 541호"
+    },
+    "PFG2137X": {
+      "mona_cd": "PFG2137X",
+      "hg_nm": "정희용",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-8540",
+      "email": "heeyong4you@naver.com",
+      "homepage": null,
+      "office": "의원회관 436호"
+    },
+    "5KV82250": {
+      "mona_cd": "5KV82250",
+      "hg_nm": "조경태",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6380",
+      "email": "yeskt@hanmail.net",
+      "homepage": null,
+      "office": "의원회관 946호"
+    },
+    "8TU8443O": {
+      "mona_cd": "8TU8443O",
+      "hg_nm": "조계원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4173",
+      "email": "gyewoncho@naver.com",
+      "homepage": "https://blog.naver.com/cho_gyewon",
+      "office": "의원회관 440호"
+    },
+    "IWK63872": {
+      "mona_cd": "IWK63872",
+      "hg_nm": "조배숙",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-5711",
+      "email": "victory_cho@naver.com",
+      "homepage": "https://blog.naver.com/victory_cho",
+      "office": "의원회관 606호"
+    },
+    "FYI20317": {
+      "mona_cd": "FYI20317",
+      "hg_nm": "조승래",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1360",
+      "email": "yuseong0413@daum.net",
+      "homepage": "http://blog.naver.com/yuseong0413",
+      "office": "본관 433호"
+    },
+    "ME83002L": {
+      "mona_cd": "ME83002L",
+      "hg_nm": "조승환",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3255",
+      "email": "csh240410@naver.com",
+      "homepage": "https://www.facebook.com/cshwan217",
+      "office": "의원회관 711호"
+    },
+    "MQU41854": {
+      "mona_cd": "MQU41854",
+      "hg_nm": "조은희",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3770",
+      "email": "gracecho1@naver.com",
+      "homepage": "https://blog.naver.com/gracecho1",
+      "office": "의원회관 831호"
+    },
+    "ZKB18611": {
+      "mona_cd": "ZKB18611",
+      "hg_nm": "조인철",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8191",
+      "email": "2024iccho@gmail.com",
+      "homepage": "https://blog.naver.com/iccho19",
+      "office": "의원회관 638호"
+    },
+    "IN328264": {
+      "mona_cd": "IN328264",
+      "hg_nm": "조정식",
+      "poly_nm": "무소속",
+      "tel": "02-784-2760~2",
+      "email": "7842760@naver.com",
+      "homepage": null,
+      "office": "의원회관 746호"
+    },
+    "WJL30106": {
+      "mona_cd": "WJL30106",
+      "hg_nm": "조정훈",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2181",
+      "email": "mapo_cho@naver.com",
+      "homepage": "https://www.instagram.com/rakdo_9/",
+      "office": "의원회관 618호"
+    },
+    "3NI5978A": {
+      "mona_cd": "3NI5978A",
+      "hg_nm": "조지연",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9587",
+      "email": "jiyeonwecan@naver.com",
+      "homepage": "https://blog.naver.com/jiyeonwecan",
+      "office": "의원회관 336호"
+    },
+    "GJK57930": {
+      "mona_cd": "GJK57930",
+      "hg_nm": "주진우",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9423",
+      "email": "joo_jinwoo@naver.com",
+      "homepage": "https://blog.naver.com/joo_jinwoo",
+      "office": "의원회관 339호"
+    },
+    "T465023H": {
+      "mona_cd": "T465023H",
+      "hg_nm": "주철현",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-6341~3",
+      "email": "jassembly536@gmail.com",
+      "homepage": "blog.naver.com/jjwc306",
+      "office": "의원회관 536호"
+    },
+    "8SV6917G": {
+      "mona_cd": "8SV6917G",
+      "hg_nm": "주호영",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-2055",
+      "email": "7842055@naver.com",
+      "homepage": "https://blog.naver.com/7842055",
+      "office": "의원회관 704호"
+    },
+    "68P7228G": {
+      "mona_cd": "68P7228G",
+      "hg_nm": "진선미",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9591",
+      "email": "smjingogo@gmail.com",
+      "homepage": "http://blog.naver.com/smjingogo",
+      "office": "의원회관 1002호"
+    },
+    "3C23171A": {
+      "mona_cd": "3C23171A",
+      "hg_nm": "진성준",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5725",
+      "email": "hotjjoon@gmail.com",
+      "homepage": "https://blog.naver.com/theminjoohotjjoon",
+      "office": "의원회관 406호"
+    },
+    "QDU1100U": {
+      "mona_cd": "QDU1100U",
+      "hg_nm": "진종오",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9480~2",
+      "email": "jinjongoh.official@gmail.com",
+      "homepage": "https://www.youtube.com/@JinJongOh_official",
+      "office": "의원회관 633호"
+    },
+    "KNP22261": {
+      "mona_cd": "KNP22261",
+      "hg_nm": "차규근",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-4162",
+      "email": "ontoincha22@gmail.com",
+      "homepage": null,
+      "office": "의원회관 514호"
+    },
+    "RC885085": {
+      "mona_cd": "RC885085",
+      "hg_nm": "차지호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4364",
+      "email": "chajiho5301@gmail.com",
+      "homepage": "https://blog.naver.com/chajiho5301",
+      "office": "의원회관 802호"
+    },
+    "1S05899F": {
+      "mona_cd": "1S05899F",
+      "hg_nm": "채현일",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1307",
+      "email": "chhi.address@gmail.com",
+      "homepage": null,
+      "office": "의원회관 836호"
+    },
+    "A494529E": {
+      "mona_cd": "A494529E",
+      "hg_nm": "천준호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-0712",
+      "email": "jskshare2020@gmail.com",
+      "homepage": "https://blog.naver.com/junocheon",
+      "office": "의원회관 526호"
+    },
+    "YGB8604T": {
+      "mona_cd": "YGB8604T",
+      "hg_nm": "천하람",
+      "poly_nm": "개혁신당",
+      "tel": "02-784-5364",
+      "email": "team1000haram@gmail.com",
+      "homepage": null,
+      "office": "의원회관 533호"
+    },
+    "I5I2468R": {
+      "mona_cd": "I5I2468R",
+      "hg_nm": "최기상",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4990",
+      "email": "choiwakeup@gmail.com",
+      "homepage": "https://blog.naver.com/gisang2020",
+      "office": "의원회관 932호"
+    },
+    "YS38221N": {
+      "mona_cd": "YS38221N",
+      "hg_nm": "최민희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-4291",
+      "email": "choimh867@gmail.com",
+      "homepage": "https://www.facebook.com/minhee.official",
+      "office": "의원회관 527호"
+    },
+    "UOS16250": {
+      "mona_cd": "UOS16250",
+      "hg_nm": "최보윤",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4710",
+      "email": "law@bychoi.com",
+      "homepage": null,
+      "office": "의원회관 407호"
+    },
+    "WJG74792": {
+      "mona_cd": "WJG74792",
+      "hg_nm": "최수진",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-6931",
+      "email": "mp_sj322@naver.com",
+      "homepage": "https://blog.naver.com/mp_sj322",
+      "office": "의원회관 322호"
+    },
+    "UF53617M": {
+      "mona_cd": "UF53617M",
+      "hg_nm": "최은석",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-9071",
+      "email": "cesof@naver.com",
+      "homepage": null,
+      "office": "의원회관 328호"
+    },
+    "CC78321E": {
+      "mona_cd": "CC78321E",
+      "hg_nm": "최혁진",
+      "poly_nm": "무소속",
+      "tel": "027849241",
+      "email": "hjchoi3170@gmail.com",
+      "homepage": "https://www.youtube.com/@최혁진TV",
+      "office": "의원회관 317호"
+    },
+    "A0P4646G": {
+      "mona_cd": "A0P4646G",
+      "hg_nm": "최형두",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-1606",
+      "email": "hellohappo@naver.com",
+      "homepage": "https://blog.naver.com/choihd",
+      "office": "의원회관 426호"
+    },
+    "JQA21112": {
+      "mona_cd": "JQA21112",
+      "hg_nm": "한기호",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-3860",
+      "email": null,
+      "homepage": "https://blog.naver.com/nombo1",
+      "office": "의원회관 908호"
+    },
+    "5DC8083A": {
+      "mona_cd": "5DC8083A",
+      "hg_nm": "한동훈",
+      "poly_nm": "무소속",
+      "tel": "02-784-7431",
+      "email": "dh_bukgu@naver.com",
+      "homepage": null,
+      "office": "의원회관 1022호"
+    },
+    "8JG4358H": {
+      "mona_cd": "8JG4358H",
+      "hg_nm": "한민수",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5490",
+      "email": "hmsgb2024@gmail.com",
+      "homepage": null,
+      "office": "의원회관 312호"
+    },
+    "H5476989": {
+      "mona_cd": "H5476989",
+      "hg_nm": "한병도",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-5891",
+      "email": "1bddoit@gmail.com",
+      "homepage": "http://blog.naver.com/hbd7851",
+      "office": "의원회관 728호"
+    },
+    "XPP2564T": {
+      "mona_cd": "XPP2564T",
+      "hg_nm": "한정애",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-3051",
+      "email": "jeoung@gmail.com",
+      "homepage": "http://www.한정애.com",
+      "office": "의원회관 639호"
+    },
+    "BCQ55105": {
+      "mona_cd": "BCQ55105",
+      "hg_nm": "한준호",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9160",
+      "email": "juno.news2020@gmail.com",
+      "homepage": "https://www.facebook.com/hanjuno.news",
+      "office": "의원회관 920호"
+    },
+    "Q918403D": {
+      "mona_cd": "Q918403D",
+      "hg_nm": "한지아",
+      "poly_nm": "국민의힘",
+      "tel": "02-784-4750",
+      "email": "zeeahan635@gmail.com",
+      "homepage": null,
+      "office": "의원회관 635"
+    },
+    "T4I4862D": {
+      "mona_cd": "T4I4862D",
+      "hg_nm": "한창민",
+      "poly_nm": "사회민주당",
+      "tel": "02-784-8834",
+      "email": "saminhcm@gmail.com",
+      "homepage": "https://linktr.ee/hanchangmin",
+      "office": "의원회관 502호"
+    },
+    "HHB5652A": {
+      "mona_cd": "HHB5652A",
+      "hg_nm": "허성무",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2066",
+      "email": "huhsmsm@naver.com",
+      "homepage": "https://blog.naver.com/huhmooo2",
+      "office": "의원회관 430호"
+    },
+    "FU53642G": {
+      "mona_cd": "FU53642G",
+      "hg_nm": "허영",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-1840~2",
+      "email": "successhuh@gmail.com",
+      "homepage": "http://blog.naver.com/ramman",
+      "office": "의원회관 610호"
+    },
+    "VCP96419": {
+      "mona_cd": "VCP96419",
+      "hg_nm": "허종식",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8870",
+      "email": "jongsyy@naver.com",
+      "homepage": "https://blog.naver.com/jongsyy",
+      "office": "의원회관 413호"
+    },
+    "5MD4184K": {
+      "mona_cd": "5MD4184K",
+      "hg_nm": "홍기원",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2577",
+      "email": "flyhong21@naver.com",
+      "homepage": "https://blog.naver.com/flyhong21",
+      "office": "의원회관 525호"
+    },
+    "RJH6314D": {
+      "mona_cd": "RJH6314D",
+      "hg_nm": "황명선",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-9820~22",
+      "email": "hwangms0@naver.com",
+      "homepage": "https://blog.naver.com/hms111best",
+      "office": "의원회관 611호"
+    },
+    "0YT3774N": {
+      "mona_cd": "0YT3774N",
+      "hg_nm": "황운하",
+      "poly_nm": "조국혁신당",
+      "tel": "02-784-1935",
+      "email": "unhah0301@gmail.com",
+      "homepage": null,
+      "office": "의원회관 552호"
+    },
+    "T6A6557F": {
+      "mona_cd": "T6A6557F",
+      "hg_nm": "황정아",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-2566",
+      "email": "hwang_0410@naver.com",
+      "homepage": "https://blog.naver.com/k0heaven",
+      "office": "의원회관 717호"
+    },
+    "0VU8517U": {
+      "mona_cd": "0VU8517U",
+      "hg_nm": "황희",
+      "poly_nm": "더불어민주당",
+      "tel": "02-784-8551",
+      "email": "hwanghee6728@gmail.com",
+      "homepage": "http://blog.naver.com/hwanghee67",
+      "office": "의원회관 838호"
+    }
+  }
+}

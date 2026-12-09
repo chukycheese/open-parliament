@@ -1,0 +1,142 @@
+{
+  "source": {
+    "name": "국회입법예고 · 국회 위원회 포털",
+    "phone_url": "https://pal.assembly.go.kr/napal/lgsltpa/lgsltpaOngoing/list.do?menuNo=1100026",
+    "homepage_url": "https://committee.na.go.kr/cmmit/main/main.do"
+  },
+  "as_of": "2026-12-09",
+  "generated_at": "2026-12-09T13:16:00Z",
+  "aliases": {
+    "재정경제기획위원회": "기획재정위원회",
+    "기후에너지환경노동위원회": "환경노동위원회",
+    "성평등가족위원회": "여성가족위원회"
+  },
+  "committees": {
+    "과학기술정보방송통신위원회": {
+      "name": "과학기술정보방송통신위원회",
+      "phone": "02-6788-5233",
+      "phone_source_name": "과학기술정보방송통신위원회",
+      "homepage": "https://science.na.go.kr"
+    },
+    "교육위원회": {
+      "name": "교육위원회",
+      "phone": "02-6788-5191",
+      "phone_source_name": "교육위원회",
+      "homepage": "https://edu.na.go.kr"
+    },
+    "국방위원회": {
+      "name": "국방위원회",
+      "phone": "02-6788-5303",
+      "phone_source_name": "국방위원회",
+      "homepage": "https://defense.na.go.kr"
+    },
+    "국토교통위원회": {
+      "name": "국토교통위원회",
+      "phone": "02-6788-5587",
+      "phone_source_name": "국토교통위원회",
+      "homepage": "https://ltc.na.go.kr"
+    },
+    "국회운영위원회": {
+      "name": "국회운영위원회",
+      "phone": "02-6788-5019",
+      "phone_source_name": "국회운영위원회",
+      "homepage": "https://steering.na.go.kr"
+    },
+    "기획재정위원회": {
+      "name": "기획재정위원회",
+      "phone": "02-6788-5144",
+      "phone_source_name": "기획재정위원회",
+      "homepage": "https://finance.na.go.kr"
+    },
+    "기후에너지환경노동위원회": {
+      "name": "기후에너지환경노동위원회",
+      "phone": "02-6788-5544",
+      "phone_source_name": "환경노동위원회",
+      "homepage": "https://environment.na.go.kr"
+    },
+    "농림축산식품해양수산위원회": {
+      "name": "농림축산식품해양수산위원회",
+      "phone": "02-6788-5421",
+      "phone_source_name": "농림축산식품해양수산위원회",
+      "homepage": "https://agri.na.go.kr"
+    },
+    "문화체육관광위원회": {
+      "name": "문화체육관광위원회",
+      "phone": "02-6788-5381",
+      "phone_source_name": "문화체육관광위원회",
+      "homepage": "https://cst.na.go.kr"
+    },
+    "법제사법위원회": {
+      "name": "법제사법위원회",
+      "phone": "02-6788-5069",
+      "phone_source_name": "법제사법위원회",
+      "homepage": "https://legislation.na.go.kr"
+    },
+    "보건복지위원회": {
+      "name": "보건복지위원회",
+      "phone": "02-6788-5505",
+      "phone_source_name": "보건복지위원회",
+      "homepage": "https://health.na.go.kr"
+    },
+    "산업통상자원중소벤처기업위원회": {
+      "name": "산업통상자원중소벤처기업위원회",
+      "phone": "02-6788-5455",
+      "phone_source_name": "산업통상자원중소벤처기업위원회",
+      "homepage": "https://industry.na.go.kr"
+    },
+    "성평등가족위원회": {
+      "name": "성평등가족위원회",
+      "phone": "02-6788-5646",
+      "phone_source_name": "여성가족위원회",
+      "homepage": "https://women.na.go.kr"
+    },
+    "여성가족위원회": {
+      "name": "여성가족위원회",
+      "phone": "02-6788-5646",
+      "phone_source_name": "여성가족위원회",
+      "homepage": "https://women.na.go.kr"
+    },
+    "예산결산특별위원회": {
+      "name": "예산결산특별위원회",
+      "phone": null,
+      "phone_source_name": null,
+      "homepage": "https://budget.na.go.kr"
+    },
+    "외교통일위원회": {
+      "name": "외교통일위원회",
+      "phone": "02-6788-5272",
+      "phone_source_name": "외교통일위원회",
+      "homepage": "https://uft.na.go.kr"
+    },
+    "재정경제기획위원회": {
+      "name": "재정경제기획위원회",
+      "phone": "02-6788-5144",
+      "phone_source_name": "기획재정위원회",
+      "homepage": "https://finance.na.go.kr"
+    },
+    "정무위원회": {
+      "name": "정무위원회",
+      "phone": "02-6788-5116",
+      "phone_source_name": "정무위원회",
+      "homepage": "https://policy.na.go.kr"
+    },
+    "정보위원회": {
+      "name": "정보위원회",
+      "phone": "02-6788-5615",
+      "phone_source_name": "정보위원회",
+      "homepage": "https://intelligence.na.go.kr"
+    },
+    "행정안전위원회": {
+      "name": "행정안전위원회",
+      "phone": "02-6788-5347",
+      "phone_source_name": "행정안전위원회",
+      "homepage": "https://adminhom.na.go.kr"
+    },
+    "환경노동위원회": {
+      "name": "환경노동위원회",
+      "phone": "02-6788-5544",
+      "phone_source_name": "환경노동위원회",
+      "homepage": "https://environment.na.go.kr"
+    }
+  }
+}
