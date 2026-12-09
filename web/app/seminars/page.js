@@ -23,7 +23,7 @@ export default function SeminarsPage() {
     <>
       <SiteHeader />
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">국회 행사 — 세미나·토론회</h1>
         <p className="page-lead">
           의원실이 국회도서관에 등록한 세미나·토론회 일정입니다. 이번 주 일정을

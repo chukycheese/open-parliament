@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import BillArticle from "@/components/BillArticle";
 import { loadBillDetail } from "@/lib/billsClient";
+import { SITE_TITLE } from "@/lib/seo";
 
 export default function BillDetailClient() {
   const [state, setState] = useState({ status: "loading", bill: null, error: null });
@@ -25,7 +26,7 @@ export default function BillDetailClient() {
           setState({ status: "not-found", bill: null, error: null });
           return;
         }
-        document.title = `${bill.bill_name} · 국회 법안 브리프`;
+        document.title = `${bill.bill_name} · ${SITE_TITLE}`;
         setState({
           status: "ready",
           bill,

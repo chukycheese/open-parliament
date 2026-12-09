@@ -6,9 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STATIC_BILL_LIMIT, selectStaticBillIds } from "../lib/billPartition.mjs";
+import { SITE_URL } from "../lib/seo.mjs";
 import { STATIC_SITEMAP_ROUTES } from "../lib/seoRoutes.mjs";
 
-const SITE_URL = "https://open-parliament.inkstone.workers.dev";
 const MAX_SITEMAP_URLS = 50000;
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));

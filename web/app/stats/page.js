@@ -32,7 +32,7 @@ export default function StatsPage() {
       <>
         <SiteHeader />
         <main className="shell page">
-          <p className="eyebrow">의정 모니터링</p>
+          <p className="eyebrow">국회 장부</p>
           <h1 className="page-title">의정 통계</h1>
           <div className="empty">
             <p>
@@ -80,7 +80,7 @@ export default function StatsPage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">의정 통계</h1>
         <p className="page-lead">
           22대 국회에 발의된 법안이 어느 상임위에 몰려 있고, 어떤 처리 상태로

@@ -5,6 +5,7 @@ import { Moon, Search, Sun } from "lucide-react";
 import GlobalSearchModal from "./GlobalSearchModal";
 import useBookmarks from "./useBookmarks";
 import { bookmarkCount } from "@/lib/bookmarks";
+import { SITE_TITLE } from "@/lib/seo";
 import {
   THEME_STORAGE_KEY,
   applyThemeToDocument,
@@ -92,7 +93,7 @@ export default function SiteHeader() {
       <div className="shell">
         <a href="/" className="brand">
           <BrandMark />
-          <span className="brand-text">국회 법안 브리프</span>
+          <span className="brand-text">{SITE_TITLE}</span>
         </a>
         <nav className="site-nav" aria-label="주요 메뉴">
           <a href="/">법안</a>

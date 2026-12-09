@@ -15,7 +15,7 @@ export default function ComparePage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">의원 비교</h1>
         <p className="page-lead">
           두 의원을 골라 소속 정당·지역구·발의 건수·공동발의 겹침·본회의 표결

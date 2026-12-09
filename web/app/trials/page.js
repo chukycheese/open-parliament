@@ -52,7 +52,7 @@ export default function TrialsPage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">
           수사와 재판을
           <br />

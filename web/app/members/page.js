@@ -29,7 +29,7 @@ export default function MembersPage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">국회의원</h1>
         <p className="page-lead">
           22대 국회의원의 기본 정보와 본회의 표결 참여 기록을 확인하세요. 표결

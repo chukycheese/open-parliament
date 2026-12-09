@@ -9,6 +9,7 @@ import {
   getMeta,
 } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import BillExplorer from "./BillExplorer";
 
 export default function HomePage() {
@@ -22,15 +23,15 @@ export default function HomePage() {
       <SiteHeader />
 
       <main className="shell page">
-        <p className="eyebrow">의정 모니터링</p>
+        <p className="eyebrow">{SITE_TITLE}</p>
         <h1 className="page-title">
           새로 발의된 법안을
           <br />
           한눈에
         </h1>
         <p className="page-lead">
-          국회에 접수된 법안의 제안이유와 주요 내용을 AI가 정리합니다. 요약은 원문에
-          근거하며, 판단과 평가는 하지 않습니다.
+          {SITE_DESCRIPTION} 발의 법안의 제안이유와 주요 내용은 원문에 근거해 AI가
+          정리하며, 판단과 평가는 하지 않습니다.
         </p>
 
         <div className="meta-line">
