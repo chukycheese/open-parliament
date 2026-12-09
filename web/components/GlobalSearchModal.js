@@ -15,11 +15,16 @@ import { searchEntities } from "@/lib/globalSearch.mjs";
 import { buildBillsFilterHref } from "@/lib/urlFilters.mjs";
 
 const QUICK_SHORTCUTS = [
-  { href: "/petitions/", label: "국민동의청원" },
+  { href: "/members/", label: "의원 찾기" },
+  { href: "/bills/", label: "전체 법안" },
+  { href: "/votes/", label: "본회의 표결" },
   { href: "/budget/", label: "예산·결산" },
-  { href: "/seminars/", label: "세미나" },
-  { href: "/sessions/", label: "회기" },
+  { href: "/participate/", label: "참여 허브" },
+  { href: "/notices/", label: "진행 중 입법예고" },
+  { href: "/petitions/", label: "국민동의청원" },
   { href: "/stats/", label: "통계" },
+  { href: "/sessions/", label: "회기" },
+  { href: "/seminars/", label: "행사" },
   { href: "/trials/", label: "재판" },
 ];
 
