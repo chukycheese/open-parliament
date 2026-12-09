@@ -192,11 +192,24 @@ def init_vote_tables(db_path: str = DB_PATH):
             profile_url TEXT,
             status TEXT DEFAULT '재직',
             active_period TEXT,
+            tel_no TEXT,
+            e_mail TEXT,
+            homepage TEXT,
+            assem_addr TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     # 기존 DB 마이그레이션
-    for col in ("photo_url", "profile_url", "status", "active_period"):
+    for col in (
+        "photo_url",
+        "profile_url",
+        "status",
+        "active_period",
+        "tel_no",
+        "e_mail",
+        "homepage",
+        "assem_addr",
+    ):
         try:
             cur.execute(f"ALTER TABLE members ADD COLUMN {col} TEXT")
         except sqlite3.OperationalError:
@@ -399,13 +412,14 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH, status: 
         INSERT OR REPLACE INTO members (
             mona_cd, hg_nm, poly_nm, orig_nm, elect_gbn_nm,
             cmits, reele_gbn_nm, sex_gbn_nm, units, photo_url, profile_url,
-            status, active_period, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            status, active_period, tel_no, e_mail, homepage, assem_addr, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     """, [
         (m["mona_cd"], m.get("hg_nm"), m.get("poly_nm"), m.get("orig_nm"),
          m.get("elect_gbn_nm"), normalize_cmits(m.get("cmits")), m.get("reele_gbn_nm"),
          m.get("sex_gbn_nm"), m.get("units"), m.get("photo_url"), m.get("profile_url"),
-         m.get("status", status), m.get("active_period"))
+         m.get("status", status), m.get("active_period"),
+         m.get("tel_no"), m.get("e_mail"), m.get("homepage"), m.get("assem_addr"))
         for m in members
     ])
     conn.commit()

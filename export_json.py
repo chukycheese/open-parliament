@@ -306,11 +306,36 @@ def build_export_meta(
     }
 
 
+def _lead_proposer_by_bill():
+    """대표발의 의원(mona_cd, hg_nm) 매핑. bill_proposers가 없으면 빈 dict."""
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        return {}
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        lead = {}
+        for r in conn.execute(
+            "SELECT bill_id, mona_cd, hg_nm FROM bill_proposers "
+            "WHERE role = '대표발의' AND mona_cd IS NOT NULL AND mona_cd != ''"
+        ):
+            lead[r["bill_id"]] = {
+                "mona_cd": r["mona_cd"],
+                "hg_nm": _text(r["hg_nm"]),
+            }
+        conn.close()
+        return lead
+    except sqlite3.Error as exc:
+        print(f"대표발의자 매핑 건너뜀: {exc}")
+        return {}
+
+
 def export_bills():
     bills = get_all_bills_duck(os.path.join(BASE, "bills_dlt.duckdb"))
     valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
     registry = _load_registry_meta()
     proposer_parties = _proposer_party_by_bill()
+    lead_proposers = _lead_proposer_by_bill()
     result_filled = 0
     for b in valid:
         reg = registry.get(b["bill_id"]) or {}
@@ -320,6 +345,8 @@ def export_bills():
                 if field == "proc_result":
                     result_filled += 1
         b["proposer_party"] = proposer_parties.get(b["bill_id"])
+        if b["bill_id"] in lead_proposers:
+            b["lead_proposer"] = lead_proposers[b["bill_id"]]
         # 발의 주체는 항상 키를 둔다 — 화면·통계가 '미상'을 따로 셀 수 있게.
         b.setdefault("proposer_kind", None)
     # 위원회 심사 회의 기록 (CKCZ-69 타임라인) — DuckDB에서 읽기
@@ -1296,12 +1323,54 @@ def export_budget(db_path: str = None) -> int:
     return len(out_items)
 
 
+def export_member_contacts():
+    """bills.db members 테이블에 저장된 확인된 의원실 연락처를 내보낸다.
+
+    연락처 컬럼이 없거나 비어 있으면 기존 web/data/member-contacts.json을 유지한다.
+    """
+    db_path = os.path.join(BASE, "bills.db")
+    if not os.path.exists(db_path):
+        print("member-contacts 내보내기 건너뜀 (bills.db 없음) — 기존 파일 유지")
+        return
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(members)")}
+        needed = {"mona_cd", "hg_nm", "poly_nm", "tel_no", "e_mail", "homepage", "assem_addr"}
+        if not needed.issubset(cols):
+            print("member-contacts 내보내기 건너뜀 (연락처 컬럼 없음) — 기존 파일 유지")
+            conn.close()
+            return
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT mona_cd, hg_nm, poly_nm, tel_no, e_mail, homepage, assem_addr "
+                "FROM members WHERE tel_no IS NOT NULL OR e_mail IS NOT NULL "
+                "OR homepage IS NOT NULL OR assem_addr IS NOT NULL"
+            )
+        ]
+    except sqlite3.Error as exc:
+        print(f"member-contacts 내보내기 건너뜀 ({exc}) — 기존 파일 유지")
+        conn.close()
+        return
+    conn.close()
+    if not rows:
+        print("member-contacts 내보내기 건너뜀 (연락처 데이터 0건) — 기존 파일 유지")
+        return
+    from fetch_legislative_notices import build_member_contacts_payload
+
+    payload = build_member_contacts_payload(rows)
+    _dump(os.path.join(DATA_DIR, "member-contacts.json"), payload)
+    print(f"exported member-contacts — {payload['count']}명")
+
+
 def main() -> int:
     init_vote_tables()
     skipped = export_bills()
     export_bill_alternatives()
     attendance = export_attendance()
     export_members_and_votes(attendance)
+    export_member_contacts()
     export_sessions()
     export_member_proposals()
     export_seminars()

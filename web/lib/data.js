@@ -9,6 +9,7 @@ import {
   toIndexEntry,
 } from "./billPartition.mjs";
 import { buildFilterOptions } from "./billFilter.mjs";
+import { buildMemberProposalsReverseMap } from "./billOpinion.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
@@ -184,4 +185,34 @@ export function getBudgetData() {
 
 export function getMemberProfile(monaCd) {
   return getMemberProfiles()?.members?.[monaCd] ?? null;
+}
+
+/** 국회입법예고 목록 (fetch_legislative_notices.py 산출물, 이슈 #105). */
+export function getLegislativeNotices() {
+  return readJson("legislative-notices.json");
+}
+
+/** 소관 상임위원회 연락처·홈페이지 (fetch_legislative_notices.py 산출물, 이슈 #105). */
+export function getCommitteeContacts() {
+  return readJson("committee-contacts.json");
+}
+
+/** 확인된 현역 의원실 연락처 (fetch_legislative_notices.py / export_json.py 산출물, 이슈 #105). */
+export function getMemberContacts() {
+  return readJson("member-contacts.json");
+}
+
+let __proposalsReverseCache = null;
+
+/** 의원별 대표발의 bill_id 전체 맵 (export_json.py 산출물). */
+export function getMemberProposalsMap() {
+  return readJson("member-proposals.json");
+}
+
+/** 의원별 대표발의 bill_id -> mona_cd 역색인 (빌드 중 캐시). */
+export function getMemberProposalsReverseMap() {
+  if (CACHE_BILLS && __proposalsReverseCache) return __proposalsReverseCache;
+  const reverse = buildMemberProposalsReverseMap(getMemberProposalsMap());
+  if (CACHE_BILLS) __proposalsReverseCache = reverse;
+  return reverse;
 }
