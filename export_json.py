@@ -25,7 +25,7 @@ import sqlite3
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
@@ -247,6 +247,65 @@ def export_bill_alternatives() -> None:
     )
 
 
+def _load_backlog_counts(db_path: Optional[str] = None) -> Dict[str, Optional[int]]:
+    """bills.db의 bill_backlog에서 대기·격리·전체 건수를 읽는다."""
+    path = db_path or os.path.join(BASE, "bills.db")
+    empty = {
+        "pending_count": None,
+        "blocked_count": None,
+        "total_backlog_count": None,
+    }
+    if not os.path.exists(path):
+        return empty
+    conn = sqlite3.connect(path)
+    try:
+        has_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='bill_backlog'"
+        ).fetchone() is not None
+        if not has_table:
+            return empty
+        rows = conn.execute(
+            "SELECT status, COUNT(*) FROM bill_backlog GROUP BY status"
+        ).fetchall()
+        counts = {status: count for status, count in rows}
+        return {
+            "pending_count": counts.get("pending", 0),
+            "blocked_count": counts.get("blocked", 0),
+            "total_backlog_count": sum(counts.values()),
+        }
+    except sqlite3.Error as exc:
+        print(f"backlog 통계 조회 건너뜀: {exc}")
+        return empty
+    finally:
+        conn.close()
+
+
+def build_export_meta(
+    bills,
+    db_path: Optional[str] = None,
+    exported_at: Optional[str] = None,
+) -> Dict[str, Any]:
+    """export_json.py 산출물의 출처·최신 기준일·백로그 현황 메타데이터를 구성한다."""
+    latest_created_at = max(
+        (b["created_at"] for b in bills if b.get("created_at")),
+        default=None,
+    )
+    latest_propose_date = max(
+        (b["propose_date"] for b in bills if b.get("propose_date")),
+        default=None,
+    )
+    backlog = _load_backlog_counts(db_path=db_path)
+    return {
+        "is_repo_snapshot": False,
+        "exported_at": exported_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "latest_created_at": latest_created_at,
+        "latest_propose_date": latest_propose_date,
+        "pending_count": backlog["pending_count"],
+        "blocked_count": backlog["blocked_count"],
+        "total_backlog_count": backlog["total_backlog_count"],
+    }
+
+
 def export_bills():
     bills = get_all_bills_duck(os.path.join(BASE, "bills_dlt.duckdb"))
     valid = [b for b in bills if all(b.get(key) for key in REQUIRED)]
@@ -281,10 +340,18 @@ def export_bills():
             b["committee_meetings"] = meetings_by_bill[b["bill_id"]]
     alt_filled = _fill_alternative_results(valid, _alternative_originals())
     _dump(os.path.join(DATA_DIR, "bills.json"), valid)
+    export_meta = build_export_meta(valid)
+    _dump(os.path.join(DATA_DIR, "export-meta.json"), export_meta)
     print(
         f"exported {len(valid)} bills "
         f"(처리결과 보강 {result_filled}건, 대표발의자 정당 {len(proposer_parties)}건, "
         f"대안반영폐기 보강 {alt_filled}건)"
+    )
+    print(
+        f"exported export-meta.json "
+        f"(latest_created_at={export_meta['latest_created_at']}, "
+        f"latest_propose_date={export_meta['latest_propose_date']}, "
+        f"pending={export_meta['pending_count']}, blocked={export_meta['blocked_count']})"
     )
     return len(bills) - len(valid)
 

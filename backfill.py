@@ -27,6 +27,7 @@ import os
 import subprocess
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,6 +64,9 @@ FAILURE_THRESHOLD = 0.5
 # 이보다 적게 처리한 실행은 표본이 작아 실패율을 게이트로 쓰지 않는다 (이슈 #61:
 # 진단용 limit=1 실행에서 1건 실패 = 100% 로 잡혀 ci(alert) 이슈가 계속 열렸다)
 MIN_SAMPLE_FOR_GATE = 20
+# 이 시간(초) 미만으로 즉시 실패한 건은 원문 파싱/입력 오류 가능성이 높아 로그에 노출한다
+FAST_FAILURE_SECONDS = 2.0
+MAX_VISIBLE_FAILURE_LOGS = 50
 
 
 def log_run(payload: dict) -> None:
@@ -199,8 +203,14 @@ def estimate(sample: int, workers: int) -> int:
     for i, bill in enumerate(batch, 1):
         res = process_one(bill, client)
         results.append(res)
-        mark_backlog(bill["bill_id"], "summarized" if res["ok"] else "failed",
-                     None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500])
+        err_msg = None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500]
+        is_rl = False if res["ok"] else is_rate_limit_error(res.get("error") or "")
+        mark_backlog(
+            bill["bill_id"],
+            "summarized" if res["ok"] else "failed",
+            err_msg,
+            is_rate_limit=is_rl,
+        )
         status = "✅" if res["ok"] else "❌"
         print(f"  [{i}/{len(batch)}] {status} {bill['bill_name'][:32]:32} {res['seconds']:.1f}s"
               + ("" if res["ok"] else f" — {res['stage']}: {res['error'][:60]}"))
@@ -310,8 +320,10 @@ def run(
     print(f"백필 시작: 대상 {target:,}건 / pending {pending:,}건 / workers={workers}"
           f" / 시간 예산 {budget}\n")
 
-    processed = saved = failed = rate_limited = 0
+    processed = saved = failed = rate_limited = blocked = 0
     all_results: list = []
+    error_counts: Counter = Counter()
+    logged_failures = 0
     started = time.monotonic()
     consecutive_rate_limit = 0
     rate_limit_abort = int(os.getenv("NVIDIA_RATE_LIMIT_ABORT", "15"))
@@ -351,12 +363,18 @@ def run(
                     res = {"ok": False, "stage": "unknown", "error": str(exc),
                            "seconds": 0.0, "usage": []}
                 all_results.append(res)
+                rate_limit = False if res["ok"] else is_rate_limit_error(res.get("error") or "")
+                err_msg = None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500]
+                status_label = "summarized" if res["ok"] else "failed"
                 try:
-                    mark_backlog(
+                    marked = mark_backlog(
                         bill["bill_id"],
                         "summarized" if res["ok"] else "failed",
-                        None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500],
+                        err_msg,
+                        is_rate_limit=rate_limit,
                     )
+                    if isinstance(marked, str):
+                        status_label = marked
                 except Exception as exc:
                     print(f"  상태 기록 실패 ({bill['bill_id']}): {exc}")
                 processed += 1
@@ -366,11 +384,32 @@ def run(
                     consecutive_rate_limit = 0
                 else:
                     failed += 1
-                    if is_rate_limit_error(res.get("error") or ""):
+                    if status_label == "blocked":
+                        blocked += 1
+                    if err_msg:
+                        error_counts[err_msg[:120]] += 1
+                    if rate_limit:
                         rate_limited += 1
                         consecutive_rate_limit += 1
                     else:
                         consecutive_rate_limit = 0
+
+                    is_fast_failure = res.get("seconds", 0.0) < FAST_FAILURE_SECONDS
+                    if not rate_limit or is_fast_failure or status_label == "blocked":
+                        if logged_failures < MAX_VISIBLE_FAILURE_LOGS:
+                            print(
+                                f"  ❌ [{status_label}] {bill['bill_id']} "
+                                f"({bill.get('bill_no') or '-'}) "
+                                f"{(bill.get('bill_name') or '')[:30]} "
+                                f"({res.get('seconds', 0.0):.2f}s) — {err_msg[:200]}"
+                            )
+                            logged_failures += 1
+                        elif logged_failures == MAX_VISIBLE_FAILURE_LOGS:
+                            print(
+                                f"  ... 상세 실패 로그 {MAX_VISIBLE_FAILURE_LOGS}건 초과 "
+                                f"— 종료 요약에서 원인별 건수를 집계합니다."
+                            )
+                            logged_failures += 1
 
                 if consecutive_rate_limit >= rate_limit_abort:
                     aborted = True
@@ -407,11 +446,17 @@ def run(
     rate_per_sec = processed / elapsed if elapsed else 0.0
     limit_ratio = rate_limited / processed * 100 if processed else 0.0
     print("\n" + "─" * 60)
-    print(f"완료: 저장 {saved:,}건 / 실패 {failed}건 / 소요 {fmt_duration(elapsed)}"
+    print(f"완료: 저장 {saved:,}건 / 실패 {failed}건"
+          + (f" (격리 {blocked}건)" if blocked else "")
+          + f" / 소요 {fmt_duration(elapsed)}"
           f"{' / 시간 예산 도달' if timed_out else ''}")
     print(f"실효 처리량: {rate_per_sec:.2f}건/초 · 429 {rate_limited:,}건({limit_ratio:.0f}%)"
           + (f" · 체크포인트 {checkpoints_run}회" if checkpoints_run else ""))
     print(f"토큰: 입력 {usage['prompt_tokens']:,} / 출력 {usage['completion_tokens']:,}")
+    if error_counts:
+        print("주요 실패 사유:")
+        for reason, cnt in error_counts.most_common(5):
+            print(f"  - ({cnt}건) {reason}")
     print(f"현재 상태: {json.dumps(backlog_stats(), ensure_ascii=False)}")
     print("─" * 60)
 
@@ -435,6 +480,7 @@ def run(
         "target": target,
         "saved": saved,
         "failed": failed,
+        "blocked": blocked,
         "rate_limited": rate_limited,
         "permanent_failed": permanent_failed,
         "min_sample_for_gate": MIN_SAMPLE_FOR_GATE,
@@ -445,6 +491,7 @@ def run(
         "elapsed_seconds": round(elapsed, 1),
         "usage": usage,
         "workers": workers,
+        "top_errors": [{"error": k, "count": v} for k, v in error_counts.most_common(5)],
         "stats": backlog_stats(),
     })
     return code
@@ -459,7 +506,16 @@ def status() -> int:
     if failed:
         print("\n최근 실패 예시:")
         for row in failed:
-            print(f"  - {row['bill_no']} {row['bill_name'][:36]}: {row['error'][:80]}")
+            print(f"  - {row['bill_no']} {(row['bill_name'] or '')[:36]}: {(row['error'] or '')[:80]}")
+
+    blocked = get_backlog_batch("blocked", limit=5)
+    if blocked:
+        print("\n격리(blocked) 예시:")
+        for row in blocked:
+            print(
+                f"  - {row['bill_no']} {(row['bill_name'] or '')[:36]} "
+                f"(연속 실패 {row.get('non_429_failures', 0)}회): {(row['error'] or '')[:80]}"
+            )
     return 0
 
 
@@ -488,7 +544,8 @@ def main() -> int:
                        help="체크포인트 시 실행할 셸 명령")
 
     sub.add_parser("status", help="진행 상태")
-    sub.add_parser("retry-failed", help="실패 건을 pending으로 되돌림")
+    sub.add_parser("retry-failed", help="실패 건을 pending으로 되돌림 (blocked 제외)")
+    sub.add_parser("retry-blocked", help="격리(blocked) 건을 pending으로 되돌림")
 
     args = parser.parse_args()
 
@@ -509,7 +566,12 @@ def main() -> int:
     if args.command == "retry-failed":
         init_backlog_table()
         changed = reset_failed_backlog()
-        print(f"실패 {changed}건을 pending으로 되돌렸습니다.")
+        print(f"실패 {changed}건을 pending으로 되돌렸습니다 (blocked 제외).")
+        return 0
+    if args.command == "retry-blocked":
+        init_backlog_table()
+        changed = reset_failed_backlog(include_blocked=True)
+        print(f"실패·격리 {changed}건을 pending으로 되돌렸습니다.")
         return 0
     return 1
 

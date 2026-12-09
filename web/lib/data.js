@@ -37,14 +37,34 @@ export function getBill(id) {
   return getBillMap().get(id) ?? null;
 }
 
-export function getMeta(bills) {
-  const updated = bills.reduce(
+export function getExportMeta() {
+  return readJson("export-meta.json");
+}
+
+export function getMeta(bills, exportMetaOverride = undefined) {
+  const exportMeta =
+    exportMetaOverride === undefined ? getExportMeta() : exportMetaOverride;
+  const fallbackUpdated = bills.reduce(
     (latest, bill) => (bill.created_at > latest ? bill.created_at : latest),
     "",
   );
+  const fallbackProposeDate = bills.reduce(
+    (latest, bill) => ((bill.propose_date || "") > latest ? bill.propose_date : latest),
+    "",
+  );
+  const latestCreatedAt = exportMeta?.latest_created_at || fallbackUpdated || null;
+  const latestProposeDate = exportMeta?.latest_propose_date || fallbackProposeDate || null;
   return {
     count: bills.length,
-    updated: updated ? updated.slice(0, 10) : null,
+    updated: latestCreatedAt ? latestCreatedAt.slice(0, 10) : null,
+    latestCreatedAt,
+    latestProposeDate: latestProposeDate ? latestProposeDate.slice(0, 10) : null,
+    exportedAt: exportMeta?.exported_at || null,
+    isRepoSnapshot: exportMeta ? Boolean(exportMeta.is_repo_snapshot) : true,
+    pendingCount: typeof exportMeta?.pending_count === "number" ? exportMeta.pending_count : null,
+    blockedCount: typeof exportMeta?.blocked_count === "number" ? exportMeta.blocked_count : null,
+    totalBacklogCount:
+      typeof exportMeta?.total_backlog_count === "number" ? exportMeta.total_backlog_count : null,
   };
 }
 

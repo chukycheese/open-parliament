@@ -1,6 +1,7 @@
 """표결 명단 잔여 파일 정리(이슈 #39) 단위 테스트."""
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -162,6 +163,89 @@ class SatellitePartyNormalizationTest(unittest.TestCase):
         )
         self.assertEqual(parsed_minor["poly_nm"], "진보당")
         self.assertEqual(parsed_minor["orig_nm"], "비례대표")
+
+
+class ExportMetaTest(unittest.TestCase):
+    def test_build_export_meta_reads_dates_and_backlog_counts(self):
+        import db
+
+        bills = [
+            {
+                "bill_id": "B1",
+                "propose_date": "2026-12-01",
+                "created_at": "2026-12-02 10:00:00",
+            },
+            {
+                "bill_id": "B2",
+                "propose_date": "2026-12-04",
+                "created_at": "2026-12-08 15:03:02",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = os.path.join(tmp, "bills.db")
+            db.init_backlog_table(db_path)
+            db.upsert_backlog(
+                [
+                    {"bill_id": "P1", "bill_name": "대기1"},
+                    {"bill_id": "P2", "bill_name": "대기2"},
+                    {"bill_id": "BLK1", "bill_name": "격리1"},
+                    {"bill_id": "SUM1", "bill_name": "완료1"},
+                ],
+                db_path=db_path,
+            )
+            db.mark_backlog("SUM1", "summarized", db_path=db_path)
+            for _ in range(3):
+                db.mark_backlog("BLK1", "failed", "parse: 없음", db_path=db_path, is_rate_limit=False)
+
+            meta = export_json.build_export_meta(
+                bills,
+                db_path=db_path,
+                exported_at="2026-12-09T01:00:00Z",
+            )
+
+        self.assertEqual(
+            meta,
+            {
+                "is_repo_snapshot": False,
+                "exported_at": "2026-12-09T01:00:00Z",
+                "latest_created_at": "2026-12-08 15:03:02",
+                "latest_propose_date": "2026-12-04",
+                "pending_count": 2,
+                "blocked_count": 1,
+                "total_backlog_count": 4,
+            },
+        )
+
+    def test_build_export_meta_handles_missing_sqlite_db(self):
+        bills = [{"bill_id": "B1", "propose_date": "2026-12-04", "created_at": "2026-12-08 01:00:00"}]
+        meta = export_json.build_export_meta(
+            bills,
+            db_path="/nonexistent/bills.db",
+            exported_at="2026-12-09T00:00:00Z",
+        )
+        self.assertFalse(meta["is_repo_snapshot"])
+        self.assertEqual(meta["latest_propose_date"], "2026-12-04")
+        self.assertIsNone(meta["pending_count"])
+        self.assertIsNone(meta["blocked_count"])
+        self.assertIsNone(meta["total_backlog_count"])
+
+    def test_committed_repo_snapshot_export_meta_is_marked_snapshot(self):
+        meta_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "web",
+            "data",
+            "export-meta.json",
+        )
+        self.assertTrue(os.path.exists(meta_path))
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+        self.assertTrue(meta["is_repo_snapshot"])
+        self.assertIn("exported_at", meta)
+        self.assertIn("latest_created_at", meta)
+        self.assertIn("latest_propose_date", meta)
+        self.assertIn("pending_count", meta)
+        self.assertIn("blocked_count", meta)
+        self.assertIn("total_backlog_count", meta)
 
 
 if __name__ == "__main__":

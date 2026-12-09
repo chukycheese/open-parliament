@@ -458,9 +458,21 @@ def save_vote(bill: Dict[str, Any], member_votes: List[Dict[str, Any]], db_path:
 # ──────────────────────────────────────────────────────────────
 # 22대 전체 백필 큐 (CKCZ-77)
 # - bill_backlog : 수집한 전체 법안 메타데이터 + 요약 진행 상태
-#   pending → summarized | failed
+#   pending → summarized | failed | blocked
 # - analyzed_bills 는 요약 완료본만 보관한다(기존 스키마 유지).
 # ──────────────────────────────────────────────────────────────
+
+BLOCK_FAILURE_THRESHOLD = 3
+
+
+def _ensure_backlog_columns(cur: sqlite3.Cursor) -> None:
+    """기존 bills.db의 bill_backlog 테이블에 누락된 컬럼을 안전하게 추가한다."""
+    for col, col_def in (("non_429_failures", "INTEGER NOT NULL DEFAULT 0"),):
+        try:
+            cur.execute(f"ALTER TABLE bill_backlog ADD COLUMN {col} {col_def}")
+        except sqlite3.OperationalError:
+            pass
+
 
 def init_backlog_table(db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path, timeout=30)
@@ -476,10 +488,12 @@ def init_backlog_table(db_path: str = DB_PATH):
             detail_link TEXT,
             status TEXT NOT NULL DEFAULT 'pending',
             attempts INTEGER NOT NULL DEFAULT 0,
+            non_429_failures INTEGER NOT NULL DEFAULT 0,
             error TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    _ensure_backlog_columns(cur)
     cur.execute("CREATE INDEX IF NOT EXISTS idx_bill_backlog_status ON bill_backlog(status)")
     conn.commit()
     conn.close()
@@ -514,9 +528,11 @@ def sync_analyzed_backlog(db_path: str = DB_PATH) -> int:
     """이미 analyzed_bills에 있는 건은 backlog 상태를 summarized로 맞춘다."""
     conn = sqlite3.connect(db_path, timeout=30)
     cur = conn.cursor()
+    _ensure_backlog_columns(cur)
     cur.execute("""
         UPDATE bill_backlog
-        SET status = 'summarized', error = NULL, updated_at = CURRENT_TIMESTAMP
+        SET status = 'summarized', non_429_failures = 0, error = NULL,
+            updated_at = CURRENT_TIMESTAMP
         WHERE status != 'summarized'
           AND bill_id IN (SELECT bill_id FROM analyzed_bills)
     """)
@@ -542,39 +558,107 @@ def get_backlog_batch(status: str = "pending", limit: int = 100,
     conn = sqlite3.connect(db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
-    cur.execute("""
-        SELECT * FROM bill_backlog
-        WHERE status = ?
-        ORDER BY propose_date DESC, bill_no DESC
-        LIMIT ?
-    """, (status, limit))
+    if status == "pending":
+        try:
+            cur.execute("""
+                SELECT * FROM bill_backlog
+                WHERE status = ?
+                ORDER BY COALESCE(non_429_failures, 0) ASC, propose_date DESC, bill_no DESC
+                LIMIT ?
+            """, (status, limit))
+        except sqlite3.OperationalError:
+            cur.execute("""
+                SELECT * FROM bill_backlog
+                WHERE status = ?
+                ORDER BY propose_date DESC, bill_no DESC
+                LIMIT ?
+            """, (status, limit))
+    else:
+        cur.execute("""
+            SELECT * FROM bill_backlog
+            WHERE status = ?
+            ORDER BY propose_date DESC, bill_no DESC
+            LIMIT ?
+        """, (status, limit))
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
     return rows
 
 
-def mark_backlog(bill_id: str, status: str, error: Optional[str] = None,
-                 db_path: str = DB_PATH):
+def mark_backlog(
+    bill_id: str,
+    status: str,
+    error: Optional[str] = None,
+    db_path: str = DB_PATH,
+    is_rate_limit: bool = False,
+    block_threshold: int = BLOCK_FAILURE_THRESHOLD,
+) -> str:
+    """백로그 항목의 진행 상태를 기록하고 최종 status를 반환한다."""
     conn = sqlite3.connect(db_path, timeout=30)
     cur = conn.cursor()
-    cur.execute("""
-        UPDATE bill_backlog
-        SET status = ?, attempts = attempts + 1, error = ?,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE bill_id = ?
-    """, (status, error, bill_id))
+    _ensure_backlog_columns(cur)
+
+    if status == "summarized":
+        next_status = "summarized"
+        cur.execute("""
+            UPDATE bill_backlog
+            SET status = 'summarized', attempts = attempts + 1,
+                non_429_failures = 0, error = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE bill_id = ?
+        """, (bill_id,))
+    elif status == "failed":
+        if is_rate_limit:
+            next_status = "failed"
+            cur.execute("""
+                UPDATE bill_backlog
+                SET status = 'failed', attempts = attempts + 1,
+                    error = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE bill_id = ?
+            """, (error, bill_id))
+        else:
+            row = cur.execute(
+                "SELECT COALESCE(non_429_failures, 0) FROM bill_backlog WHERE bill_id = ?",
+                (bill_id,),
+            ).fetchone()
+            failures = (row[0] if row else 0) + 1
+            next_status = "blocked" if failures >= block_threshold else "failed"
+            cur.execute("""
+                UPDATE bill_backlog
+                SET status = ?, attempts = attempts + 1,
+                    non_429_failures = ?, error = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE bill_id = ?
+            """, (next_status, failures, error, bill_id))
+    else:
+        next_status = status
+        cur.execute("""
+            UPDATE bill_backlog
+            SET status = ?, attempts = attempts + 1, error = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE bill_id = ?
+        """, (status, error, bill_id))
+
     conn.commit()
     conn.close()
+    return next_status
 
 
-def reset_failed_backlog(db_path: str = DB_PATH) -> int:
+def reset_failed_backlog(db_path: str = DB_PATH, include_blocked: bool = False) -> int:
     conn = sqlite3.connect(db_path, timeout=30)
     cur = conn.cursor()
-    cur.execute("""
-        UPDATE bill_backlog
-        SET status = 'pending', error = NULL, updated_at = CURRENT_TIMESTAMP
-        WHERE status = 'failed'
-    """)
+    _ensure_backlog_columns(cur)
+    if include_blocked:
+        cur.execute("""
+            UPDATE bill_backlog
+            SET status = 'pending', non_429_failures = 0, error = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE status IN ('failed', 'blocked')
+        """)
+    else:
+        cur.execute("""
+            UPDATE bill_backlog
+            SET status = 'pending', error = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE status = 'failed'
+        """)
     changed = cur.rowcount
     conn.commit()
     conn.close()

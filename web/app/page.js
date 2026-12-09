@@ -43,10 +43,15 @@ export default function HomePage() {
               최근 갱신 <strong>{formatDate(meta.updated)}</strong>
             </span>
           ) : null}
+          {meta.latestProposeDate ? (
+            <span>
+              최신 발의일 <strong>{formatDate(meta.latestProposeDate)}</strong>
+            </span>
+          ) : null}
           <span>출처 국회 의안정보시스템</span>
         </div>
 
-        <StaleDataBanner updated={meta.updated} />
+        <StaleDataBanner meta={meta} />
 
         <MyDistrictEntry />
 

@@ -36,11 +36,15 @@ def sync():
             detail_link TEXT,
             status TEXT NOT NULL DEFAULT 'pending',
             attempts INTEGER NOT NULL DEFAULT 0,
+            non_429_failures INTEGER NOT NULL DEFAULT 0,
             error TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    # add columns if missing (proc_result etc. not in backlog schema, skip)
+    try:
+        cur.execute("ALTER TABLE bill_backlog ADD COLUMN non_429_failures INTEGER NOT NULL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     upserted = 0
     for r in rows:
         bill_id, bill_no, bill_name, proposer, propose_date, committee, detail_link = r[:7]
