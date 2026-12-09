@@ -84,6 +84,27 @@ jobs:
           echo "::warning::R2 DB를 사용할 수 없어 저장소에 커밋된 web/data/*.json으로 빌드합니다."
           echo "- Data source: repository fallback (web/data/*.json)" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fetch legislative notices and contacts
+        continue-on-error: true
+        env:
+          ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
+        run: |
+          if [ -n "${ASSEMBLY_API_KEY:-}" ]; then
+            uv run python fetch_legislative_notices.py
+            echo "- Legislative notices & contacts: refreshed" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::ASSEMBLY_API_KEY가 없어 입법예고·연락처 스냅샷을 유지합니다."
+            echo "- Legislative notices & contacts: skipped (no ASSEMBLY_API_KEY)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fetch latest petitions
+        continue-on-error: true
+        env:
+          ASSEMBLY_API_KEY: ${{ secrets.ASSEMBLY_API_KEY }}
+        run: |
+          uv run python fetch_petitions.py
+          echo "- Petitions: refreshed" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build web
         run: cd web && npm run build
 
