@@ -24,6 +24,14 @@ def normalize_party(party: Optional[str]) -> Optional[str]:
     return SATELLITE_PARTY_MAP.get(cleaned, cleaned)
 
 
+def normalize_cmits(cmits: Optional[str]) -> Optional[str]:
+    """소속 위원회 문자열을 정규화한다. 빈 값·공백은 None으로 둔다(추정·기본값 금지)."""
+    if cmits is None:
+        return None
+    cleaned = ", ".join(part.strip() for part in str(cmits).split(",") if part.strip())
+    return cleaned or None
+
+
 def get_latest_vote_parties(db_path: str = DB_PATH) -> Dict[str, str]:
     """member_votes에서 의원별 가장 최근 본회의 표결 소속 정당을 조회한다."""
     conn = sqlite3.connect(db_path)
@@ -379,7 +387,7 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH, status: 
         prev = cur.fetchone()
         if prev:
             for field, old in zip(tracked, prev):
-                new = m.get(field)
+                new = normalize_cmits(m.get(field)) if field == "cmits" else m.get(field)
                 if new is not None and old != new:
                     changes.append((m["mona_cd"], field, old, new))
     if changes:
@@ -395,7 +403,7 @@ def save_members(members: List[Dict[str, Any]], db_path: str = DB_PATH, status: 
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     """, [
         (m["mona_cd"], m.get("hg_nm"), m.get("poly_nm"), m.get("orig_nm"),
-         m.get("elect_gbn_nm"), m.get("cmits"), m.get("reele_gbn_nm"),
+         m.get("elect_gbn_nm"), normalize_cmits(m.get("cmits")), m.get("reele_gbn_nm"),
          m.get("sex_gbn_nm"), m.get("units"), m.get("photo_url"), m.get("profile_url"),
          m.get("status", status), m.get("active_period"))
         for m in members

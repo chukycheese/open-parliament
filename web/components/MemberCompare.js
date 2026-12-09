@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation";
 import { partyColor } from "@/lib/parties";
 import { formatDate } from "@/lib/format";
+import { cleanDistrictText } from "@/lib/memberDisplay.mjs";
 
 const CAST = new Set(["찬성", "반대", "기권"]);
 const DIVERGENCE_LIMIT = 12;
@@ -558,7 +559,7 @@ function MemberCard({ member }) {
           >
             {member.party}
           </span>
-          <span className="badge">{member.district || "지역구 정보 없음"}</span>
+          <span className="badge">{cleanDistrictText(member.district) ?? "지역구 정보 없음"}</span>
           {member.status === "이탈" ? (
             <span className="badge badge-muted">이탈</span>
           ) : null}

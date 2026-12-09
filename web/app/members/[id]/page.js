@@ -28,6 +28,7 @@ import {
   enrichMemberProposal,
   selectKeyProposals,
 } from "@/lib/memberBills.mjs";
+import { cleanCommitteeText, cleanDistrictText } from "@/lib/memberDisplay.mjs";
 import { partyColor } from "@/lib/parties";
 import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
@@ -52,7 +53,8 @@ export async function generateMetadata({ params }) {
   const { id } = await params;
   const data = getMember(id);
   if (!data) return { title: "의원 정보 없음" };
-  const description = [data.member.poly_nm, data.member.orig_nm, "표결 참여 현황"]
+  const origLabel = cleanDistrictText(data.member.orig_nm);
+  const description = [data.member.poly_nm, origLabel, "표결 참여 현황"]
     .filter(Boolean)
     .join(" · ");
   return {
@@ -159,6 +161,8 @@ export default async function MemberPage({ params }) {
   const partyLine = member.party_line ?? null;
   const participation = participationOf(member);
   const thinSample = !participation || participation.total < MIN_MEMBER_SAMPLE;
+  const districtText = cleanDistrictText(member.orig_nm);
+  const committeeText = cleanCommitteeText(member.cmits);
 
   return (
     <>
@@ -192,7 +196,7 @@ export default async function MemberPage({ params }) {
                 >
                   {member.poly_nm}
                 </span>
-                <span className="badge">{member.orig_nm || "선거구 정보 없음"}</span>
+                <span className="badge">{districtText ?? "선거구 정보 없음"}</span>
                 {member.reele_gbn_nm ? (
                   <span className="badge">{member.reele_gbn_nm}</span>
                 ) : null}
@@ -246,9 +250,11 @@ export default async function MemberPage({ params }) {
 
             <section className="section" id="committee">
               <h2>소속 위원회</h2>
-              <p>{member.cmits || "정보 없음"}</p>
+              <p>{committeeText ?? "정보 없음"}</p>
               <p className="subtle">
-                위원회·정당 정보는 수집 시점 기준이며, 임기 중 변동될 수 있습니다.
+                {member.status === "이탈" && !committeeText
+                  ? "임기 중 이탈한 의원은 국회 공개 명단에 소속 위원회 기록이 남아 있지 않습니다."
+                  : "위원회·정당 정보는 수집 시점 기준이며, 임기 중 변동될 수 있습니다."}
               </p>
             </section>
 
