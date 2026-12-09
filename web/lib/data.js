@@ -9,7 +9,8 @@ import {
   toIndexEntry,
 } from "./billPartition.mjs";
 import { buildFilterOptions } from "./billFilter.mjs";
-import { buildMemberProposalsReverseMap } from "./billOpinion.mjs";
+import { buildMemberProposalsReverseMap, getTodayKst } from "./billOpinion.mjs";
+import { buildOngoingNoticeItems } from "./notices.mjs";
 import { findPetitionsForBill, todayKstIso } from "./petitions.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
@@ -238,4 +239,16 @@ export function getPetitionsForBill(billId) {
   const petitions = Array.isArray(data?.petitions) ? data.petitions : [];
   const today = data?.as_of_date || todayKstIso();
   return findPetitionsForBill(petitions, billId, today);
+}
+
+/** 진행 중인 입법예고 슬라이스만 법안 메타데이터와 결합해 반환한다 (이슈 #116). */
+export function getOngoingNoticeItems(todayOverride = null) {
+  const noticesPayload = getLegislativeNotices();
+  if (!noticesPayload) return [];
+  const bills = getAllBills();
+  const staticIds = getStaticBillIds();
+  return buildOngoingNoticeItems(noticesPayload, bills, {
+    staticIds,
+    today: todayOverride || noticesPayload.as_of || getTodayKst(),
+  });
 }

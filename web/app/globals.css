@@ -6519,3 +6519,263 @@ a.member-bill-title:hover {
     margin-left: 0;
   }
 }
+
+/* ── 의견·청원 통합 허브 & 진행 중 입법예고 (이슈 #116) ── */
+.participate-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+
+.participate-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.participate-tab:hover,
+.participate-tab:focus-visible {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.participate-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.participate-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.participate-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.participate-summary-card:hover,
+.participate-summary-card:focus-visible {
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-md);
+}
+
+.participate-summary-num {
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.participate-section {
+  margin-top: 28px;
+}
+
+.participate-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.participate-section-head h2 {
+  margin-bottom: 4px;
+}
+
+.participate-more-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.participate-more-link:hover,
+.participate-more-link:focus-visible {
+  text-decoration: underline;
+}
+
+.notices-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 8px;
+}
+
+.notice-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.notice-search-row .search-input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.notice-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.notice-section {
+  margin-top: 24px;
+}
+
+.notice-section-head {
+  margin-bottom: 14px;
+}
+
+.notice-section-head h2 {
+  margin-bottom: 4px;
+}
+
+.notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.notice-card {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.notice-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notice-badge-urgent {
+  background: var(--tone-probe-soft);
+  color: var(--tone-probe);
+  border-color: var(--tone-probe-border);
+  font-weight: 600;
+}
+
+.notice-billno-badge {
+  color: var(--text-muted);
+}
+
+.notice-card-title {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.notice-card-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.notice-card-title a:hover,
+.notice-card-title a:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.notice-card-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.notice-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.notice-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13.5px;
+}
+
+.notice-detail-link {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.notice-detail-link:hover,
+.notice-detail-link:focus-visible {
+  text-decoration: underline;
+}
+
+.notice-ext-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  margin-left: auto;
+}
+
+.notice-ext-link:hover,
+.notice-ext-link:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .notice-card {
+    padding: 14px;
+  }
+
+  .notice-select-wrap {
+    width: 100%;
+  }
+
+  .notice-select-wrap .petition-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .notice-ext-link {
+    margin-left: 0;
+  }
+}
