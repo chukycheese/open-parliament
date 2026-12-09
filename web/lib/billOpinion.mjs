@@ -421,3 +421,38 @@ export function buildOpinionDraft({
     fullText: `제목: ${subject}\n\n${body}`,
   };
 }
+
+/**
+ * `legislative-notices.json`에서 진행 중인 예고만 추려 경량 JSON을 만든다.
+ * 종료된 과거 예고(수만 건)를 빼서 클라이언트 부담을 최소화한다.
+ */
+export function buildOngoingNoticesIndex(noticesPayload) {
+  const asOf =
+    typeof noticesPayload?.as_of === "string" && noticesPayload.as_of.trim()
+      ? noticesPayload.as_of.trim()
+      : null;
+  const rawById = noticesPayload?.by_bill_id ?? {};
+  const byBillId = {};
+
+  for (const [billId, entry] of Object.entries(rawById)) {
+    if (!billId || !entry || entry.status !== "ongoing") continue;
+    const endDate =
+      typeof entry.end_date === "string" && entry.end_date.trim()
+        ? entry.end_date.trim()
+        : null;
+    if (asOf && endDate && endDate < asOf) continue;
+    byBillId[billId] = {
+      bill_no: entry.bill_no ?? null,
+      start_date:
+        typeof entry.start_date === "string" && entry.start_date.trim()
+          ? entry.start_date.trim()
+          : null,
+      end_date: endDate,
+    };
+  }
+
+  return {
+    as_of: asOf,
+    by_bill_id: byBillId,
+  };
+}

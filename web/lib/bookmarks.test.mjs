@@ -118,4 +118,18 @@ test("readBookmarks: v1 키에 저장된 법안 스냅샷을 읽는다", () => {
   assert.equal(window.localStorage.getItem(BOOKMARK_KEY) !== null, true);
   assert.equal(stored.bills[0].bill_id, "B1");
   assert.equal(stored.bills[0].one_line_summary, "AI 안전성 강화");
+  assert.equal(stored.bills[0].saved_proc_result, "");
+  assert.equal(stored.bills[0].saved_notice_state, "");
+  assert.equal(stored.bills[0].saved_has_alt, false);
+});
+
+test("toBookmarkEntry: noticeState 와 hasAlt 옵션을 스냅샷에 저장한다", () => {
+  const entry = toBookmarkEntry(
+    { bill_id: "B2", bill_name: "테스트법", proc_result: "" },
+    { staticDetail: true, noticeState: "ongoing", hasAlt: false },
+  );
+  assert.equal(entry.s, 1);
+  assert.equal(entry.saved_proc_result, "");
+  assert.equal(entry.saved_notice_state, "ongoing");
+  assert.equal(entry.saved_has_alt, false);
 });

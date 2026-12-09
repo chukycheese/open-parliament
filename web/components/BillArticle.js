@@ -1,8 +1,10 @@
 import TagBookmarkList from "@/components/TagBookmarkList";
 import BillBookmarkButton from "@/components/BillBookmarkButton";
 import BillOpinionBlock from "@/components/BillOpinionBlock";
+import CitationCopyButton from "@/components/CitationCopyButton";
 import { formatDate } from "@/lib/format";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
+import { formatBillCitation } from "@/lib/citation.mjs";
 
 function buildTimeline(bill) {
   // 발의 → 위원회 심사 → 본회의 진행 경과 (국회 API 원기록 기준, CKCZ-69)
@@ -45,6 +47,7 @@ export default function BillArticle({
   const timeline = buildTimeline(bill);
   const reflectedIn = alternative?.reflectedIn ?? null;
   const reflectedBills = alternative?.reflected ?? [];
+  const citationText = formatBillCitation(bill, { staticDetail });
 
   return (
     <>
@@ -76,9 +79,15 @@ export default function BillArticle({
             ) : null}
           </div>
           <div className="article-bookmark-row">
-            <BillBookmarkButton bill={bill} staticDetail={staticDetail} />
+            <BillBookmarkButton
+              bill={bill}
+              staticDetail={staticDetail}
+              noticeState={opinion?.notice?.state ?? ""}
+              hasAlt={Boolean(reflectedIn)}
+            />
+            <CitationCopyButton text={citationText} />
             <a href="/bookmarks/" className="subtle">
-              저장한 법안 모아 보기 →
+              내 장부에서 모아 보기 →
             </a>
           </div>
         </header>
