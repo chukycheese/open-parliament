@@ -92,6 +92,17 @@ function main() {
     }
   }
 
+  const rawPetitions = readJson(path.join(DATA_DIR, "petitions.json"), null);
+  const petitions = Array.isArray(rawPetitions?.petitions) ? rawPetitions.petitions : [];
+  for (const pet of petitions) {
+    if (pet?.petit_id) {
+      addUrl(
+        `/petitions/${encodeURIComponent(pet.petit_id)}/`,
+        pet.result_date || pet.ended_date || pet.agree_begin_date || null,
+      );
+    }
+  }
+
   const xmlRows = entries
     .map(({ loc, lastmod }) => {
       const modTag = lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : "";

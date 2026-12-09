@@ -8,11 +8,13 @@ import {
   loadBillsIndexLite,
   loadBudgetIndex,
   loadMembersIndex,
+  loadPetitionsIndex,
   loadVotesIndex,
 } from "@/lib/billsClient";
 import { searchEntities } from "@/lib/globalSearch.mjs";
 
 const QUICK_SHORTCUTS = [
+  { href: "/petitions/", label: "국민동의청원" },
   { href: "/budget/", label: "예산·결산" },
   { href: "/seminars/", label: "세미나" },
   { href: "/sessions/", label: "회기" },
@@ -27,6 +29,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     members: null,
     votes: null,
     budgets: null,
+    petitions: null,
   });
   const [billsLoading, setBillsLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -38,6 +41,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     members: false,
     votes: false,
     budgets: false,
+    petitions: false,
   });
 
   useEffect(() => {
@@ -94,6 +98,17 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         setData((prev) => ({
           ...prev,
           budgets: Array.isArray(budgets) ? budgets : [],
+        }));
+      });
+    }
+
+    if (data.petitions === null && !startedRef.current.petitions) {
+      startedRef.current.petitions = true;
+      loadPetitionsIndex().then((petitions) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
+          petitions: Array.isArray(petitions) ? petitions : [],
         }));
       });
     }
@@ -184,8 +199,32 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           .join(" · "),
       });
     }
+    const needle = query.trim().toLowerCase();
+    if (needle && Array.isArray(data.petitions)) {
+      let count = 0;
+      for (const p of data.petitions) {
+        const hay = `${p?.title ?? ""} ${p?.committee ?? ""} ${p?.realm ?? ""} ${p?.result_label ?? ""}`.toLowerCase();
+        if (hay.includes(needle)) {
+          items.push({
+            key: `petition-${p.petit_id}`,
+            group: "청원",
+            href: `/petitions/${encodeURIComponent(p.petit_id)}/`,
+            title: p.title,
+            meta: [
+              p.stage,
+              p.is_ongoing ? `동의 ${(p.agree_count ?? 0).toLocaleString("ko-KR")}명` : "기간 종료",
+              p.committee,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          });
+          count += 1;
+          if (count >= 5) break;
+        }
+      }
+    }
     return items;
-  }, [grouped]);
+  }, [grouped, query, data.petitions]);
 
   useEffect(() => {
     setActiveIdx(0);

@@ -4830,7 +4830,8 @@ html[data-theme="dark"] {
 
   .site-nav {
     font-size: 12.5px;
-    gap: 2px;
+    gap: 4px 8px;
+    flex-wrap: wrap;
   }
 }
 
@@ -6149,5 +6150,372 @@ a.member-bill-title:hover {
   .opinion-cta,
   .opinion-draft-toggle {
     width: 100%;
+  }
+}
+
+/* ── 국민동의청원 (이슈 #104) ─────────────────────────── */
+.petitions-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0 8px;
+}
+
+.petition-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.petition-search-row .search-input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.petition-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.petition-select {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.petition-section {
+  margin-top: 28px;
+}
+
+.petition-section-head {
+  margin-bottom: 14px;
+}
+
+.petition-section-head h2 {
+  margin-bottom: 4px;
+}
+
+.petition-list,
+.related-petitions-list,
+.petition-linked-bills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.petition-card,
+.petition-linked-bill-card {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.petition-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.petition-badge-ongoing {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
+  font-weight: 600;
+}
+
+.petition-badge-ended {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.petition-realm-badge {
+  color: var(--text-muted);
+}
+
+.petition-result-badge.tone-adopted {
+  background: var(--status-passed-soft);
+  color: var(--status-passed);
+  border-color: var(--status-passed-border);
+}
+
+.petition-result-badge.tone-alternative {
+  background: var(--status-alternative-soft);
+  color: var(--status-alternative);
+  border-color: var(--status-alternative-border);
+}
+
+.petition-result-badge.tone-closed {
+  background: var(--status-rejected-soft);
+  color: var(--status-rejected);
+  border-color: var(--status-rejected-border);
+}
+
+.petition-result-badge.tone-review,
+.petition-result-badge.tone-ongoing {
+  background: var(--tone-probe-soft);
+  color: var(--tone-probe);
+  border-color: var(--tone-probe-border);
+}
+
+.petition-result-badge.tone-pending {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.petition-card-title {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.petition-card-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.petition-card-title a:hover,
+.petition-card-title a:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.petition-card-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.petition-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.petition-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.petition-progress-track-lg {
+  height: 12px;
+  margin-bottom: 12px;
+}
+
+.petition-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+.petition-progress-meta,
+.petition-ended-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.petition-ended-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.petition-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13.5px;
+}
+
+.petition-detail-link {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.petition-detail-link:hover {
+  text-decoration: underline;
+}
+
+.petition-ext-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  margin-left: auto;
+}
+
+.petition-ext-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.petition-linked-pill {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--status-alternative-soft);
+  color: var(--status-alternative);
+  border: 1px solid var(--status-alternative-border);
+}
+
+.petition-evidence {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.petition-evidence-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.petition-evidence-text {
+  color: var(--text);
+}
+
+.petition-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.petition-stat-num {
+  margin: 4px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.petition-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.petition-auth-note {
+  margin-top: 8px;
+}
+
+.petition-excerpt-box {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.petition-meta-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.petition-meta-list div {
+  min-width: 0;
+}
+
+.petition-meta-list dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-faint);
+  margin-bottom: 2px;
+}
+
+.petition-meta-list dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.petition-linked-bill-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.petition-linked-bill-title a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.petition-linked-bill-title a:hover {
+  text-decoration: underline;
+}
+
+.related-petitions-block {
+  margin-top: 28px;
+}
+
+.related-petitions-head {
+  margin-bottom: 12px;
+}
+
+.related-petitions-head h2 {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 480px) {
+  .petition-card,
+  .petition-linked-bill-card {
+    padding: 14px;
+  }
+
+  .petition-ext-link {
+    margin-left: 0;
   }
 }
