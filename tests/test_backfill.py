@@ -396,7 +396,7 @@ class BackfillRunControlTest(unittest.TestCase):
             mock.patch("backfill.init_backlog_table"),
             mock.patch("backfill.sync_analyzed_backlog"),
             mock.patch("backfill.get_nim_client", return_value=object()),
-            mock.patch("backfill.backlog_stats", return_value={"pending": 0, "blocked": 1}),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 1, "blocked": 1}),
             mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
             mock.patch(
                 "backfill.process_one",
