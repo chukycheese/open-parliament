@@ -1,4 +1,5 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import StaleDataBanner from "@/components/StaleDataBanner";
 import {
@@ -8,15 +9,18 @@ import {
   getMeta,
 } from "@/lib/data";
 import { formatDate } from "@/lib/format";
-import { SITE_DESCRIPTION, SITE_TITLE, pageMetadata } from "@/lib/seo";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import BillExplorer from "../BillExplorer";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/bills/",
   title: "전체 법안",
   description:
     "22대 국회에 발의된 전체 법안을 검색어·상임위·처리결과·정당·발의 주체별로 탐색하고 CSV로 내려받을 수 있습니다.",
 });
+
+export const metadata = seo.metadata;
 
 export default function BillsPage() {
   const bills = getAllBills();
@@ -27,6 +31,7 @@ export default function BillsPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">{SITE_TITLE}</p>

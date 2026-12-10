@@ -1,3 +1,4 @@
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import CitationCopyButton from "@/components/CitationCopyButton";
@@ -19,6 +20,11 @@ import {
   todayKstIso,
 } from "@/lib/petitions.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  jsonLdGraph,
+  petitionJsonLd,
+} from "@/lib/structuredData.mjs";
 
 export const dynamicParams = false;
 
@@ -43,6 +49,7 @@ export async function generateMetadata({ params }) {
   return {
     title: raw.title,
     description,
+    alternates: { canonical: `/petitions/${encodeURIComponent(id)}/` },
     openGraph: {
       title: raw.title,
       description,
@@ -95,8 +102,20 @@ export default async function PetitionDetailPage({ params }) {
     ? petition.linked_bills
     : [];
 
+  const path = `/petitions/${encodeURIComponent(id)}/`;
+
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          petitionJsonLd(petition, path),
+          breadcrumbJsonLd([
+            { name: "국회 장부", path: "/" },
+            { name: "국민동의청원", path: "/petitions/" },
+            { name: petition.title },
+          ]),
+        ])}
+      />
       <SiteHeader />
 
       <main className="shell page">

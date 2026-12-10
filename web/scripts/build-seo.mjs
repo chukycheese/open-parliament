@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STATIC_BILL_LIMIT, selectStaticBillIds } from "../lib/billPartition.mjs";
+import { buildRobotsTxt } from "../lib/robots.mjs";
 import { SITE_URL } from "../lib/seo.mjs";
 import { STATIC_SITEMAP_ROUTES } from "../lib/seoRoutes.mjs";
 
@@ -116,10 +117,7 @@ function main() {
     `${xmlRows}\n` +
     `</urlset>\n`;
 
-  const robotsTxt =
-    `User-agent: *\n` +
-    `Allow: /\n\n` +
-    `Sitemap: ${SITE_URL}/sitemap.xml\n`;
+  const robotsTxt = buildRobotsTxt(SITE_URL);
 
   fs.writeFileSync(path.join(OUT_DIR, "sitemap.xml"), sitemapXml, "utf8");
   fs.writeFileSync(path.join(OUT_DIR, "robots.txt"), robotsTxt, "utf8");

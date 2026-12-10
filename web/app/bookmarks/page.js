@@ -1,19 +1,23 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import BookmarksView from "./BookmarksView";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/bookmarks/",
   title: "내 장부",
   description:
     "저장한 지역구 의원과 관심 법안의 상태 변동, 관심 의원·키워드를 한곳에서 확인합니다.",
 });
 
+export const metadata = seo.metadata;
+
 export default function BookmarksPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">내 장부</p>

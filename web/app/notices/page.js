@@ -1,18 +1,21 @@
 import ParticipateTabs from "@/components/ParticipateTabs";
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getTodayKst } from "@/lib/billOpinion.mjs";
 import { getLegislativeNotices, getOngoingNoticeItems } from "@/lib/data";
 import { formatDate } from "@/lib/format";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import NoticesExplorer from "./NoticesExplorer";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/notices/",
   title: "진행 중 입법예고",
   description:
     "지금 국회입법예고에서 의견을 제출할 수 있는 진행 중 법안을 마감 임박(D-day) 순과 소관위원회별로 모아 봅니다.",
 });
+
+export const metadata = seo.metadata;
 
 export default function NoticesPage() {
   const noticesPayload = getLegislativeNotices();
@@ -22,6 +25,7 @@ export default function NoticesPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">의견·청원</p>

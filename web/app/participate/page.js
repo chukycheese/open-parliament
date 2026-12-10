@@ -1,5 +1,6 @@
 import ParticipateTabs from "@/components/ParticipateTabs";
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getTodayKst } from "@/lib/billOpinion.mjs";
 import {
@@ -11,16 +12,18 @@ import {
 import { formatDate } from "@/lib/format";
 import { EMPTY_NOTICES_LABEL } from "@/lib/notices.mjs";
 import { AGREE_GOAL, partitionPetitions, todayKstIso } from "@/lib/petitions.mjs";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 
 const PREVIEW_LIMIT = 5;
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/participate/",
   title: "의견·청원 허브",
   description:
     "진행 중인 국회입법예고(D-day)와 국민동의청원(마감 임박·남은 동의 수)을 한곳에서 모아 보고 공식 참여 창구로 연결합니다.",
 });
+
+export const metadata = seo.metadata;
 
 function formatNoticePeriod(startDate, endDate) {
   if (startDate && endDate) return `${formatDate(startDate)} ~ ${formatDate(endDate)}`;
@@ -47,6 +50,7 @@ export default function ParticipatePage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">의견·청원</p>

@@ -1,3 +1,4 @@
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberBookmarkButton from "@/components/MemberBookmarkButton";
@@ -36,6 +37,11 @@ import { getTrialsByMemberName } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
 import { MIN_MEMBER_SAMPLE, participationOf, rateOf } from "@/lib/voteParticipation.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  jsonLdGraph,
+  personJsonLd,
+} from "@/lib/structuredData.mjs";
 
 export const dynamicParams = false;
 
@@ -62,6 +68,7 @@ export async function generateMetadata({ params }) {
   return {
     title: `${data.member.hg_nm} 의원`,
     description,
+    alternates: { canonical: `/members/${encodeURIComponent(id)}/` },
     openGraph: {
       title: `${data.member.hg_nm} 의원`,
       description,
@@ -166,8 +173,20 @@ export default async function MemberPage({ params }) {
   const districtText = cleanDistrictText(member.orig_nm);
   const committeeText = cleanCommitteeText(member.cmits);
 
+  const path = `/members/${encodeURIComponent(id)}/`;
+
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          personJsonLd(member, path),
+          breadcrumbJsonLd([
+            { name: "국회 장부", path: "/" },
+            { name: "국회의원", path: "/members/" },
+            { name: member.hg_nm },
+          ]),
+        ])}
+      />
       <SiteHeader />
 
       <main className="shell page">

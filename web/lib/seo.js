@@ -1,4 +1,5 @@
 export {
+  FEED_ALTERNATES,
   FEED_TITLE,
   OG_DEFAULTS,
   OG_IMAGE,
@@ -7,4 +8,5 @@ export {
   SITE_TITLE,
   SITE_URL,
   pageMetadata,
+  pathAt,
 } from "./seo.mjs";

@@ -1,4 +1,5 @@
 import HomeBriefingClient from "@/components/HomeBriefingClient";
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import StaleDataBanner from "@/components/StaleDataBanner";
@@ -14,7 +15,12 @@ import {
 } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { buildHomeBriefing } from "@/lib/homeBriefing.mjs";
-import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
+import { FEED_ALTERNATES, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
+import { datasetJsonLd, jsonLdGraph, websiteJsonLd } from "@/lib/structuredData.mjs";
+
+export const metadata = {
+  alternates: { canonical: "/", types: FEED_ALTERNATES },
+};
 
 export default function HomePage() {
   const bills = getAllBills();
@@ -31,6 +37,12 @@ export default function HomePage() {
 
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          websiteJsonLd(),
+          datasetJsonLd({ billCount: meta.count, updated: meta.updated }),
+        ])}
+      />
       <SiteHeader />
 
       <main className="shell page">

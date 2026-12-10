@@ -12,6 +12,26 @@ export const FEED_TITLE = `${SITE_NAME} — ${SITE_TITLE}`;
 export const SITE_DESCRIPTION =
   "국회의원이 무엇을 했고 무엇에 투표했는지 적어 두고, 시민이 의견을 낼 지점을 알려주는 곳.";
 
+/**
+ * sitemap.xml·canonical·JSON-LD가 모두 같은 꼬리 슬래시 경로를 쓰도록 맞춘다.
+ * `/bills` · `bills/` → `/bills/`, 루트는 `/`.
+ */
+export function pathAt(path) {
+  const raw = String(path ?? "/").trim() || "/";
+  const withLeading = raw.startsWith("/") ? raw : `/${raw}`;
+  return withLeading.endsWith("/") ? withLeading : `${withLeading}/`;
+}
+
+/** RSS 링크 — 루트 레이아웃과 홈이 같은 alternates.types 를 쓴다. */
+export const FEED_ALTERNATES = {
+  "application/rss+xml": [
+    {
+      url: "/feed.xml",
+      title: FEED_TITLE,
+    },
+  ],
+};
+
 export const OG_IMAGE = {
   url: "/og.png",
   width: 1200,
@@ -29,6 +49,7 @@ export const OG_DEFAULTS = {
 /**
  * 정적 페이지용 metadata — 페이지 제목·설명과 함께 공유 카드(og:url·og:title·
  * og:description)와 canonical을 그 페이지 값으로 맞춘다.
+ * canonical 경로는 sitemap.xml 과 같은 꼬리 슬래시 형식(`/bills/`)을 쓴다.
  * (루트 layout.js의 openGraph는 페이지가 openGraph를 정의하면 통째로 덮어써진다.)
  */
 export function pageMetadata({ path, title, description }) {
@@ -36,7 +57,7 @@ export function pageMetadata({ path, title, description }) {
   return {
     title,
     description,
-    alternates: { canonical: path },
+    alternates: { canonical: pathAt(path) },
     openGraph: {
       title: cardTitle,
       description,

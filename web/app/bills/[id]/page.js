@@ -21,6 +21,12 @@ import {
 import { alternativeContext } from "@/lib/billAlternatives.mjs";
 import { buildBillOpinionContext } from "@/lib/billOpinion.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  jsonLdGraph,
+  legislationJsonLd,
+} from "@/lib/structuredData.mjs";
+import JsonLd from "@/components/JsonLd";
 
 export const dynamicParams = false;
 
@@ -38,6 +44,7 @@ export async function generateMetadata({ params }) {
   return {
     title: bill.bill_name,
     description: bill.one_line_summary,
+    alternates: { canonical: `/bills/${encodeURIComponent(id)}/` },
     openGraph: {
       title: bill.bill_name,
       description: bill.one_line_summary,
@@ -73,9 +80,20 @@ export default async function BillPage({ params }) {
     alternative,
   });
   const relatedPetitions = getPetitionsForBill(id);
+  const path = `/bills/${encodeURIComponent(id)}/`;
 
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          legislationJsonLd(bill, path),
+          breadcrumbJsonLd([
+            { name: "국회 장부", path: "/" },
+            { name: "전체 법안", path: "/bills/" },
+            { name: bill.bill_name },
+          ]),
+        ])}
+      />
       <SiteHeader />
       <main className="shell page">
         <BillArticle

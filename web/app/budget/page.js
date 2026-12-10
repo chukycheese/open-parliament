@@ -1,17 +1,20 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getBudgetData } from "@/lib/data";
 import { highlights, shortDate, summarize } from "@/lib/budget.mjs";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import BudgetCard from "./BudgetCard";
 import BudgetExplorer from "./BudgetExplorer";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/budget/",
   title: "예산·결산",
   description:
     "22대 국회의 예산안·기금운용계획안·추가경정예산안·결산이 예결위와 본회의를 거치며 어디까지 왔는지, 본회의 찬성·반대·기권 수와 함께 정리했습니다. 출처 국회 열린국회정보.",
 });
+
+export const metadata = seo.metadata;
 
 export default function BudgetPage() {
   const data = getBudgetData();
@@ -23,6 +26,7 @@ export default function BudgetPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">예산·결산</p>
