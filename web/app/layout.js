@@ -6,6 +6,7 @@ import {
   SITE_DESCRIPTION,
   SITE_TITLE,
   SITE_URL,
+  SITE_VERIFICATION,
 } from "@/lib/seo";
 
 export const metadata = {
@@ -41,6 +42,7 @@ export const metadata = {
   alternates: {
     types: FEED_ALTERNATES,
   },
+  verification: SITE_VERIFICATION,
 };
 
 export default function RootLayout({ children }) {

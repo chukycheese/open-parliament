@@ -10,6 +10,7 @@ import {
   SITE_NAME,
   SITE_TITLE,
   SITE_URL,
+  SITE_VERIFICATION,
   pageMetadata,
   pathAt,
 } from "./seo.mjs";
@@ -61,6 +62,17 @@ describe("seo branding constants and metadata", () => {
       title: FEED_TITLE,
     });
     assert.equal(SITE_URL, "https://open-parliament.inkstone.workers.dev");
+  });
+
+  it("exposes search console and naver verification metadata", () => {
+    assert.equal(
+      SITE_VERIFICATION.google,
+      "aoOUcsDJdzqlmsDgSYaBVou0DCC9uaxxk39y2VBE-Xc",
+    );
+    assert.equal(
+      SITE_VERIFICATION.other["naver-site-verification"],
+      "b894c3f88bbc7190202696a4c51e8fbe073083a7",
+    );
   });
 
   it("builds sitemap urls for pages the build actually emits", () => {
