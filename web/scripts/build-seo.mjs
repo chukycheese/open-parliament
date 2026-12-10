@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 /**
  * Generate static SEO artifacts (`out/sitemap.xml` and `out/robots.txt`) after `next build`.
+ *
+ * sitemap에 싣는 경로는 next 빌드가 실제로 만드는 페이지와 같은 기준이어야 한다.
+ * 법안 상세는 `selectStaticBillIds` 결과 중 `data/bills.json` 에 있는 법안만 페이지가
+ * 생기므로(표결에만 등장하고 법안 데이터에는 없는 id는 404), 여기서도 같은 기준으로
+ * 거른다 — 안 그러면 sitemap이 404를 가리킨다.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +29,7 @@ function readJson(file, fallback) {
   }
 }
 
-function escapeXml(value) {
+export function escapeXml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -39,89 +44,106 @@ function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
 }
 
-function main() {
-  if (!fs.existsSync(OUT_DIR)) {
-    fs.mkdirSync(OUT_DIR, { recursive: true });
-  }
-
-  const rawBills = readJson(path.join(DATA_DIR, "bills.json"), []);
-  const bills = [...rawBills].sort((a, b) =>
-    (b.propose_date || "").localeCompare(a.propose_date || ""),
+/**
+ * sitemap.xml 에 실을 `{ path, lastmod }` 목록.
+ * 항목 순서: 정적 화면 → 법안 상세 → 표결 → 의원 → 청원 (중복 경로는 첫 것만).
+ */
+export function sitemapEntries({
+  bills = [],
+  votes = [],
+  members = [],
+  petitions = [],
+  limit = STATIC_BILL_LIMIT,
+} = {}) {
+  const sortedBills = [...(bills ?? [])].sort((a, b) =>
+    (b?.propose_date || "").localeCompare(a?.propose_date || ""),
   );
-  const votes = readJson(path.join(DATA_DIR, "votes.json"), []);
-  const members = readJson(path.join(DATA_DIR, "members.json"), []);
-  const staticIds = selectStaticBillIds(bills, votes, STATIC_BILL_LIMIT);
+  const billById = new Map(sortedBills.filter(Boolean).map((bill) => [bill.bill_id, bill]));
+  const staticIds = selectStaticBillIds(sortedBills, votes ?? [], limit);
 
   const seen = new Set();
   const entries = [];
 
-  function addUrl(urlPath, lastmod = null) {
+  function add(path, lastmod = null) {
     if (entries.length >= MAX_SITEMAP_URLS) return;
-    const loc = `${SITE_URL}${urlPath}`;
-    if (seen.has(loc)) return;
-    seen.add(loc);
-    entries.push({ loc, lastmod: validDate(lastmod) });
+    if (seen.has(path)) return;
+    seen.add(path);
+    entries.push({ path, lastmod: validDate(lastmod) });
   }
 
-  const latestBillDate = bills.reduce(
+  const latestBillDate = sortedBills.reduce(
     (latest, b) => ((b?.propose_date || "") > latest ? b.propose_date : latest),
     "",
   );
 
-  for (const route of STATIC_SITEMAP_ROUTES) {
-    addUrl(route, latestBillDate);
-  }
+  for (const route of STATIC_SITEMAP_ROUTES) add(route, latestBillDate);
 
-  const billById = new Map(bills.map((b) => [b.bill_id, b]));
   for (const billId of staticIds) {
     const bill = billById.get(billId);
-    addUrl(
-      `/bills/${encodeURIComponent(billId)}/`,
-      bill?.proc_dt || bill?.propose_date || null,
-    );
+    if (!bill) continue; // 표결에만 있고 법안 데이터에 없는 id → 상세 페이지 없음
+    add(`/bills/${encodeURIComponent(billId)}/`, bill.proc_dt || bill.propose_date || null);
   }
 
-  for (const vote of votes) {
+  for (const vote of votes ?? []) {
     if (vote?.bill_id) {
-      addUrl(`/votes/${encodeURIComponent(vote.bill_id)}/`, vote.proc_dt || null);
+      add(`/votes/${encodeURIComponent(vote.bill_id)}/`, vote.proc_dt || null);
     }
   }
 
-  for (const member of members) {
+  for (const member of members ?? []) {
     if (member?.mona_cd) {
-      addUrl(`/members/${encodeURIComponent(member.mona_cd)}/`);
+      add(`/members/${encodeURIComponent(member.mona_cd)}/`);
     }
   }
 
-  const rawPetitions = readJson(path.join(DATA_DIR, "petitions.json"), null);
-  const petitions = Array.isArray(rawPetitions?.petitions) ? rawPetitions.petitions : [];
-  for (const pet of petitions) {
+  for (const pet of petitions ?? []) {
     if (pet?.petit_id) {
-      addUrl(
+      add(
         `/petitions/${encodeURIComponent(pet.petit_id)}/`,
         pet.result_date || pet.ended_date || pet.agree_begin_date || null,
       );
     }
   }
 
+  return entries;
+}
+
+export function buildSitemapXml(entries) {
   const xmlRows = entries
-    .map(({ loc, lastmod }) => {
+    .map(({ path, lastmod }) => {
       const modTag = lastmod ? `\n    <lastmod>${escapeXml(lastmod)}</lastmod>` : "";
-      return `  <url>\n    <loc>${escapeXml(loc)}</loc>${modTag}\n  </url>`;
+      return `  <url>\n    <loc>${escapeXml(`${SITE_URL}${path}`)}</loc>${modTag}\n  </url>`;
     })
     .join("\n");
 
-  const sitemapXml =
+  return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     `${xmlRows}\n` +
-    `</urlset>\n`;
+    `</urlset>\n`
+  );
+}
 
-  const robotsTxt = buildRobotsTxt(SITE_URL);
+function main() {
+  if (!fs.existsSync(OUT_DIR)) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+  }
 
-  fs.writeFileSync(path.join(OUT_DIR, "sitemap.xml"), sitemapXml, "utf8");
-  fs.writeFileSync(path.join(OUT_DIR, "robots.txt"), robotsTxt, "utf8");
+  const rawPetitions = readJson(path.join(DATA_DIR, "petitions.json"), null);
+  const entries = sitemapEntries({
+    bills: readJson(path.join(DATA_DIR, "bills.json"), []),
+    votes: readJson(path.join(DATA_DIR, "votes.json"), []),
+    members: readJson(path.join(DATA_DIR, "members.json"), []),
+    petitions: Array.isArray(rawPetitions?.petitions) ? rawPetitions.petitions : [],
+  });
+
+  fs.writeFileSync(path.join(OUT_DIR, "sitemap.xml"), buildSitemapXml(entries), "utf8");
+  fs.writeFileSync(path.join(OUT_DIR, "robots.txt"), buildRobotsTxt(SITE_URL), "utf8");
   console.log(`[seo] out/sitemap.xml (${entries.length} URLs) + out/robots.txt`);
 }
 
-main();
+// 직접 실행(`node scripts/build-seo.mjs`)할 때만 파일을 쓴다.
+// import 해서 sitemapEntries를 테스트할 때는 아무 것도 하지 않는다.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
