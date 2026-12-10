@@ -1,15 +1,20 @@
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SeminarWeek from "@/components/SeminarWeek";
 import TopicLandscape from "@/components/TopicLandscape";
 import { getSeminarData, getSeminarTopics } from "@/lib/data";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import { decorateEvents, normalizeToday } from "@/lib/seminars.mjs";
 
-export const metadata = {
+const seo = pageSeo({
+  path: "/seminars/",
   title: "국회 행사 — 세미나·토론회",
   description:
     "의원실이 국회도서관에 등록한 국회 세미나·토론회 일정을 날짜별로 모으고, 제목 키워드로 분류한 주제별 지형과 의원별 대표발의 건수를 나란히 보여 줍니다. 출처 국회도서관 「국회의원 세미나 일정」.",
-};
+});
+
+export const metadata = seo.metadata;
 
 export default function SeminarsPage() {
   const raw = getSeminarData();
@@ -22,6 +27,7 @@ export default function SeminarsPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
       <main className="shell page">
         <p className="eyebrow">국회 장부</p>
         <h1 className="page-title">국회 행사 — 세미나·토론회</h1>

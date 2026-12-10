@@ -1,4 +1,5 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
 import {
@@ -11,15 +12,17 @@ import { CATEGORIES } from "@/lib/trialConstants";
 import { normalizeDateText } from "@/lib/format";
 import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/trials/",
   title: "재판",
   description:
     "22대 국회의원의 수사·재판 현황을 사건별로 정리했습니다. 공적 보도와 법원 판결 보도를 기준으로 최신 경과를 반영했습니다.",
 });
+
+export const metadata = seo.metadata;
 
 export default function TrialsPage() {
   const { updated_at: updatedAt, baseline, note } = getTrialsData();
@@ -50,6 +53,7 @@ export default function TrialsPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">국회 장부</p>

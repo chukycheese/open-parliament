@@ -1,18 +1,21 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllMembers } from "@/lib/data";
 import { summarizeTrialsByMember } from "@/lib/memberTrial";
 import { getTrials } from "@/lib/trials";
 import MembersExplorer from "./MembersExplorer";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/members/",
   title: "국회의원",
   description:
     "22대 국회의원 목록과 지역구·정당, 표결 참여 현황.",
 });
+
+export const metadata = seo.metadata;
 
 export default function MembersPage() {
   const all = getAllMembers();
@@ -27,6 +30,7 @@ export default function MembersPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">국회 장부</p>

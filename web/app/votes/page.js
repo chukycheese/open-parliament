@@ -1,16 +1,19 @@
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllVotes } from "@/lib/data";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import { VOTE_PAGE_SIZE } from "@/lib/voteFilter.mjs";
 import VotesExplorer from "./VotesExplorer";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/votes/",
   title: "본회의 표결",
   description:
     "22대 국회 본회의 표결 결과와 의원별 표결 명단.",
 });
+
+export const metadata = seo.metadata;
 
 export default function VotesPage() {
   const votes = getAllVotes();
@@ -19,6 +22,7 @@ export default function VotesPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">국회 장부</p>

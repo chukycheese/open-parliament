@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildFeedXml } from "../scripts/build-feed.mjs";
 import {
+  FEED_ALTERNATES,
   FEED_TITLE,
   OG_IMAGE,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_TITLE,
+  SITE_URL,
   pageMetadata,
+  pathAt,
 } from "./seo.mjs";
+import { STATIC_SITEMAP_ROUTES } from "./seoRoutes.mjs";
 
 describe("seo branding constants and metadata", () => {
   it("uses 국회 장부 brand title and civic ledger subtitle", () => {
@@ -35,6 +39,27 @@ describe("seo branding constants and metadata", () => {
     assert.equal(meta.openGraph.title, "본회의 표결 · 국회 장부");
     assert.equal(meta.twitter.title, "본회의 표결 · 국회 장부");
     assert.equal(meta.alternates.canonical, "/votes/");
+  });
+
+  it("canonical 경로를 sitemap과 같은 꼬리 슬래시 형식으로 맞춘다", () => {
+    assert.equal(pathAt("/bills"), "/bills/");
+    assert.equal(pathAt("bills/"), "/bills/");
+    assert.equal(pathAt("/"), "/");
+    assert.equal(pathAt(""), "/");
+
+    for (const route of STATIC_SITEMAP_ROUTES) {
+      const meta = pageMetadata({ path: route, title: "t", description: "d" });
+      assert.equal(meta.alternates.canonical, route);
+      assert.ok(route.endsWith("/"), route);
+    }
+  });
+
+  it("루트 레이아웃과 홈이 같은 RSS alternates를 쓴다", () => {
+    assert.deepEqual(FEED_ALTERNATES["application/rss+xml"][0], {
+      url: "/feed.xml",
+      title: FEED_TITLE,
+    });
+    assert.equal(SITE_URL, "https://open-parliament.inkstone.workers.dev");
   });
 
   it("emits updated channel title and description in buildFeedXml", () => {

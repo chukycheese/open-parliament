@@ -1,18 +1,25 @@
 import { Suspense } from "react";
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import MemberCompare from "@/components/MemberCompare";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 
-export const metadata = {
+const seo = pageSeo({
+  path: "/members/compare/",
   title: "의원 비교",
   description:
     "두 국회의원의 정당·지역구·발의 건수·공동발의 겹침·본회의 표결 일치율을 나란히 비교합니다.",
-};
+  kind: "webpage",
+});
+
+export const metadata = seo.metadata;
 
 export default function ComparePage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">국회 장부</p>

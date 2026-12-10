@@ -1,18 +1,21 @@
 import ParticipateTabs from "@/components/ParticipateTabs";
 import SiteFooter from "@/components/SiteFooter";
+import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
 import { getPetitions, getPetitionsData } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { EMPTY_DATA_LABEL, partitionPetitions, todayKstIso } from "@/lib/petitions.mjs";
-import { pageMetadata } from "@/lib/seo";
+import { pageSeo } from "@/lib/pageSeo.mjs";
 import PetitionsExplorer from "./PetitionsExplorer";
 
-export const metadata = pageMetadata({
+const seo = pageSeo({
   path: "/petitions/",
   title: "국민동의청원",
   description:
     "진행 중인 국회 국민동의청원의 남은 동의 수, 마감일, 소관위원회 회부와 처리 결과를 추적하고 원문 근거로 연결된 법안을 함께 보여 줍니다.",
 });
+
+export const metadata = seo.metadata;
 
 export default function PetitionsPage() {
   const data = getPetitionsData();
@@ -29,6 +32,7 @@ export default function PetitionsPage() {
   return (
     <>
       <SiteHeader />
+      <JsonLd data={seo.jsonLd} />
 
       <main className="shell page">
         <p className="eyebrow">국민동의청원</p>

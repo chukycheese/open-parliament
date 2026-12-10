@@ -1,6 +1,6 @@
 import "./globals.css";
 import {
-  FEED_TITLE,
+  FEED_ALTERNATES,
   OG_DEFAULTS,
   OG_IMAGE,
   SITE_DESCRIPTION,
@@ -39,14 +39,7 @@ export const metadata = {
     images: [OG_IMAGE.url],
   },
   alternates: {
-    types: {
-      "application/rss+xml": [
-        {
-          url: "/feed.xml",
-          title: FEED_TITLE,
-        },
-      ],
-    },
+    types: FEED_ALTERNATES,
   },
 };
 

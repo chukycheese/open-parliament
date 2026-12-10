@@ -1,3 +1,4 @@
+import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getAllVotes, getVote, staticParamsOrFallback } from "@/lib/data";
@@ -7,6 +8,11 @@ import { formatVoteCitation } from "@/lib/citation.mjs";
 import { formatDate } from "@/lib/format";
 import { partyColor } from "@/lib/parties";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
+import {
+  breadcrumbJsonLd,
+  jsonLdGraph,
+  voteJsonLd,
+} from "@/lib/structuredData.mjs";
 
 export const dynamicParams = false;
 
@@ -29,6 +35,7 @@ export async function generateMetadata({ params }) {
   return {
     title: `표결 · ${data.vote.bill_name}`,
     description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result} — 의원별 표결 명단`,
+    alternates: { canonical: `/votes/${encodeURIComponent(id)}/` },
     openGraph: {
       title: `표결 · ${data.vote.bill_name}`,
       description: `${formatDate(data.vote.proc_dt)} ${data.vote.proc_result}`,
@@ -87,8 +94,20 @@ export default async function VotePage({ params }) {
   const matrix = buildPartyMatrix(roster);
   // photos는 roster JSON에 photo_url로 포함 (VoteRoster에서 m.photo_url 사용)
 
+  const path = `/votes/${encodeURIComponent(id)}/`;
+
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          voteJsonLd(vote, path),
+          breadcrumbJsonLd([
+            { name: "국회 장부", path: "/" },
+            { name: "본회의 표결", path: "/votes/" },
+            { name: `표결 · ${vote.bill_name}` },
+          ]),
+        ])}
+      />
       <SiteHeader />
 
       <main className="shell page">
