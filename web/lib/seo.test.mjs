@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildFeedXml } from "../scripts/build-feed.mjs";
+import { buildSitemapXml, sitemapEntries } from "../scripts/build-seo.mjs";
 import {
   FEED_ALTERNATES,
   FEED_TITLE,
@@ -60,6 +61,52 @@ describe("seo branding constants and metadata", () => {
       title: FEED_TITLE,
     });
     assert.equal(SITE_URL, "https://open-parliament.inkstone.workers.dev");
+  });
+
+  it("builds sitemap urls for pages the build actually emits", () => {
+    const entries = sitemapEntries({
+      bills: [
+        { bill_id: "PRC_A", propose_date: "2026-12-01", proc_dt: "2026-12-05" },
+        { bill_id: "PRC_B", propose_date: "2026-11-30", proc_dt: null },
+      ],
+      votes: [{ bill_id: "PRC_A", proc_dt: "2026-12-05" }],
+      members: [{ mona_cd: "M001" }],
+      petitions: [{ petit_id: "P001", agree_begin_date: "2026-11-20" }],
+    });
+    const paths = entries.map((entry) => entry.path);
+
+    for (const route of STATIC_SITEMAP_ROUTES) assert.ok(paths.includes(route), route);
+    assert.ok(paths.includes("/bills/PRC_A/"));
+    assert.ok(paths.includes("/votes/PRC_A/"));
+    assert.ok(paths.includes("/members/M001/"));
+    assert.ok(paths.includes("/petitions/P001/"));
+    assert.ok(paths.every((p) => p.endsWith("/")), "all paths use a trailing slash");
+    assert.equal(new Set(paths).size, paths.length, "no duplicate loc");
+
+    const xml = buildSitemapXml(entries);
+    assert.ok(xml.includes(`<loc>${SITE_URL}/</loc>`));
+    assert.ok(xml.includes(`<loc>${SITE_URL}/bills/PRC_A/</loc>`));
+    assert.ok(xml.includes("<lastmod>2026-12-05</lastmod>"));
+  });
+
+  it("sitemap은 법안 데이터에 없는 표결 전용 bill_id를 싣지 않는다", () => {
+    // 표결에는 data/bills.json 에 없는 id 가 섞인다 (예: 22대 이전 법안).
+    // 그 id 의 /bills/{id}/ 페이지는 만들어지지 않으므로 sitemap 에 넣으면 404가 된다.
+    const entries = sitemapEntries({
+      bills: [{ bill_id: "PRC_KNOWN", propose_date: "2026-12-01" }],
+      votes: [
+        { bill_id: "PRC_KNOWN", proc_dt: "2026-12-05" },
+        { bill_id: "PRC_UNKNOWN", proc_dt: "2026-12-05" },
+        { bill_id: "PRC_KNOWN", alt_bill_id: "PRC_ALT_MISSING" },
+      ],
+    });
+    const paths = entries.map((entry) => entry.path);
+
+    assert.ok(paths.includes("/bills/PRC_KNOWN/"));
+    assert.ok(!paths.includes("/bills/PRC_UNKNOWN/"));
+    assert.ok(!paths.includes("/bills/PRC_ALT_MISSING/"));
+    // 표결 페이지 자체는 vote 목록으로 만들어지므로 남는다.
+    assert.ok(paths.includes("/votes/PRC_UNKNOWN/"));
   });
 
   it("emits updated channel title and description in buildFeedXml", () => {
