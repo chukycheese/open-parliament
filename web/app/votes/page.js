@@ -1,9 +1,10 @@
 import SiteFooter from "@/components/SiteFooter";
 import JsonLd from "@/components/JsonLd";
 import SiteHeader from "@/components/SiteHeader";
-import { getAllVotes } from "@/lib/data";
+import { getAllVotes, getSecretVotesFeed } from "@/lib/data";
 import { pageSeo } from "@/lib/pageSeo.mjs";
 import { VOTE_PAGE_SIZE } from "@/lib/voteFilter.mjs";
+import SecretVotesSection from "./SecretVotes";
 import VotesExplorer from "./VotesExplorer";
 
 const seo = pageSeo({
@@ -18,6 +19,7 @@ export const metadata = seo.metadata;
 export default function VotesPage() {
   const votes = getAllVotes();
   const initialVotes = votes.slice(0, VOTE_PAGE_SIZE);
+  const secretVotes = getSecretVotesFeed();
 
   return (
     <>
@@ -32,11 +34,16 @@ export default function VotesPage() {
           명단은 각 의안 페이지에서 확인할 수 있습니다.
         </p>
 
-        <div className="meta-line">
-          <span>
-            표결 <strong>{votes.length}건</strong>
-          </span>
-          <span>출처 국회 열린국회정보</span>
+        <SecretVotesSection feed={secretVotes} />
+
+        <div className="votes-explorer-head">
+          <h2>의원별 표결 명단</h2>
+          <div className="meta-line">
+            <span>
+              표결 <strong>{votes.length}건</strong>
+            </span>
+            <span>출처 국회 열린국회정보</span>
+          </div>
         </div>
 
         <VotesExplorer initialVotes={initialVotes} totalCount={votes.length} />

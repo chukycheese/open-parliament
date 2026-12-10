@@ -12,6 +12,7 @@ import { buildFilterOptions } from "./billFilter.mjs";
 import { buildMemberProposalsReverseMap, getTodayKst } from "./billOpinion.mjs";
 import { buildOngoingNoticeItems } from "./notices.mjs";
 import { findPetitionsForBill, todayKstIso } from "./petitions.mjs";
+import { buildSecretVotesFeed } from "./secretVotes.mjs";
 
 const DATA_FILE = path.join(process.cwd(), "data", "bills.json");
 
@@ -94,6 +95,15 @@ export function getMember(id) {
 
 export function getAllVotes() {
   return readJson("votes.json") ?? [];
+}
+
+/**
+ * 무기명·주요 표결 (web/data/secret-votes.json, 이슈 #132).
+ * 국회 Open API에 의원별 찬반이 없는 표결이라 파이프라인 산출물이 아닌 정적 파일이다.
+ * 스키마가 깨진 항목은 화면에서 빠지고 problems에 남는다 (lib/secretVotes.test.mjs가 검증).
+ */
+export function getSecretVotesFeed() {
+  return buildSecretVotesFeed(readJson("secret-votes.json"));
 }
 
 /** /stats 사전 집계 결과 (scripts/build-stats.mjs가 빌드 직전에 만든다). */
