@@ -63,6 +63,7 @@ class ExtractResult:
     http_status: Optional[int] = None
     content_type: str = ""
     byte_size: int = 0
+    missing_reason: str = ""
 
     @property
     def ok(self) -> bool:
@@ -267,8 +268,33 @@ def _extract_summary_from_detail_html(raw_html: str, max_chars: int = 3500) -> s
     return normalize_text(html.unescape(block))[:max_chars]
 
 
-def _fetch_detail_page_summary(bill_id: str, max_chars: int = 3500) -> Optional[str]:
-    """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트를 폴백 추출한다."""
+def _classify_missing_source_from_detail_html(html_text: str) -> Optional[str]:
+    """원문이 비어 있는 의안 상세 HTML에서 철회/미공개 사유를 판별한다.
+
+    반드시 의안의 '의결결과' 블록만 검사해 제목·본문 등 다른 위치의 '철회' 단어에 오탐하지 않는다.
+    """
+    if not html_text:
+        return None
+    decision_match = re.search(
+        r"<strong>\s*의결결과\s*</strong>\s*<div[^>]*>(.*?)</div>",
+        html_text,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if decision_match:
+        decision_text = re.sub(r"<[^>]+>", " ", html.unescape(decision_match.group(1)))
+        decision_text = re.sub(r"\s+", " ", decision_text).strip()
+        if "철회" in decision_text:
+            return "원문 없음 (철회)"
+        return "원문 미공개"
+    if "summaryContentDiv" in html_text:
+        return "원문 미공개"
+    return None
+
+
+def _fetch_detail_page_fallback(
+    bill_id: str, max_chars: int = 3500
+) -> tuple[Optional[str], Optional[str]]:
+    """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트와 미공개 사유를 함께 조회한다."""
     try:
         response = httpx.get(
             DETAIL_PAGE_URL,
@@ -278,22 +304,33 @@ def _fetch_detail_page_summary(bill_id: str, max_chars: int = 3500) -> Optional[
             follow_redirects=True,
         )
     except Exception:
-        return None
+        return None, None
     if response.status_code != 200:
-        return None
+        return None, None
     extracted = _extract_summary_from_detail_html(response.text, max_chars=max_chars)
-    return extracted if len(extracted) >= MIN_TEXT_CHARS else None
+    if len(extracted) >= MIN_TEXT_CHARS:
+        return extracted, None
+    return None, _classify_missing_source_from_detail_html(response.text)
+
+
+def _fetch_detail_page_summary(bill_id: str, max_chars: int = 3500) -> Optional[str]:
+    """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트를 폴백 추출한다."""
+    extracted, _ = _fetch_detail_page_fallback(bill_id, max_chars=max_chars)
+    return extracted
 
 
 def _try_html_fallback(bill_id: str, result: ExtractResult, max_chars: int) -> bool:
     """상세 HTML 제안이유 추출이 성공하면 result를 채우고 True를 반환한다."""
-    fallback_text = _fetch_detail_page_summary(bill_id, max_chars=max_chars)
+    fallback_text, missing_reason = _fetch_detail_page_fallback(bill_id, max_chars=max_chars)
     if not fallback_text:
+        if missing_reason:
+            result.missing_reason = missing_reason
         return False
     result.tried.append("html_summary")
     result.text = fallback_text
     result.source = "html_summary"
     result.error = ""
+    result.missing_reason = ""
     return True
 
 
@@ -328,13 +365,24 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
     if response.status_code != 200:
         if _try_html_fallback(bill_id, result, max_chars):
             return result
-        result.error = f"다운로드 HTTP {response.status_code}"
+        if response.status_code in (400, 404) and result.missing_reason:
+            if result.missing_reason == "원문 없음 (철회)":
+                result.error = "원문 없음 (철회)"
+            else:
+                result.error = f"{result.missing_reason} (다운로드 HTTP {response.status_code})"
+        else:
+            result.error = f"다운로드 HTTP {response.status_code}"
         _log_failure(bill_id, result)
         return result
     if result.byte_size < 1000:
         if _try_html_fallback(bill_id, result, max_chars):
             return result
-        result.error = f"응답이 너무 작습니다 ({result.byte_size} bytes)"
+        if result.missing_reason == "원문 없음 (철회)":
+            result.error = "원문 없음 (철회)"
+        elif result.missing_reason == "원문 미공개":
+            result.error = "원문 미공개 (빈 응답)"
+        else:
+            result.error = f"응답이 너무 작습니다 ({result.byte_size} bytes)"
         _log_failure(bill_id, result)
         return result
 

@@ -52,6 +52,14 @@ class RunExitCodeTest(unittest.TestCase):
         self.assertEqual(backfill.run_exit_code(backfill.MIN_SAMPLE_FOR_GATE - 1, 20), 0)
         self.assertEqual(backfill.run_exit_code(backfill.MIN_SAMPLE_FOR_GATE, 20), 1)
 
+    def test_source_unavailable_bills_excluded_from_gate_ratio(self):
+        # #127 재현: 94건 중 원문 미공개 59건 + 정상 저장 35건 -> 평가 가능 35건 중 영구 실패 0건
+        self.assertEqual(backfill.run_exit_code(94, 59, source_unavailable=59), 0)
+        # 나머지 35건마저 LLM/파서 장애로 실패하면 35/35 = 100%로 게이트 작동 유지
+        self.assertEqual(backfill.run_exit_code(94, 94, source_unavailable=59), 1)
+        # 원문 미공개 제외 후 평가 가능 표본이 MIN_SAMPLE_FOR_GATE 미만이면 통과
+        self.assertEqual(backfill.run_exit_code(30, 25, source_unavailable=25), 0)
+
 
 class RateLimitDetectTest(unittest.TestCase):
     def test_recognises_quota_errors(self):
@@ -64,6 +72,16 @@ class RateLimitDetectTest(unittest.TestCase):
         self.assertFalse(backfill.is_rate_limit_error("parse: 파일 없음"))
         self.assertFalse(backfill.is_rate_limit_error(""))
         self.assertFalse(backfill.is_rate_limit_error(None))
+
+    def test_recognises_withdrawn_and_source_unavailable(self):
+        self.assertTrue(backfill.is_withdrawn_error("parse: 원문 없음 (철회)"))
+        self.assertFalse(backfill.is_withdrawn_error("parse: 원문 미공개 (다운로드 HTTP 400)"))
+        self.assertTrue(backfill.is_source_unavailable_error("parse: 원문 없음 (철회)"))
+        self.assertTrue(backfill.is_source_unavailable_error("parse: 원문 미공개 (빈 응답)"))
+        self.assertTrue(backfill.is_source_unavailable_error("parse: 다운로드 HTTP 400"))
+        self.assertTrue(backfill.is_source_unavailable_error("parse: 다운로드 HTTP 404"))
+        self.assertFalse(backfill.is_source_unavailable_error("parse: 다운로드 HTTP 500"))
+        self.assertFalse(backfill.is_source_unavailable_error("summary: ConnectionError"))
 
 
 class DefaultsTest(unittest.TestCase):
@@ -334,6 +352,77 @@ class BackfillRunControlTest(unittest.TestCase):
             "summary: Error code: 429 - quota",
             is_rate_limit=True,
         )
+
+    def test_unreleased_source_bills_do_not_trip_failure_gate(self):
+        bills = [{"bill_id": f"B{i}", "bill_name": f"법안{i}"} for i in range(94)]
+        outcomes = [{"ok": True, "stage": "saved", "seconds": 0.01, "usage": []} for _ in range(35)] + [
+            {"ok": False, "stage": "parse", "error": "원문 미공개 (다운로드 HTTP 400)", "seconds": 0.01, "usage": []}
+            for _ in range(59)
+        ]
+
+        def fake_batch(_status, limit=10):
+            return [bills.pop(0) for _ in range(min(limit, len(bills)))]
+
+        def fake_process(_bill, _client):
+            return outcomes.pop(0)
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 94, "summarized": 35, "failed": 59}),
+            mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
+            mock.patch("backfill.process_one", side_effect=fake_process),
+            mock.patch("backfill.mark_backlog", return_value="failed"),
+            mock.patch("backfill.log_run") as m_log,
+        ):
+            code = backfill.run(limit=94, workers=1, max_seconds=60)
+
+        self.assertEqual(code, 0)
+        logged = m_log.call_args.args[0]
+        self.assertEqual(logged["source_unavailable"], 59)
+        self.assertEqual(logged["evaluable"], 35)
+        self.assertEqual(logged["permanent_failed"], 0)
+
+    def test_withdrawn_bill_passes_block_threshold_one(self):
+        bills = [{"bill_id": "W1", "bill_no": "2200102", "bill_name": "철회된 법안"}]
+
+        def fake_batch(_status, limit=10):
+            return [bills.pop(0)] if bills else []
+
+        with (
+            mock.patch("backfill.init_db"),
+            mock.patch("backfill.init_backlog_table"),
+            mock.patch("backfill.sync_analyzed_backlog"),
+            mock.patch("backfill.get_nim_client", return_value=object()),
+            mock.patch("backfill.backlog_stats", return_value={"pending": 0, "blocked": 1}),
+            mock.patch("backfill.get_backlog_batch", side_effect=fake_batch),
+            mock.patch(
+                "backfill.process_one",
+                return_value={
+                    "ok": False,
+                    "stage": "parse",
+                    "error": "원문 없음 (철회)",
+                    "seconds": 0.2,
+                    "usage": [],
+                },
+            ),
+            mock.patch("backfill.mark_backlog", return_value="blocked") as m_mark,
+            mock.patch("backfill.log_run") as m_log,
+        ):
+            code = backfill.run(limit=1, workers=1, max_seconds=60)
+
+        self.assertEqual(code, 0)
+        m_mark.assert_called_once_with(
+            "W1",
+            "failed",
+            "parse: 원문 없음 (철회)",
+            is_rate_limit=False,
+            block_threshold=1,
+        )
+        self.assertEqual(m_log.call_args.args[0]["blocked"], 1)
+        self.assertEqual(m_log.call_args.args[0]["source_unavailable"], 1)
 
 
 class BacklogLivelockTest(unittest.TestCase):

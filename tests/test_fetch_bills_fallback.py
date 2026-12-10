@@ -53,6 +53,73 @@ class FetchBillsHtmlFallbackTest(unittest.TestCase):
         self.assertEqual(result.error, "다운로드 HTTP 400")
         log_mock.assert_called_once()
 
+    def test_classifies_withdrawn_from_decision_div_only(self):
+        withdrawn_html = (
+            "<html><body><h1>민법 일부개정법률안</h1>"
+            "<strong>의결결과</strong> <div> 철회 </div></body></html>"
+        )
+        title_only_html = (
+            "<html><body><h1>철회권 강화에 관한 법률안</h1>"
+            "<strong>의결결과</strong> <div> </div></body></html>"
+        )
+        self.assertEqual(
+            fetch_bills._classify_missing_source_from_detail_html(withdrawn_html),
+            "원문 없음 (철회)",
+        )
+        self.assertEqual(
+            fetch_bills._classify_missing_source_from_detail_html(title_only_html),
+            "원문 미공개",
+        )
+        self.assertIsNone(
+            fetch_bills._classify_missing_source_from_detail_html("<html><body>기타 오류</body></html>")
+        )
+
+    def test_marks_withdrawn_and_unreleased_on_http_400_or_empty(self):
+        zip_fail = SimpleNamespace(status_code=400, headers={}, content=b"")
+        withdrawn_html = SimpleNamespace(
+            status_code=200,
+            text="<html><body><strong>의결결과</strong><div>원안철회</div></body></html>",
+        )
+        unreleased_html = SimpleNamespace(
+            status_code=200,
+            text="<html><body><strong>의결결과</strong><div> </div></body></html>",
+        )
+
+        with patch.object(fetch_bills.httpx, "post", return_value=zip_fail), \
+             patch.object(fetch_bills.httpx, "get", return_value=withdrawn_html), \
+             patch.object(fetch_bills, "_log_failure"):
+            res_withdrawn = fetch_bills.extract_bill_text("PRC_WITHDRAWN")
+        self.assertFalse(res_withdrawn.ok)
+        self.assertEqual(res_withdrawn.error, "원문 없음 (철회)")
+
+        with patch.object(fetch_bills.httpx, "post", return_value=zip_fail), \
+             patch.object(fetch_bills.httpx, "get", return_value=unreleased_html), \
+             patch.object(fetch_bills, "_log_failure"):
+            res_unreleased = fetch_bills.extract_bill_text("PRC_UNRELEASED")
+        self.assertFalse(res_unreleased.ok)
+        self.assertEqual(res_unreleased.error, "원문 미공개 (다운로드 HTTP 400)")
+
+        empty_ok = SimpleNamespace(status_code=200, headers={}, content=b"")
+        with patch.object(fetch_bills.httpx, "post", return_value=empty_ok), \
+             patch.object(fetch_bills.httpx, "get", return_value=unreleased_html), \
+             patch.object(fetch_bills, "_log_failure"):
+            res_empty = fetch_bills.extract_bill_text("PRC_EMPTY_200")
+        self.assertFalse(res_empty.ok)
+        self.assertEqual(res_empty.error, "원문 미공개 (빈 응답)")
+
+    def test_http_500_stays_genuine_failure(self):
+        zip_500 = SimpleNamespace(status_code=500, headers={}, content=b"")
+        unreleased_html = SimpleNamespace(
+            status_code=200,
+            text="<html><body><strong>의결결과</strong><div> </div></body></html>",
+        )
+        with patch.object(fetch_bills.httpx, "post", return_value=zip_500), \
+             patch.object(fetch_bills.httpx, "get", return_value=unreleased_html), \
+             patch.object(fetch_bills, "_log_failure"):
+            res = fetch_bills.extract_bill_text("PRC_ERR_500")
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error, "다운로드 HTTP 500")
+
 
 if __name__ == "__main__":
     unittest.main()

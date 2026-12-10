@@ -264,21 +264,45 @@ def is_rate_limit_error(error: str) -> bool:
     )
 
 
-def run_exit_code(processed: int, failed: int, rate_limited: int = 0) -> int:
-    """백필 실행의 exit code — 영구 실패만 게이트로 센다 (이슈 #61).
+def is_withdrawn_error(error: str) -> bool:
+    """의안 상세에서 철회로 인해 원문이 없는 경우인지 판별한다."""
+    return "원문 없음 (철회)" in (error or "")
+
+
+def is_source_unavailable_error(error: str) -> bool:
+    """국회 원문 자체가 미공개/철회 상태라 발생하는 실패인지 판별한다."""
+    text = error or ""
+    return (
+        "원문 없음 (철회)" in text
+        or "원문 미공개" in text
+        or "다운로드 HTTP 400" in text
+        or "다운로드 HTTP 404" in text
+    )
+
+
+def run_exit_code(
+    processed: int,
+    failed: int,
+    rate_limited: int = 0,
+    source_unavailable: int = 0,
+) -> int:
+    """백필 실행의 exit code — 영구 실패만 게이트로 센다 (이슈 #61, #127).
 
     건별 실패(원문 파싱 실패 등)로 job 전체가 실패하면 뒤 단계(내보내기·배포·R2 업로드)까지
-    멈춰 진행분을 잃는다. 그래서 **영구 실패율**이 절반을 넘을 때만 구조적 실패로 본다.
+    멈춰 진행분을 잃는다. 그래서 **평가 가능한 표본 대비 영구 실패율**이 절반을 넘을 때만 구조적 실패로 본다.
 
     - 429 실패는 쿼터 문제라 다음 실행에서 다시 시도되므로 영구 실패에서 뺀다.
-    - 처리 건수가 MIN_SAMPLE_FOR_GATE 미만이면 비율이 의미가 없어 실패로 보지 않는다.
+    - 국회 원문 미공개·철회 법안은 인프라 장애가 아니므로 표본(분모)과 영구 실패(분자) 양쪽에서 뺀다.
+    - 평가 가능한 처리 건수가 MIN_SAMPLE_FOR_GATE 미만이면 비율이 의미가 없어 실패로 보지 않는다.
     """
     if processed <= 0:
         return 0
-    permanent = max(failed - max(rate_limited, 0), 0)
-    if processed < MIN_SAMPLE_FOR_GATE:
+    unavail = max(source_unavailable, 0)
+    evaluable = max(processed - unavail, 0)
+    permanent = max(failed - max(rate_limited, 0) - unavail, 0)
+    if evaluable < MIN_SAMPLE_FOR_GATE:
         return 0
-    return 1 if permanent / processed > FAILURE_THRESHOLD else 0
+    return 1 if permanent / evaluable > FAILURE_THRESHOLD else 0
 
 
 def _run_checkpoint(checkpoint_cmd: str) -> bool:
@@ -320,7 +344,7 @@ def run(
     print(f"백필 시작: 대상 {target:,}건 / pending {pending:,}건 / workers={workers}"
           f" / 시간 예산 {budget}\n")
 
-    processed = saved = failed = rate_limited = blocked = 0
+    processed = saved = failed = rate_limited = blocked = source_unavailable = 0
     all_results: list = []
     error_counts: Counter = Counter()
     logged_failures = 0
@@ -365,13 +389,18 @@ def run(
                 all_results.append(res)
                 rate_limit = False if res["ok"] else is_rate_limit_error(res.get("error") or "")
                 err_msg = None if res["ok"] else f'{res["stage"]}: {res["error"]}'[:500]
+                src_unavail = False if (res["ok"] or rate_limit) else is_source_unavailable_error(err_msg or "")
+                withdrawn = False if (res["ok"] or rate_limit) else is_withdrawn_error(err_msg or "")
                 status_label = "summarized" if res["ok"] else "failed"
                 try:
+                    mark_kwargs = {"is_rate_limit": rate_limit}
+                    if withdrawn:
+                        mark_kwargs["block_threshold"] = 1
                     marked = mark_backlog(
                         bill["bill_id"],
                         "summarized" if res["ok"] else "failed",
                         err_msg,
-                        is_rate_limit=rate_limit,
+                        **mark_kwargs,
                     )
                     if isinstance(marked, str):
                         status_label = marked
@@ -384,6 +413,8 @@ def run(
                     consecutive_rate_limit = 0
                 else:
                     failed += 1
+                    if src_unavail:
+                        source_unavailable += 1
                     if status_label == "blocked":
                         blocked += 1
                     if err_msg:
@@ -460,20 +491,29 @@ def run(
     print(f"현재 상태: {json.dumps(backlog_stats(), ensure_ascii=False)}")
     print("─" * 60)
 
-    code = run_exit_code(processed, failed, rate_limited)
-    permanent_failed = max(failed - rate_limited, 0)
+    code = run_exit_code(
+        processed,
+        failed,
+        rate_limited,
+        source_unavailable=source_unavailable,
+    )
+    evaluable = max(processed - source_unavailable, 0)
+    permanent_failed = max(failed - rate_limited - source_unavailable, 0)
     if failed and rate_limited:
         print(f"ℹ️ 429(요청 한도) 실패 {rate_limited:,}건은 영구 실패가 아닙니다 — "
               f"다음 실행의 retry-failed 가 pending 으로 되돌립니다.")
-    if failed and processed < MIN_SAMPLE_FOR_GATE:
-        print(f"ℹ️ 처리 {processed}건은 표본이 작아(기준 {MIN_SAMPLE_FOR_GATE}건) "
+    if source_unavailable:
+        print(f"ℹ️ 원문 미공개·철회 {source_unavailable:,}건은 인프라 장애가 아니므로 "
+              f"영구 실패율 게이트에서 제외합니다.")
+    if failed and evaluable < MIN_SAMPLE_FOR_GATE:
+        print(f"ℹ️ 평가 가능 처리 {evaluable}건은 표본이 작아(기준 {MIN_SAMPLE_FOR_GATE}건) "
               f"실패율을 게이트로 쓰지 않습니다.")
     if code:
-        print(f"::error::영구 실패율 {permanent_failed}/{processed}건"
-              f" ({permanent_failed / max(processed, 1) * 100:.0f}%) — 임계값"
+        print(f"::error::영구 실패율 {permanent_failed}/{evaluable}건"
+              f" ({permanent_failed / max(evaluable, 1) * 100:.0f}%) — 임계값"
               f" {FAILURE_THRESHOLD * 100:.0f}% 초과")
     elif failed:
-        print(f"::warning::백필 실패 {failed:,}건 (429 {rate_limited:,}건) — "
+        print(f"::warning::백필 실패 {failed:,}건 (429 {rate_limited:,}건, 원문 미공개·철회 {source_unavailable:,}건) — "
               f"영구 실패율이 임계값 이하라 다음 단계로 진행합니다.")
     log_run({
         "command": "run",
@@ -482,6 +522,8 @@ def run(
         "failed": failed,
         "blocked": blocked,
         "rate_limited": rate_limited,
+        "source_unavailable": source_unavailable,
+        "evaluable": evaluable,
         "permanent_failed": permanent_failed,
         "min_sample_for_gate": MIN_SAMPLE_FOR_GATE,
         "rate_per_sec": round(rate_per_sec, 3),
