@@ -32,6 +32,14 @@ export const FEED_ALTERNATES = {
   ],
 };
 
+/** 검색엔진 소유권 인증 메타 태그 (Google Search Console · 네이버 서치어드바이저, #125) */
+export const SITE_VERIFICATION = {
+  google: "aoOUcsDJdzqlmsDgSYaBVou0DCC9uaxxk39y2VBE-Xc",
+  other: {
+    "naver-site-verification": "b894c3f88bbc7190202696a4c51e8fbe073083a7",
+  },
+};
+
 export const OG_IMAGE = {
   url: "/og.png",
   width: 1200,
