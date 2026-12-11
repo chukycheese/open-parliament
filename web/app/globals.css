@@ -2352,6 +2352,75 @@ html[data-theme="dark"] .secret-vote-card .vote-abstain {
   color: var(--accent);
 }
 
+/* ── 의원실 연락처·정치후원금 (이슈 #134) ──────────────── */
+.donation-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.donation-state {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.donation-state-ok {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.donation-state-stopped {
+  border-color: var(--status-withdrawn-border);
+  background: var(--status-withdrawn-soft);
+  color: var(--status-withdrawn);
+}
+
+.donation-state-unavailable {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.donation-link {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.donation-link:hover {
+  border-color: var(--accent);
+  text-decoration: underline;
+}
+
+.donation-state-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.donation-tax {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
 /* 정당 일치율 */
 .party-line {
   margin: 14px 0 4px;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OpenParliament 수집·요약·배포 파이프라인 (CKCZ-77/58)
-# 사용: ./pipeline.sh [collect|run|export|build|deploy|all]
+# 사용: ./pipeline.sh [collect|run|export|donations|build|deploy|all]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,6 +46,11 @@ cmd_export() {
   "$PYTHON" export_json.py
 }
 
+cmd_donations() {
+  echo "[donations] 선관위 정치후원금센터 국회의원 후원회 -> web/data/member-donations.json"
+  "$PYTHON" fetch_donations.py
+}
+
 cmd_build() {
   echo "[build] Next.js 정적 빌드"
   (cd web && npm run build)
@@ -60,6 +65,7 @@ case "${1:-all}" in
   collect) cmd_collect ;;
   run)     cmd_run ;;
   export)  cmd_export ;;
+  donations) cmd_donations ;;
   build)   cmd_build ;;
   deploy)  cmd_deploy ;;
   all)
@@ -70,7 +76,7 @@ case "${1:-all}" in
     cmd_deploy
     ;;
   *)
-    echo "usage: $0 {collect|run|export|build|deploy|all}" >&2
+    echo "usage: $0 {collect|run|export|donations|build|deploy|all}" >&2
     exit 2
     ;;
 esac

@@ -214,6 +214,16 @@ export function getMemberContacts() {
   return readJson("member-contacts.json");
 }
 
+/** 선관위 정치후원금센터 국회의원 후원회 정보 (fetch_donations.py 산출물, 이슈 #134). */
+export function getMemberDonations() {
+  return readJson("member-donations.json");
+}
+
+/** 의원 한 명의 후원회 정보. 매칭되지 않은 의원은 null. */
+export function getMemberDonation(monaCd) {
+  return getMemberDonations()?.members?.[monaCd] ?? null;
+}
+
 let __proposalsReverseCache = null;
 
 /** 의원별 대표발의 bill_id 전체 맵 (export_json.py 산출물). */

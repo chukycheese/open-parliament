@@ -17,6 +17,9 @@ import {
   getBillAlternatives,
   getBillMap,
   getMember,
+  getMemberContacts,
+  getMemberDonation,
+  getMemberDonations,
   getMemberProfile,
   getMemberProposalIds,
   getSeminarTopics,
@@ -25,6 +28,15 @@ import {
 } from "@/lib/data";
 import { alternativeForProposal } from "@/lib/billAlternatives.mjs";
 import { formatDate, normalizeDateText } from "@/lib/format";
+import {
+  cleanSourceName,
+  formatDonationEmpty,
+  formatDonationView,
+  safeHttpUrl,
+  shortUrlLabel,
+  telHref,
+  telNumber,
+} from "@/lib/memberDonations.mjs";
 import {
   countProposalOutcomes,
   enrichMemberProposal,
@@ -173,13 +185,36 @@ export default async function MemberPage({ params }) {
   const districtText = cleanDistrictText(member.orig_nm);
   const committeeText = cleanCommitteeText(member.cmits);
 
+  // 의원실 연락처 (이슈 #134) — 열린국회정보가 준 값만 보여 준다.
+  const memberId = member.mona_cd ?? id;
+  const contactsPayload = getMemberContacts();
+  const contacts = contactsPayload?.members?.[memberId] ?? null;
+  const telLink = contacts ? telHref(contacts.tel) : null;
+  const telDisplay = contacts ? telNumber(contacts.tel) : null;
+  const emailLink = contacts?.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contacts.email)
+    ? contacts.email
+    : null;
+  const homepageUrl = contacts ? safeHttpUrl(contacts.homepage) : null;
+  const hasContacts = Boolean(contacts?.tel || contacts?.email || contacts?.office || homepageUrl);
+
+  // 정치후원금 안내 — 등록 후원회가 없거나 동명이인으로 확정하지 못한 의원은 빈 상태로 둔다.
+  const donationsPayload = getMemberDonations();
+  const donationEntry = getMemberDonation(memberId);
+  const donation = donationEntry
+    ? formatDonationView({ ...donationEntry, as_of: donationsPayload?.as_of })
+    : formatDonationEmpty();
+  const donationAsOf = donationsPayload?.as_of ?? null;
+
   const path = `/members/${encodeURIComponent(id)}/`;
 
   return (
     <>
       <JsonLd
         data={jsonLdGraph([
-          personJsonLd(member, path),
+          personJsonLd(member, path, {
+            telephone: telDisplay,
+            email: emailLink,
+          }),
           breadcrumbJsonLd([
             { name: "국회 장부", path: "/" },
             { name: "국회의원", path: "/members/" },
@@ -274,6 +309,135 @@ export default async function MemberPage({ params }) {
             />
 
             <MemberTopicSummary memberId={member.mona_cd} stats={seminarStats} />
+
+            <section className="section" id="contact">
+              <h2>의원실 연락처·정치후원금</h2>
+              <p className="section-lead">
+                의견을 전달하거나 후원하려는 시민이 의원실과 선거관리위원회 정치후원금센터로
+                바로 닿을 수 있게 공개된 연락처와 등록 후원회를 한곳에 두었습니다.
+              </p>
+              <div className="opinion-channels">
+                <div className="panel opinion-channel-card">
+                  <h3>의원실 연락처</h3>
+                  <div className="opinion-channel-body">
+                    {hasContacts ? (
+                      <ul className="opinion-contact-list">
+                        {contacts.tel ? (
+                          <li>
+                            <span className="opinion-contact-label">전화</span>
+                            {telLink ? (
+                              <a href={telLink}>{contacts.tel}</a>
+                            ) : (
+                              <span>{contacts.tel}</span>
+                            )}
+                          </li>
+                        ) : null}
+                        {contacts.email ? (
+                          <li>
+                            <span className="opinion-contact-label">이메일</span>
+                            {emailLink ? (
+                              <a href={`mailto:${emailLink}`}>{contacts.email}</a>
+                            ) : (
+                              <span>{contacts.email}</span>
+                            )}
+                          </li>
+                        ) : null}
+                        {contacts.office ? (
+                          <li>
+                            <span className="opinion-contact-label">의원회관</span>
+                            <span>{contacts.office}</span>
+                          </li>
+                        ) : null}
+                        {homepageUrl ? (
+                          <li>
+                            <a href={homepageUrl} target="_blank" rel="noopener noreferrer">
+                              {shortUrlLabel(homepageUrl)} ↗
+                            </a>
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : (
+                      <p className="subtle opinion-channel-empty">
+                        국회 공개 명단에 {member.status === "이탈" ? "남아 있는" : "등록된"}{" "}
+                        의원실 연락처가 없습니다. 국회 의원 정보에서 확인할 수 있습니다.
+                      </p>
+                    )}
+                    {contactsPayload?.as_of ? (
+                      <p className="subtle opinion-source">
+                        출처 {cleanSourceName(contactsPayload?.source?.name) ?? "열린국회정보"} ·
+                        기준일 {formatDate(contactsPayload.as_of)}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="panel opinion-channel-card">
+                  <h3>정치후원금</h3>
+                  <div className="opinion-channel-body">
+                    {donation.has ? (
+                      <>
+                        <p className="opinion-channel-name donation-title">
+                          <span className={`donation-state donation-state-${donation.tone}`}>
+                            {donation.stateLabel}
+                          </span>
+                          {donation.supportName}
+                        </p>
+                        <ul className="opinion-contact-list">
+                          {donation.representative ? (
+                            <li>
+                              <span className="opinion-contact-label">대표자</span>
+                              <span>{donation.representative}</span>
+                            </li>
+                          ) : null}
+                          <li>
+                            <span className="opinion-contact-label">지정권자</span>
+                            <span>{member.hg_nm}</span>
+                          </li>
+                          {donation.party || donation.district ? (
+                            <li>
+                              <span className="opinion-contact-label">등록 정보</span>
+                              <span>
+                                {[donation.party, donation.district].filter(Boolean).join(" · ")}
+                              </span>
+                            </li>
+                          ) : null}
+                        </ul>
+                        <a
+                          className="donation-link"
+                          href={donation.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {donation.linkLabel} ↗
+                        </a>
+                        {donation.stateNote ? (
+                          <p className="subtle donation-state-note">{donation.stateNote}</p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        <p className="opinion-channel-empty">{donation.message}</p>
+                        <a
+                          className="donation-link"
+                          href={donation.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {donation.linkLabel} ↗
+                        </a>
+                      </>
+                    )}
+                    <p className="donation-tax">{donation.taxNote}</p>
+                    {donation.has && donationAsOf ? (
+                      <p className="subtle opinion-source">
+                        출처 {donation.sourceName} · 기준일 {formatDate(donationAsOf)}. 등록·모금
+                        상태는 이후 바뀔 수 있습니다.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </section>
 
             <section className="section" id="committee">
               <h2>소속 위원회</h2>
