@@ -144,6 +144,19 @@ describe("structured data — 의원·표결·청원", () => {
     assert.equal(node.jobTitle, "전직 국회의원");
   });
 
+  it("의원실 연락처가 있으면 telephone·email을 싣고, 형식이 틀린 값은 비운다", () => {
+    const withContact = personJsonLd({ hg_nm: "홍길동" }, "/members/X/", {
+      telephone: "02-784-5601",
+      email: "office@example.kr",
+    });
+    assert.equal(withContact.telephone, "02-784-5601");
+    assert.equal(withContact.email, "office@example.kr");
+
+    const badEmail = personJsonLd({ hg_nm: "홍길동" }, "/members/X/", { email: "없음" });
+    assert.equal(badEmail.email, undefined);
+    assert.equal(badEmail.telephone, undefined);
+  });
+
   it("표결 WebPage는 처리일과 법안을 about으로 잇는다", () => {
     const node = voteJsonLd(
       { bill_id: "PRC_TEST0001", bill_name: "산업안전보건법 일부개정법률안", proc_dt: "2026-12-02", proc_result: "가결" },

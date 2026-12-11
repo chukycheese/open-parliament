@@ -165,10 +165,16 @@ export function legislationJsonLd(bill, path) {
 }
 
 /** 의원 상세: Person */
-export function personJsonLd(member, path) {
+/**
+ * 의원 상세: Person.
+ * `contact`는 의원실 공개 연락처(이슈 #134). 확인된 값만 넣고, 없으면 비운다.
+ */
+export function personJsonLd(member, path, contact = null) {
   const party = cleanText(member?.poly_nm);
   const district = cleanText(cleanDistrictText(member?.orig_nm));
   const departed = cleanText(member?.status) === "이탈";
+  const telephone = cleanText(contact?.telephone);
+  const email = cleanText(contact?.email);
   return compact({
     "@type": "Person",
     "@id": `${absoluteUrl(path)}#person`,
@@ -177,6 +183,8 @@ export function personJsonLd(member, path) {
     identifier: cleanText(member?.mona_cd),
     url: absoluteUrl(path),
     description: [party, district].filter(Boolean).join(" · ") || null,
+    telephone,
+    email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null,
     affiliation: party ? { "@type": "PoliticalParty", name: party } : undefined,
     memberOf: { "@type": "GovernmentOrganization", name: "대한민국 국회", url: ASSEMBLY_URL },
   });
