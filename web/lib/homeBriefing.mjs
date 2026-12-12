@@ -5,11 +5,18 @@ import { resolveAlternativeLink } from "./billAlternatives.mjs";
 import { evaluateLegislativeNotice, getTodayKst } from "./billOpinion.mjs";
 import { billHref } from "./billPartition.mjs";
 import { collectSidos, parseDistrict } from "./districts.mjs";
+import { DEADLINE_CANDIDATE_BUFFER } from "./liveDeadline.mjs";
 import { cleanCommitteeText, cleanDistrictText } from "./memberDisplay.mjs";
 import { partitionPetitions, todayKstIso } from "./petitions.mjs";
 import { MIN_MEMBER_SAMPLE, participationOf } from "./voteParticipation.mjs";
 
 export const BRIEFING_TOP_LIMIT = 5;
+/**
+ * 브리핑 목록의 후보 여유분.
+ * 정적 빌드 뒤 날짜가 바뀌면 마감이 지난 항목이 빠지므로, 화면(limit)보다
+ * 여유 있게 후보를 실어 보내 브라우저가 다시 골라도 목록이 비지 않게 한다.
+ */
+export const BRIEFING_DEADLINE_CANDIDATE_BUFFER = DEADLINE_CANDIDATE_BUFFER;
 
 function cleanText(value) {
   if (value == null) return null;
@@ -72,6 +79,7 @@ export function selectUrgentNotices({
     seenBillIds.add(bill.bill_id);
     matched.push({
       bill_id: bill.bill_id,
+      status: "ongoing",
       bill_name: bill.bill_name,
       proposer: cleanText(bill.proposer),
       committee: cleanText(bill.committee),
@@ -109,8 +117,13 @@ export function selectUrgentNotices({
       ? reportedOngoing
       : ongoingRawCount;
 
+  // propose_date는 화면에 쓰지 않으므로 빼고, 브라우저 재계산용 후보를 여유 있게 남긴다.
+  const serialized = matched.map(({ propose_date, ...rest }) => rest);
+  const max = Math.max(0, limit);
+
   return {
-    items: matched.slice(0, Math.max(0, limit)).map(({ propose_date, ...rest }) => rest),
+    items: serialized.slice(0, max),
+    candidates: serialized.slice(0, max + BRIEFING_DEADLINE_CANDIDATE_BUFFER),
     asOf: refDate,
     totalOngoingCount,
     matchedOngoingCount: matched.length,
@@ -137,7 +150,7 @@ export function selectUrgentPetitions({
     sortBy: "deadline_asc",
   });
 
-  const items = ongoing.slice(0, Math.max(0, limit)).map((p) => ({
+  const serialized = ongoing.map((p) => ({
     petit_id: p.petit_id,
     title: p.title || "",
     stage: p.stage || "",
@@ -145,7 +158,14 @@ export function selectUrgentPetitions({
     realm: cleanText(p.realm),
     agree_count: p.agree_count,
     agree_goal: p.agree_goal,
+    // 브라우저가 접속 시각(KST) 기준으로 다시 판정할 때 필요한 원천 필드.
+    is_ongoing: true,
+    agree_begin_date: p.agree_begin_date ?? null,
     agree_end_date: p.agree_end_date ?? null,
+    ended_date: p.ended_date ?? null,
+    result_label: p.result_label ?? null,
+    result_date: p.result_date ?? null,
+    step_label: p.step_label ?? null,
     daysLeft: p.daysLeft,
     remainingDaysLabel: p.remainingDaysLabel,
     remainingAgrees: p.remainingAgrees,
@@ -155,8 +175,11 @@ export function selectUrgentPetitions({
     petition_url: p.petition_url ?? null,
   }));
 
+  const max = Math.max(0, limit);
+
   return {
-    items,
+    items: serialized.slice(0, max),
+    candidates: serialized.slice(0, max + BRIEFING_DEADLINE_CANDIDATE_BUFFER),
     asOf: refDate,
     totalOngoingCount: ongoing.length,
   };

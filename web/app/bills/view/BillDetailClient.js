@@ -33,7 +33,8 @@ export default function BillDetailClient() {
           setState({ status: "not-found", bill: null, relatedPetitions: [], error: null });
           return;
         }
-        const today = petitionsData?.as_of_date || todayKstIso();
+        // 이 화면은 브라우저에서 데이터를 받아 그리므로, 마감 라벨은 접속 시각(KST)으로 바로 센다.
+        const today = todayKstIso();
         const rawRelated = petitionsData?.by_bill?.[id] ?? [];
         const relatedPetitions = rawRelated
           .map((p) => decoratePetition(p, today))

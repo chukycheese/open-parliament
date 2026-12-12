@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import MyDistrictEntry from "@/components/MyDistrictEntry";
+import { useKstToday } from "@/components/useKstToday";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
 import { formatDate } from "@/lib/format";
-import { resolveDistrictMemberBriefings } from "@/lib/homeBriefing.mjs";
+import { BRIEFING_TOP_LIMIT, formatNoticeDDayLabel, resolveDistrictMemberBriefings } from "@/lib/homeBriefing.mjs";
+import { liveDeadlineNote, liveNoticePanel, livePetitionPanel } from "@/lib/liveDeadline.mjs";
 import { clearMyDistrict, myDistrictHref, readMyDistrict } from "@/lib/myDistrict.mjs";
 import { partyColor } from "@/lib/parties";
 import { getLegacyBillRedirectHref } from "@/lib/urlFilters.mjs";
@@ -175,6 +177,9 @@ function DistrictBriefingCard({ savedDistrict, memberBriefings, onClear }) {
 export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
   const [savedDistrict, setSavedDistrict] = useState(null);
   const [redirecting, setRedirecting] = useState(false);
+  // 정적 빌드 다음 날 접속해도 `오늘 마감`·`N일 남음`이 옳게 보이도록,
+  // 마운트 뒤 브라우저의 KST 오늘 날짜로 다시 판정한다. (첫 렌더는 빌드 값 그대로)
+  const today = useKstToday();
 
   useEffect(() => {
     const redirectHref = getLegacyBillRedirectHref(window.location.search);
@@ -193,8 +198,20 @@ export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
     );
   }
 
-  const urgentNotices = briefing?.urgentNotices ?? { items: [], totalOngoingCount: 0 };
-  const urgentPetitions = briefing?.urgentPetitions ?? { items: [], totalOngoingCount: 0 };
+  const urgentNotices = useMemo(
+    () =>
+      today
+        ? liveNoticePanel(briefing?.urgentNotices, today, BRIEFING_TOP_LIMIT)
+        : briefing?.urgentNotices ?? { items: [], totalOngoingCount: 0 },
+    [briefing, today],
+  );
+  const urgentPetitions = useMemo(
+    () =>
+      today
+        ? livePetitionPanel(briefing?.urgentPetitions, today, BRIEFING_TOP_LIMIT)
+        : briefing?.urgentPetitions ?? { items: [], totalOngoingCount: 0 },
+    [briefing, today],
+  );
   const recentVotes = briefing?.recentVotes ?? { items: [], totalCount: 0 };
   const recentCommitteeMoves = briefing?.recentCommitteeMoves ?? [];
   const memberBriefings = briefing?.memberBriefings ?? [];
@@ -292,56 +309,63 @@ export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
                 <a href="/notices/">입법예고 페이지에서 확인하기 →</a>
               </p>
             ) : (
-              <ul className="home-briefing-list">
-                {urgentNotices.items.map((item) => {
-                  const isUrgent = item.daysRemaining !== null && item.daysRemaining <= 3;
-                  const deadlineText = formatShortDeadline(item.end_date);
-                  return (
-                    <li key={item.bill_id} className="home-briefing-item">
-                      <div className="home-item-badges">
-                        <span
-                          className={`badge ${
-                            isUrgent ? "home-badge-urgent" : "petition-badge-ongoing"
-                          }`}
-                        >
-                          {item.dDayLabel}
-                        </span>
-                        {item.committee ? (
-                          <span className="badge">{item.committee}</span>
-                        ) : null}
-                        {deadlineText ? (
-                          <span className="home-item-date">{deadlineText}</span>
-                        ) : null}
-                      </div>
-
-                      <h4 className="home-item-title">
-                        <a href={item.href}>{item.bill_name}</a>
-                      </h4>
-
-                      {item.one_line_summary ? (
-                        <p className="home-item-summary">{item.one_line_summary}</p>
-                      ) : null}
-
-                      <div className="home-item-foot">
-                        <span>{item.proposer || "발의자 정보 없음"}</span>
-                        <div className="home-item-links">
-                          <a href={item.href}>의견 보내기 →</a>
-                          {item.link_url ? (
-                            <a
-                              href={item.link_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="subtle"
-                            >
-                              국회입법예고 ↗
-                            </a>
+              <>
+                <ul className="home-briefing-list">
+                  {urgentNotices.items.map((item) => {
+                    const isUrgent = item.daysRemaining !== null && item.daysRemaining <= 3;
+                    const deadlineText = formatShortDeadline(item.end_date);
+                    return (
+                      <li key={item.bill_id} className="home-briefing-item">
+                        <div className="home-item-badges">
+                          <span
+                            className={`badge ${
+                              isUrgent ? "home-badge-urgent" : "petition-badge-ongoing"
+                            }`}
+                          >
+                            {formatNoticeDDayLabel(item.daysRemaining)}
+                          </span>
+                          {item.committee ? (
+                            <span className="badge">{item.committee}</span>
+                          ) : null}
+                          {deadlineText ? (
+                            <span className="home-item-date">{deadlineText}</span>
                           ) : null}
                         </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+
+                        <h4 className="home-item-title">
+                          <a href={item.href}>{item.bill_name}</a>
+                        </h4>
+
+                        {item.one_line_summary ? (
+                          <p className="home-item-summary">{item.one_line_summary}</p>
+                        ) : null}
+
+                        <div className="home-item-foot">
+                          <span>{item.proposer || "발의자 정보 없음"}</span>
+                          <div className="home-item-links">
+                            <a href={item.href}>의견 보내기 →</a>
+                            {item.link_url ? (
+                              <a
+                                href={item.link_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="subtle"
+                              >
+                                국회입법예고 ↗
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {urgentNotices.droppedCount > 0 ? (
+                  <p className="subtle home-panel-note">
+                    {liveDeadlineNote(urgentNotices.droppedCount, today)}
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
 
@@ -368,60 +392,67 @@ export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
                 <a href="/petitions/">청원 목록 보기 →</a>
               </p>
             ) : (
-              <ul className="home-briefing-list">
-                {urgentPetitions.items.map((p) => {
-                  const isUrgent = p.daysLeft !== null && p.daysLeft <= 3;
-                  return (
-                    <li key={p.petit_id} className="home-briefing-item">
-                      <div className="home-item-badges">
-                        <span
-                          className={`badge ${
-                            isUrgent ? "home-badge-urgent" : "petition-badge-ongoing"
-                          }`}
-                        >
-                          {p.remainingDaysLabel}
-                        </span>
-                        {p.stage ? <span className="badge">{p.stage}</span> : null}
-                        {p.committee || p.realm ? (
-                          <span className="badge">{p.committee || p.realm}</span>
-                        ) : null}
-                      </div>
+              <>
+                <ul className="home-briefing-list">
+                  {urgentPetitions.items.map((p) => {
+                    const isUrgent = p.daysLeft !== null && p.daysLeft <= 3;
+                    return (
+                      <li key={p.petit_id} className="home-briefing-item">
+                        <div className="home-item-badges">
+                          <span
+                            className={`badge ${
+                              isUrgent ? "home-badge-urgent" : "petition-badge-ongoing"
+                            }`}
+                          >
+                            {p.remainingDaysLabel}
+                          </span>
+                          {p.stage ? <span className="badge">{p.stage}</span> : null}
+                          {p.committee || p.realm ? (
+                            <span className="badge">{p.committee || p.realm}</span>
+                          ) : null}
+                        </div>
 
-                      <h4 className="home-item-title">
-                        <a href={p.href}>{p.title}</a>
-                      </h4>
+                        <h4 className="home-item-title">
+                          <a href={p.href}>{p.title}</a>
+                        </h4>
 
-                      <div className="home-petition-progress">
-                        <div
-                          className="petition-progress-track"
-                          role="progressbar"
-                          aria-valuenow={Math.min(p.agree_count, p.agree_goal || 50000)}
-                          aria-valuemin={0}
-                          aria-valuemax={p.agree_goal || 50000}
-                          aria-label="청원 동의 진행률"
-                        >
+                        <div className="home-petition-progress">
                           <div
-                            className="petition-progress-fill"
-                            style={{ width: `${p.progressPct}%` }}
-                          />
+                            className="petition-progress-track"
+                            role="progressbar"
+                            aria-valuenow={Math.min(p.agree_count, p.agree_goal || 50000)}
+                            aria-valuemin={0}
+                            aria-valuemax={p.agree_goal || 50000}
+                            aria-label="청원 동의 진행률"
+                          >
+                            <div
+                              className="petition-progress-fill"
+                              style={{ width: `${p.progressPct}%` }}
+                            />
+                          </div>
+                          <div className="home-petition-meta">
+                            <span>
+                              동의 <strong>{p.agree_count.toLocaleString("ko-KR")}명</strong> (
+                              {p.progressPct}%)
+                            </span>
+                            <span>
+                              남은 동의{" "}
+                              <strong>
+                                {(p.remainingAgrees ?? 0).toLocaleString("ko-KR")}명
+                              </strong>
+                            </span>
+                          </div>
                         </div>
-                        <div className="home-petition-meta">
-                          <span>
-                            동의 <strong>{p.agree_count.toLocaleString("ko-KR")}명</strong> (
-                            {p.progressPct}%)
-                          </span>
-                          <span>
-                            남은 동의{" "}
-                            <strong>
-                              {(p.remainingAgrees ?? 0).toLocaleString("ko-KR")}명
-                            </strong>
-                          </span>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {urgentPetitions.droppedCount > 0 ? (
+                  <p className="subtle home-panel-note">
+                    {liveDeadlineNote(urgentPetitions.droppedCount, today)}
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         </div>
