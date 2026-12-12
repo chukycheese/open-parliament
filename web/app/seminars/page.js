@@ -4,6 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SeminarWeek from "@/components/SeminarWeek";
 import TopicLandscape from "@/components/TopicLandscape";
 import { getSeminarData, getSeminarTopics } from "@/lib/data";
+import { kstDate } from "@/lib/kstTime.mjs";
 import { pageSeo } from "@/lib/pageSeo.mjs";
 import { decorateEvents, normalizeToday } from "@/lib/seminars.mjs";
 
@@ -23,6 +24,8 @@ export default function SeminarsPage() {
   const today = normalizeToday();
   const coverage = stats?.coverage?.seminars;
   const window = raw?.window;
+  // generated_at은 UTC 타임스탬프라 앞 10자를 자르면 하루 밀린다 — KST 날짜로 옮긴다.
+  const updatedDate = kstDate(raw?.generated_at);
 
   return (
     <>
@@ -54,9 +57,7 @@ export default function SeminarsPage() {
           </span>
           <span>
             갱신{" "}
-            <strong>
-              {raw?.generated_at ? normalizeToday(new Date(raw.generated_at)) : "—"}
-            </strong>
+            <strong>{updatedDate ?? "—"}</strong>
           </span>
           <span>출처 국회도서관 「국회의원 세미나 일정」</span>
         </div>

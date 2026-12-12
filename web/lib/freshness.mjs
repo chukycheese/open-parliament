@@ -1,21 +1,13 @@
-export const STALE_THRESHOLD_HOURS = 48;
+import { kstDate, parseTimestamp } from "./kstTime.mjs";
 
-function parseTimestamp(value) {
-  if (!value || typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return new Date(`${trimmed}T23:59:59+09:00`);
-  }
-  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(trimmed)) {
-    return new Date(`${trimmed.replace(" ", "T")}Z`);
-  }
-  return new Date(trimmed);
-}
+export const STALE_THRESHOLD_HOURS = 48;
 
 /**
  * Determine whether dataset update metadata is stale relative to `now`.
  * YYYY-MM-DD dates are interpreted as end-of-day KST (23:59:59+09:00) so a
  * bill batch updated yesterday does not false-positive before 48h have elapsed.
+ * Offset-less `YYYY-MM-DD HH:MM:SS` is the pipeline's SQLite UTC timestamp.
+ * (해석 규칙은 lib/kstTime.mjs parseTimestamp 하나만 둔다.)
  */
 export function checkDataStaleness(
   updated,
@@ -71,7 +63,7 @@ export function evaluateFreshness(
 
   const updated =
     meta.updated ||
-    (typeof meta.latestCreatedAt === "string" ? meta.latestCreatedAt.slice(0, 10) : null) ||
+    (typeof meta.latestCreatedAt === "string" ? kstDate(meta.latestCreatedAt) : null) ||
     null;
   const latestProposeDate = meta.latestProposeDate || null;
   const blockedCount =

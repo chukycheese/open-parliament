@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEED_TITLE, SITE_DESCRIPTION, SITE_URL } from "../lib/seo.mjs";
+import { kstParts } from "../lib/kstTime.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -49,21 +50,23 @@ export function escapeXml(value) {
 }
 
 /**
- * "YYYY-MM-DD" / "YYYY-MM-DD HH:MM:SS" 를 KST(+0900) Date 구성요소로 바꾼다.
- * 실패하면 null.
+ * 날짜·타임스탬프를 KST(+0900) Date 구성요소로 바꾼다.
+ *
+ * - `YYYY-MM-DD`(발의일·표결일)는 이미 KST 달력 날짜라 그대로 쓴다.
+ * - `created_at`(SQLite UTC `YYYY-MM-DD HH:MM:SS`)은 UTC라 +9시간 옮긴다.
+ *   예전에는 created_at을 KST로 오인해 lastBuildDate가 9시간 빠르고,
+ *   UTC 15:00~23:59 수집분은 날짜까지 하루 앞섰다.
  */
 function parseKst(value) {
-  const m = String(value ?? "").match(
-    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/,
-  );
-  if (!m) return null;
+  const parts = kstParts(value);
+  if (!parts) return null;
   return {
-    y: Number(m[1]),
-    mo: Number(m[2]),
-    d: Number(m[3]),
-    h: Number(m[4] ?? 0),
-    mi: Number(m[5] ?? 0),
-    s: Number(m[6] ?? 0),
+    y: parts.year,
+    mo: parts.month,
+    d: parts.day,
+    h: parts.hour,
+    mi: parts.minute,
+    s: parts.second,
   };
 }
 

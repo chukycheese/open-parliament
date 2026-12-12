@@ -47,7 +47,12 @@ function toCount(value) {
   return num;
 }
 
-/** "2026-12-10" → "2026.12.10" (formatDate와 같은 표기, 시각은 버린다). */
+/**
+ * "2026-12-10" → "2026.12.10" (formatDate와 같은 표기, 시각은 버린다).
+ *
+ * 이 파일의 날짜는 손으로 적은 KST 값이다(국회 표결이 열린 한국 시각).
+ * UTC 타임스탬프가 아니므로 lib/kstTime.mjs로 옮기지 않는다.
+ */
 export function formatSecretVoteDate(value) {
   const text = cleanText(value);
   if (!text) return null;
@@ -56,7 +61,7 @@ export function formatSecretVoteDate(value) {
   return `${year}.${month}.${day}`;
 }
 
-/** "2026-12-10 18:01" → "2026.12.10 18:01" */
+/** "2026-12-10 18:01" → "2026.12.10 18:01" (declared_at도 이미 KST 시각) */
 export function formatSecretVoteTimestamp(value) {
   const text = cleanText(value);
   if (!text) return null;

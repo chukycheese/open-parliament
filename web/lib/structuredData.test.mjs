@@ -190,6 +190,12 @@ describe("structured data — 공통", () => {
     assert.equal(isoDate(null), null);
   });
 
+  it("isoDate는 타임스탬프를 KST 날짜로 옮긴다 (UTC 자정 경계)", () => {
+    assert.equal(isoDate("2026-12-02 14:59:59"), "2026-12-02");
+    assert.equal(isoDate("2026-12-02 15:00:00"), "2026-12-03");
+    assert.equal(isoDate("2026-12-11T22:20:37Z"), "2026-12-12");
+  });
+
   it("breadcrumb은 위치를 1부터 매긴다", () => {
     const node = breadcrumbJsonLd([
       { name: "국회 장부", path: "/" },

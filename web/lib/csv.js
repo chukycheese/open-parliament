@@ -1,3 +1,5 @@
+import { todayKst } from "./kstTime.mjs";
+
 export const CSV_BOM = "\uFEFF";
 
 export const BILL_CSV_COLUMNS = [
@@ -58,13 +60,10 @@ export function billsToCsv(bills) {
 }
 
 /**
- * Build a local-date-stamped CSV filename.
+ * 파일명에 쓰는 날짜는 화면과 같은 KST 기준이다 (기기 시간대가 달라도 같은 날짜).
  */
 export function buildCsvFilename(date = new Date()) {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `open-parliament-bills-${yyyy}-${mm}-${dd}.csv`;
+  return `open-parliament-bills-${todayKst(date) ?? ""}.csv`;
 }
 
 /**
@@ -103,18 +102,16 @@ export function voteRosterToCsv(
 }
 
 /**
- * Build a local-date-stamped CSV filename for a plenary vote roster.
+ * 표결 명단 CSV 파일명도 화면과 같은 KST 날짜를 쓴다.
  */
 export function buildVoteCsvFilename(billId = "", date = new Date()) {
-  const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
+  const yyyy = todayKst(date) ?? "";
   const safeId = String(billId || "")
     .trim()
     .replace(/[^A-Za-z0-9_-]/g, "_");
   return safeId
-    ? `open-parliament-vote-${safeId}-${yyyy}-${mm}-${dd}.csv`
-    : `open-parliament-vote-${yyyy}-${mm}-${dd}.csv`;
+    ? `open-parliament-vote-${safeId}-${yyyy}.csv`
+    : `open-parliament-vote-${yyyy}.csv`;
 }
 
 /**

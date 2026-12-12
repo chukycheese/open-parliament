@@ -23,6 +23,7 @@ import { buildVoteParticipation } from "../lib/voteParticipation.mjs";
 import { buildProposerStats } from "../lib/proposerKind.mjs";
 import { buildSessionStats } from "../lib/sessions.mjs";
 import { buildAttendanceStats } from "../lib/attendance.mjs";
+import { todayKst } from "../lib/kstTime.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -72,8 +73,7 @@ function monthRange(start, end) {
 }
 
 function currentMonthKst() {
-  const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return todayKst().slice(0, 7);
 }
 
 /** 「위원회」 접미사를 뗀 짧은 상임위 이름. 특별위원회는 '특별'까지만 남긴다. */

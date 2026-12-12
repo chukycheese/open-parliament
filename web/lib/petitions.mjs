@@ -1,3 +1,5 @@
+import { todayKst } from "./kstTime.mjs";
+
 export const AGREE_GOAL = 50000;
 export const RESULT_PENDING_LABEL = "결과 확인 중";
 export const EMPTY_DATA_LABEL = "자료 없음";
@@ -11,8 +13,7 @@ export const SORT_OPTIONS = [
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function todayKstIso(now = new Date()) {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().slice(0, 10);
+  return todayKst(now);
 }
 
 function parseIsoDateUtcMs(isoDate) {

@@ -74,7 +74,7 @@ describe("csv helpers", () => {
     assert.equal(escapeCsvCell("=1,2"), `"'=1,2"`);
   });
 
-  it("formats local-date CSV filename", () => {
+  it("formats KST-date CSV filename", () => {
     assert.equal(
       buildCsvFilename(new Date(2026, 11, 2)),
       "open-parliament-bills-2026-12-02.csv",
@@ -82,6 +82,18 @@ describe("csv helpers", () => {
     assert.equal(
       buildCsvFilename(new Date(2026, 0, 5)),
       "open-parliament-bills-2026-01-05.csv",
+    );
+  });
+
+  it("stamps the CSV filename with the KST date, not the device's local date", () => {
+    // UTC 2026-12-11 22:20 = KST 2026-12-12 07:20
+    assert.equal(
+      buildCsvFilename(new Date("2026-12-11T22:20:00Z")),
+      "open-parliament-bills-2026-12-12.csv",
+    );
+    assert.equal(
+      buildCsvFilename(new Date("2026-12-11T14:59:00Z")),
+      "open-parliament-bills-2026-12-11.csv",
     );
   });
 
@@ -116,6 +128,10 @@ describe("csv helpers", () => {
     assert.equal(
       buildVoteCsvFilename("", new Date(2026, 11, 4)),
       "open-parliament-vote-2026-12-04.csv",
+    );
+    assert.equal(
+      buildVoteCsvFilename("PRC_123/A", new Date("2026-12-11T22:20:00Z")),
+      "open-parliament-vote-PRC_123_A-2026-12-12.csv",
     );
   });
 });

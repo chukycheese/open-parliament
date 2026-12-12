@@ -6,6 +6,7 @@
  * 근거 없는 값이 실리면 안 된다는 이 저장소의 원칙을 구조화 데이터에도 적용한다.
  */
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "./seo.mjs";
+import { kstDate } from "./kstTime.mjs";
 import { cleanDistrictText } from "./memberDisplay.mjs";
 
 export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
@@ -46,12 +47,13 @@ function truncate(value, max) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** `2026-12-01 09:00:00`·`2026-12-01` → `2026-12-01`. 형식이 아니면 null. */
+/**
+ * `2026-12-01`·`2026-12-01 09:00:00` → `2026-12-01`.
+ * 날짜만 있는 값은 그대로, 타임스탬프는 KST 날짜로 바꿔 준다(JSON-LD는 날짜만 쓴다).
+ * 형식이 아니면 null.
+ */
 export function isoDate(value) {
-  const text = cleanText(value);
-  if (!text) return null;
-  const head = text.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(head) ? head : null;
+  return kstDate(cleanText(value));
 }
 
 /** null 필드를 지운다 (JSON-LD에 빈 값이 남지 않게). */
