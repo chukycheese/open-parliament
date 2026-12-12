@@ -10,6 +10,7 @@ import {
 } from "./billPartition.mjs";
 import { buildFilterOptions } from "./billFilter.mjs";
 import { buildMemberProposalsReverseMap, getTodayKst } from "./billOpinion.mjs";
+import { kstDate } from "./kstTime.mjs";
 import { buildOngoingNoticeItems } from "./notices.mjs";
 import { findPetitionsForBill, todayKstIso } from "./petitions.mjs";
 import { buildSecretVotesFeed } from "./secretVotes.mjs";
@@ -60,8 +61,12 @@ export function getMeta(bills, exportMetaOverride = undefined) {
   const latestProposeDate = exportMeta?.latest_propose_date || fallbackProposeDate || null;
   return {
     count: bills.length,
-    updated: latestCreatedAt ? latestCreatedAt.slice(0, 10) : null,
+    // latest_created_at·created_at은 SQLite UTC 타임스탬프다. 앞 10자를 그대로 자르면
+    // UTC 15:00 이후 값이 KST 기준 하루 전으로 보인다(예: 2026-12-11 22:17 UTC =
+    // 2026-12-12 07:17 KST). 화면에 쓰는 날짜는 KST로 옮긴다.
+    updated: kstDate(latestCreatedAt),
     latestCreatedAt,
+    // latest_propose_date는 국회가 공표한 발의일(이미 KST 달력 날짜)이라 변환하지 않는다.
     latestProposeDate: latestProposeDate ? latestProposeDate.slice(0, 10) : null,
     exportedAt: exportMeta?.exported_at || null,
     isRepoSnapshot: exportMeta ? Boolean(exportMeta.is_repo_snapshot) : true,

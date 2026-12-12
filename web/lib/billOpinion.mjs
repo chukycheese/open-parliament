@@ -6,6 +6,7 @@
  * - 대표발의 의원·의원실 확인된 연락처 연결 (미확인 값 생성·추정 금지)
  * - 법안 근거 기반 의견 메일 초안 생성 (자동 전송 없음)
  */
+import { todayKst } from "./kstTime.mjs";
 
 export const COMMITTEE_ALIASES = {
   재정경제기획위원회: "기획재정위원회",
@@ -58,18 +59,10 @@ export function diffIsoDays(laterIso, earlierIso) {
 
 /**
  * KST(Asia/Seoul) 기준 YYYY-MM-DD 날짜 문자열을 반환한다.
+ * 구현은 lib/kstTime.mjs 한 곳에 둔다.
  */
 export function getTodayKst(now = new Date()) {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(now);
-  } catch {
-    return new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
-  }
+  return todayKst(now);
 }
 
 export function describeBillStage(bill) {

@@ -159,7 +159,9 @@ describe("freshness helpers", () => {
       total_backlog_count: 23054,
     });
     assert.equal(fromExport.count, 2);
-    assert.equal(fromExport.updated, "2026-12-08");
+    // latest_created_at은 SQLite UTC 2026-12-08 15:03:02 = KST 2026-12-09 00:03:02
+    assert.equal(fromExport.updated, "2026-12-09");
+    assert.equal(fromExport.latestCreatedAt, "2026-12-08 15:03:02");
     assert.equal(fromExport.latestProposeDate, "2026-12-04");
     assert.equal(fromExport.isRepoSnapshot, false);
     assert.equal(fromExport.pendingCount, 42);
@@ -168,9 +170,43 @@ describe("freshness helpers", () => {
 
     const fallback = getMeta(bills, null);
     assert.equal(fallback.isRepoSnapshot, true);
-    assert.equal(fallback.updated, "2026-12-08");
+    assert.equal(fallback.updated, "2026-12-09"); // created_at UTC 15:03 → KST 다음 날
     assert.equal(fallback.latestProposeDate, "2026-12-04");
     assert.equal(fallback.pendingCount, null);
+  });
+
+  it("keeps the KST calendar date when the UTC timestamp is before 15:00", () => {
+    const bills = [
+      { propose_date: "2026-12-01", created_at: "2026-12-08 14:59:59" },
+      { propose_date: "2026-12-04", created_at: "2026-12-08 15:00:00" },
+    ];
+    const before = getMeta([bills[0]], {
+      is_repo_snapshot: false,
+      latest_created_at: "2026-12-08 14:59:59",
+      latest_propose_date: "2026-12-01",
+    });
+    assert.equal(before.updated, "2026-12-08");
+
+    const atBoundary = getMeta([bills[1]], {
+      is_repo_snapshot: false,
+      latest_created_at: "2026-12-08 15:00:00",
+      latest_propose_date: "2026-12-04",
+    });
+    assert.equal(atBoundary.updated, "2026-12-09");
+  });
+
+  it("uses the KST date for the snapshot banner despite the raw UTC latest_created_at", () => {
+    // 저장소 스냅샷 export-meta.json의 실제 값 (2026-11-25 15:03:02 UTC = 11-26 KST)
+    const meta = getMeta([], {
+      is_repo_snapshot: true,
+      exported_at: "2026-11-25T15:03:02Z",
+      latest_created_at: "2026-11-25 15:03:02",
+      latest_propose_date: "2026-11-23",
+    });
+    assert.equal(meta.updated, "2026-11-26");
+    const freshness = evaluateFreshness(meta, null);
+    assert.equal(freshness.updated, "2026-11-26");
+    assert.equal(freshness.bannerKind, "snapshot");
   });
 
   it("warns in prebuild on repo snapshot or missing export-meta without failing", () => {

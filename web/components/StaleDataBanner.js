@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Clock, Info } from "lucide-react";
 import { evaluateFreshness } from "@/lib/freshness.mjs";
-import { formatDate } from "@/lib/format";
+import { formatKstDate } from "@/lib/kstTime.mjs";
 
 export default function StaleDataBanner({ meta, updated }) {
   const resolvedMeta = meta ?? (updated ? { isRepoSnapshot: false, updated } : null);
@@ -35,7 +35,7 @@ export default function StaleDataBanner({ meta, updated }) {
         <Info className="stale-banner-icon" size={18} aria-hidden="true" />
         <p className="stale-banner-text">
           <strong>스냅샷 미리보기</strong> · 저장소에 포함된 기준 스냅샷 데이터(
-          {freshness.updated ? `기준일 ${formatDate(freshness.updated)}` : "로컬 스냅샷"}
+          {freshness.updated ? `기준일 ${formatKstDate(freshness.updated)}` : "로컬 스냅샷"}
           )로 빌드되었습니다. 최신 데이터를 반영하려면 데이터 내보내기(
           <code>npm run export:data</code>) 후 다시 빌드하세요.
         </p>
@@ -56,7 +56,7 @@ export default function StaleDataBanner({ meta, updated }) {
           법안 {freshness.pendingCount.toLocaleString("ko-KR")}건이 순차 요약 대기
           중입니다.
           {freshness.latestProposeDate
-            ? ` (공개된 최신 발의일 ${formatDate(freshness.latestProposeDate)})`
+            ? ` (공개된 최신 발의일 ${formatKstDate(freshness.latestProposeDate)})`
             : ""}
         </p>
       </aside>
@@ -69,7 +69,7 @@ export default function StaleDataBanner({ meta, updated }) {
       <AlertTriangle className="stale-banner-icon" size={18} aria-hidden="true" />
       <p className="stale-banner-text">
         <strong>데이터 갱신 지연 안내</strong> · 최근 파이프라인 내보내기(
-        {formatDate(delayDate)})로부터 {freshness.ageDays}일 이상 지났습니다.
+        {formatKstDate(delayDate)})로부터 {freshness.ageDays}일 이상 지났습니다.
         국회 Open API 점검이나 일일 수집 작업 지연으로 최신 법안 반영이 늦어질
         수 있습니다.
         {freshness.hasBacklog

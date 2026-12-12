@@ -14,6 +14,7 @@ import { STATIC_BILL_LIMIT, selectStaticBillIds } from "../lib/billPartition.mjs
 import { buildRobotsTxt } from "../lib/robots.mjs";
 import { SITE_URL } from "../lib/seo.mjs";
 import { STATIC_SITEMAP_ROUTES } from "../lib/seoRoutes.mjs";
+import { kstDate } from "../lib/kstTime.mjs";
 
 const MAX_SITEMAP_URLS = 50000;
 
@@ -39,9 +40,8 @@ export function escapeXml(value) {
 }
 
 function validDate(value) {
-  if (!value || typeof value !== "string") return null;
-  const trimmed = value.trim().slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null;
+  // lastmod는 날짜만 쓴다. 날짜만 있는 값은 그대로, 타임스탬프는 KST 날짜로 옮긴다.
+  return kstDate(value);
 }
 
 /**

@@ -45,7 +45,7 @@ import {
 import { cleanCommitteeText, cleanDistrictText } from "@/lib/memberDisplay.mjs";
 import { formatMemberCitation } from "@/lib/citation.mjs";
 import { partyColor } from "@/lib/parties";
-import { getTrialsByMemberName } from "@/lib/trials";
+import { getTrialsByMemberName, getTrialsData } from "@/lib/trials";
 import { statusTone } from "@/lib/trialConstants";
 import { MIN_MEMBER_SAMPLE, participationOf, rateOf } from "@/lib/voteParticipation.mjs";
 import { OG_DEFAULTS, OG_IMAGE, SITE_URL } from "@/lib/seo";
@@ -125,6 +125,8 @@ export default async function MemberPage({ params }) {
   }
   const { member, votes, proposals = [], partners = [] } = data;
   const trials = getTrialsByMemberName(member.hg_nm);
+  // 재판 데이터 기준일은 trials.json의 updated_at을 쓴다 (하드코딩하면 데이터와 어긋난다).
+  const trialsUpdatedAt = getTrialsData()?.updated_at ?? null;
   const seminarStats = getSeminarTopics();
   const profile = getMemberProfile(member.mona_cd);
   const billMap = getBillMap();
@@ -479,7 +481,7 @@ export default async function MemberPage({ params }) {
                   <a href={`/trials/#m-${encodeURIComponent(member.hg_nm)}`}>
                     재판 탭의 {member.hg_nm} 의원 사건
                   </a>
-                  에서 확인하세요. 기준일 2026-11-30.
+                  에서 확인하세요. {trialsUpdatedAt ? `기준일 ${formatDate(trialsUpdatedAt)}.` : null}
                 </p>
               </section>
             ) : null}

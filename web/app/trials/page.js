@@ -9,7 +9,7 @@ import {
   getTrialsData,
 } from "@/lib/trials";
 import { CATEGORIES } from "@/lib/trialConstants";
-import { normalizeDateText } from "@/lib/format";
+import { formatDate, normalizeDateText } from "@/lib/format";
 import SeatLossRisk from "./SeatLossRisk";
 import TrialsExplorer from "./TrialsExplorer";
 import { pageSeo } from "@/lib/pageSeo.mjs";
@@ -71,7 +71,7 @@ export default function TrialsPage() {
 
         <div className="meta-line">
           <span>
-            기준일 <strong>2026.11.30</strong>
+            기준일 <strong>{formatDate(updatedAt)}</strong>
           </span>
           <span>
             정리한 사건 <strong>{stats.total}건</strong> · 의원{" "}

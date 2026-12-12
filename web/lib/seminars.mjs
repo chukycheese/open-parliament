@@ -6,16 +6,17 @@
  * - 점수·평가 없이 건수만 다룬다.
  */
 import { classifyTopics, TOPICS, TOPIC_ORDER, OTHER_TOPIC, topicLabel } from "./topicTags.mjs";
+import { todayKst } from "./kstTime.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 
 /**
  * 빌드 시점의 "오늘"을 한국 시간(Asia/Seoul) 기준 YYYY-MM-DD로 돌려준다.
- * CI 러너는 UTC라 그대로 쓰면 하루가 어긋난다.
+ * CI 러너는 UTC라 그대로 쓰면 하루가 어긋난다 (구현은 lib/kstTime.mjs 하나만 둔다).
  */
 export function normalizeToday(now = new Date()) {
-  return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return todayKst(now);
 }
 
 export function toISODate(value) {
