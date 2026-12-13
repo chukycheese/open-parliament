@@ -378,6 +378,101 @@ class KeyArticlesExtractAndPersistTest(unittest.TestCase):
             self.assertEqual(len(legacy_rows), 1)
             self.assertNotIn("key_articles", legacy_rows[0])
 
+    def test_backfill_articles_populates_only_missing_rows_without_llm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sqlite_path = str(Path(tmp) / "bills.db")
+            db.init_db(sqlite_path)
+
+            base_summary = {
+                "one_line_summary": "테스트 요약.",
+                "key_points": ["포인트1", "포인트2", "포인트3"],
+                "stakeholder_impact": {"citizens": "시민.", "industry": "산업."},
+                "issues_and_debates": "쟁점.",
+                "tags": ["#테스트"],
+            }
+            for bid, bno, dt, extra in (
+                ("PRC_WITH_ART", "2201", "2026-12-10", {}),
+                ("PRC_NO_ART", "2202", "2026-12-09", {}),
+                ("PRC_UNAVAIL", "2203", "2026-12-08", {}),
+                ("PRC_TRANSIENT", "2204", "2026-12-07", {}),
+                (
+                    "PRC_ALREADY",
+                    "2205",
+                    "2026-12-11",
+                    {
+                        "key_articles": [
+                            {
+                                "id": "art-1",
+                                "label": "제1조",
+                                "title": "목적",
+                                "domain": "기타",
+                                "text": "목적.",
+                            }
+                        ]
+                    },
+                ),
+            ):
+                s = dict(base_summary)
+                s.update(extra)
+                db.save_bill(
+                    {
+                        "bill_id": bid,
+                        "bill_no": bno,
+                        "bill_name": f"법안 {bno}",
+                        "proposer": "홍길동의원",
+                        "propose_date": dt,
+                    },
+                    s,
+                    db_path=sqlite_path,
+                )
+
+            missing = db.get_bills_missing_key_articles(limit=10, db_path=sqlite_path)
+            self.assertEqual(
+                [r["bill_id"] for r in missing],
+                ["PRC_WITH_ART", "PRC_NO_ART", "PRC_UNAVAIL", "PRC_TRANSIENT"],
+            )
+
+            art_row = [
+                {
+                    "id": "art-132",
+                    "label": "제132조",
+                    "title": "근로특례",
+                    "domain": "노동·고용",
+                    "text": "특례 조문.",
+                }
+            ]
+            fake_results = {
+                "PRC_WITH_ART": fetch_bills.ExtractResult(
+                    text="법률안 본문과 근로기준법 특례 조문이 충분히 긴 테스트 원문 텍스트입니다. " * 2,
+                    key_articles=art_row,
+                ),
+                "PRC_NO_ART": fetch_bills.ExtractResult(
+                    text="제안이유만 있고 조문 구분이 없는 충분히 긴 테스트 원문 텍스트입니다. " * 2,
+                    key_articles=[],
+                ),
+                "PRC_UNAVAIL": fetch_bills.ExtractResult(error="원문 없음 (철회)"),
+                "PRC_TRANSIENT": fetch_bills.ExtractResult(error="다운로드 실패: timed out"),
+            }
+
+            with mock.patch.object(
+                backfill,
+                "extract_bill_text",
+                side_effect=lambda bid: fake_results[bid],
+            ), mock.patch.object(backfill, "get_nim_client") as nim_mock:
+                rc = backfill.backfill_articles(limit=10, workers=1, db_path=sqlite_path)
+
+            self.assertEqual(rc, 0)
+            nim_mock.assert_not_called()
+
+            by_id = {b["bill_id"]: b for b in db.get_all_bills(db_path=sqlite_path)}
+            self.assertEqual(by_id["PRC_WITH_ART"]["key_articles"], art_row)
+            self.assertEqual(by_id["PRC_NO_ART"]["key_articles"], [])
+            self.assertEqual(by_id["PRC_UNAVAIL"]["key_articles"], [])
+
+            # 두 번째 실행 대상에는 일시 실패 건(PRC_TRANSIENT)만 남는다.
+            remaining = db.get_bills_missing_key_articles(limit=10, db_path=sqlite_path)
+            self.assertEqual([r["bill_id"] for r in remaining], ["PRC_TRANSIENT"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,6 +31,10 @@ on:
         type: boolean
         required: false
         default: false
+      articles_limit:
+        description: "기존 법안 핵심 조문(#art-N) 경량 백필 건수 (LLM 미호출, 기본 50, 0=건너뛰기)"
+        required: false
+        default: "50"
 
 permissions:
   contents: read
@@ -163,6 +167,13 @@ jobs:
       - name: Retry failed
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
         run: uv run python backfill.py retry-failed
+
+      - name: Backfill key articles (no LLM)
+        if: ${{ !cancelled() && hashFiles('bills.db') != '' && inputs.articles_limit != '0' }}
+        continue-on-error: true
+        run: |
+          ARTICLES_LIMIT="${{ inputs.articles_limit || '50' }}"
+          uv run python backfill.py backfill-articles --limit "$ARTICLES_LIMIT" --workers 2
 
       - name: Migrate SQLite -> DuckDB
         if: ${{ !cancelled() && hashFiles('bills.db') != '' }}

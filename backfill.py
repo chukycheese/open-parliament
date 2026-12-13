@@ -40,6 +40,7 @@ from db import (
     backlog_stats,
     get_backlog_batch,
     get_bill_metadata,
+    get_bills_missing_key_articles,
     init_backlog_table,
     init_db,
     is_bill_analyzed,
@@ -47,6 +48,7 @@ from db import (
     reset_failed_backlog,
     save_bill,
     sync_analyzed_backlog,
+    update_bill_key_articles,
     upsert_backlog,
 )
 from fetch_bills import extract_bill_text, get_recent_bills
@@ -617,6 +619,75 @@ def reanalyze(
     return 0 if failed == 0 else 1
 
 
+def backfill_articles(
+    limit: int = 50,
+    workers: int = 2,
+    max_seconds: float = 0.0,
+    db_path: Optional[str] = None,
+) -> int:
+    """기존 요약 법안(key_articles IS NULL)에서 LLM 없이 원문 핵심 조문(#art-N)만 추출해 채운다."""
+    target_db = db_path or DB_PATH
+    init_db(target_db)
+
+    targets = get_bills_missing_key_articles(limit=limit, db_path=target_db)
+    if not targets:
+        print("핵심 조문 백필 대상 법안(key_articles IS NULL)이 없습니다.")
+        return 0
+
+    workers = max(1, workers)
+    print(f"핵심 조문(#art-N) 경량 백필 시작: 대상 {len(targets):,}건 / workers={workers} (LLM 미호출)")
+
+    started = time.monotonic()
+    updated = with_articles = empty_articles = unavail = failed = attempted = 0
+
+    def _extract_one(bill: dict):
+        return extract_bill_text(bill["bill_id"])
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(_extract_one, b): b for b in targets}
+        for future in as_completed(futures):
+            bill = futures[future]
+            attempted += 1
+            try:
+                extracted = future.result()
+            except Exception as exc:
+                failed += 1
+                print(f"  ❌ {bill.get('bill_no') or bill['bill_id']} 예외: {exc}")
+                continue
+
+            if extracted.ok:
+                articles = list(extracted.key_articles or [])
+                update_bill_key_articles(bill["bill_id"], articles, db_path=target_db)
+                updated += 1
+                if articles:
+                    with_articles += 1
+                else:
+                    empty_articles += 1
+            elif is_source_unavailable_error(extracted.error):
+                update_bill_key_articles(bill["bill_id"], [], db_path=target_db)
+                updated += 1
+                unavail += 1
+            else:
+                failed += 1
+                print(
+                    f"  ⚠️ {bill.get('bill_no') or bill['bill_id']} "
+                    f"{(bill.get('bill_name') or '')[:30]} — {extracted.error[:120]}"
+                )
+
+            if max_seconds and time.monotonic() - started >= max_seconds:
+                for pending_future in futures:
+                    pending_future.cancel()
+                print(f"  ⏱ 시간 예산({fmt_duration(max_seconds)}) 도달 — 중단")
+                break
+
+    elapsed = time.monotonic() - started
+    print(
+        f"핵심 조문 백필 완료: 갱신 {updated:,}건(조문 {with_articles:,} / 미발견 {empty_articles:,} / "
+        f"미공개·철회 {unavail:,}) · 일시 실패 {failed:,}건 · 소요 {fmt_duration(elapsed)}"
+    )
+    return 1 if attempted > 0 and updated == 0 and failed == attempted else 0
+
+
 def status() -> int:
     init_backlog_table()
     stats = backlog_stats()
@@ -669,6 +740,13 @@ def main() -> int:
     p_re = sub.add_parser("reanalyze", help="특정 의안을 최신 요약 로직으로 재요약")
     p_re.add_argument("--bills", required=True, help="의안번호 또는 bill_id 쉼표 구분 목록")
     p_re.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    p_art = sub.add_parser(
+        "backfill-articles",
+        help="기존 요약 법안(key_articles IS NULL)에 원문 핵심 조문(#art-N)만 LLM 없이 채움",
+    )
+    p_art.add_argument("--limit", type=int, default=50, help="처리 건수 (0=전체, 기본 50)")
+    p_art.add_argument("--workers", type=int, default=2, help="동시 다운로드 워커 수 (기본 2)")
+    p_art.add_argument("--max-seconds", type=float, default=0.0, help="시간 예산(초, 0=무제한)")
 
     args = parser.parse_args()
 
@@ -698,6 +776,8 @@ def main() -> int:
         return 0
     if args.command == "reanalyze":
         return reanalyze(args.bills.split(","), args.workers)
+    if args.command == "backfill-articles":
+        return backfill_articles(args.limit, args.workers, args.max_seconds)
     return 1
 
 

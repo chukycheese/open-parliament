@@ -94,8 +94,14 @@ def init_db(db_path: str = DB_PATH):
 def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
-    raw_articles = summary_data.get("key_articles") or bill_meta.get("key_articles")
-    articles_json = json.dumps(raw_articles, ensure_ascii=False) if raw_articles else None
+    raw_articles = summary_data.get("key_articles")
+    if raw_articles is None:
+        raw_articles = bill_meta.get("key_articles")
+    articles_json = (
+        json.dumps(raw_articles, ensure_ascii=False)
+        if isinstance(raw_articles, list)
+        else None
+    )
     cur.execute("""
         INSERT OR REPLACE INTO analyzed_bills (
             bill_id, bill_no, bill_name, proposer, propose_date, detail_link,
@@ -174,6 +180,38 @@ def is_bill_analyzed(bill_id: str, db_path: str = DB_PATH) -> bool:
     exists = cur.fetchone() is not None
     conn.close()
     return exists
+
+
+def get_bills_missing_key_articles(
+    limit: int = 50, db_path: str = DB_PATH
+) -> List[Dict[str, Any]]:
+    """key_articles가 아직 비어 있는(NULL) 기존 요약 법안을 최신 발의일 순으로 조회한다."""
+    conn = sqlite3.connect(db_path, timeout=30)
+    conn.row_factory = sqlite3.Row
+    sql = (
+        "SELECT bill_id, bill_no, bill_name, propose_date "
+        "FROM analyzed_bills WHERE key_articles IS NULL "
+        "ORDER BY propose_date DESC, bill_id DESC"
+    )
+    if limit and limit > 0:
+        rows = conn.execute(f"{sql} LIMIT ?", (int(limit),)).fetchall()
+    else:
+        rows = conn.execute(sql).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def update_bill_key_articles(
+    bill_id: str, key_articles: List[Dict[str, Any]], db_path: str = DB_PATH
+) -> None:
+    """특정 법안의 핵심 조문 발췌 목록(key_articles)만 갱신한다."""
+    conn = sqlite3.connect(db_path, timeout=30)
+    conn.execute(
+        "UPDATE analyzed_bills SET key_articles = ? WHERE bill_id = ?",
+        (json.dumps(list(key_articles or []), ensure_ascii=False), bill_id),
+    )
+    conn.commit()
+    conn.close()
 
 
 def get_bill_metadata(bill_ref: str, db_path: str = DB_PATH) -> Optional[Dict[str, Any]]:
