@@ -55,6 +55,11 @@ export default function RootLayout({ children }) {
             __html: `(function(){try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t;}}catch(e){}})();`,
           }}
         />
+        <script
+          defer
+          src="https://umami-gray-mu.vercel.app/script.js"
+          data-website-id="35176d67-e972-42b6-9025-bb4ffcf77dc4"
+        />
       </head>
       <body>{children}</body>
     </html>
