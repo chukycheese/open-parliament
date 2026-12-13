@@ -2,6 +2,11 @@ import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import CitationCopyButton from "@/components/CitationCopyButton";
+import {
+  PetitionDeadlineBadges,
+  PetitionProgressPanels,
+  PetitionResultValue,
+} from "@/components/PetitionDeadlineStatus";
 import { billHref } from "@/lib/billPartition.mjs";
 import { formatPetitionCitation } from "@/lib/citation.mjs";
 import {
@@ -103,6 +108,27 @@ export default async function PetitionDetailPage({ params }) {
     : [];
 
   const path = `/petitions/${encodeURIComponent(id)}/`;
+  // 청원 상세의 마감 표시는 마운트 뒤 브라우저의 KST 오늘 날짜로 다시 계산하므로,
+  // 원천 필드와 빌드 시점 표시값을 함께 넘긴다 (첫 렌더는 빌드 값 그대로).
+  const petitionStatus = {
+    stage: petition.stage,
+    committee: petition.committee,
+    realm: petition.realm,
+    is_ongoing: petition.is_ongoing,
+    agree_count: petition.agree_count,
+    agree_goal: petition.agree_goal,
+    agree_begin_date: petition.agree_begin_date,
+    agree_end_date: petition.agree_end_date,
+    ended_date: petition.ended_date,
+    result_label: petition.result_label,
+    result_date: petition.result_date,
+    step_label: petition.step_label,
+    ended: petition.ended,
+    remainingDaysLabel: petition.remainingDaysLabel,
+    remainingAgrees: petition.remainingAgrees,
+    resultDisplay: petition.resultDisplay,
+    progressPct: petition.progressPct,
+  };
 
   return (
     <>
@@ -127,30 +153,7 @@ export default async function PetitionDetailPage({ params }) {
           <header className="article-header">
             <p className="eyebrow">국민동의청원</p>
             <h1 className="article-title">{petition.title}</h1>
-            <div className="badges">
-              <span className="badge">{petition.stage}</span>
-              {!petition.ended ? (
-                <span className="badge petition-badge-ongoing">
-                  {petition.remainingDaysLabel}
-                </span>
-              ) : (
-                <span className="badge petition-badge-ended">기간 종료</span>
-              )}
-              {petition.committee ? (
-                <span className="badge">소관 {petition.committee}</span>
-              ) : null}
-              {petition.realm ? (
-                <span className="badge">{petition.realm}</span>
-              ) : null}
-              <span
-                className={`badge petition-result-badge tone-${petition.resultDisplay.tone}`}
-              >
-                {petition.resultDisplay.label}
-                {petition.resultDisplay.date
-                  ? ` · ${formatDate(petition.resultDisplay.date)}`
-                  : ""}
-              </span>
-            </div>
+            <PetitionDeadlineBadges petition={petitionStatus} />
             <div className="article-bookmark-row">
               <CitationCopyButton text={formatPetitionCitation(petition)} />
             </div>
@@ -188,39 +191,7 @@ export default async function PetitionDetailPage({ params }) {
                   </p>
                 </div>
 
-                {!petition.ended ? (
-                  <div className="panel">
-                    <h4>남은 동의 수</h4>
-                    <p className="petition-stat-num">
-                      {(petition.remainingAgrees ?? 0).toLocaleString("ko-KR")}명
-                    </p>
-                    <p className="subtle">
-                      계산식: max(0, 50,000 − 현재 동의 수)
-                    </p>
-                  </div>
-                ) : (
-                  <div className="panel">
-                    <h4>동의 기간 상태</h4>
-                    <p className="petition-stat-num">기간 종료</p>
-                    <p className="subtle">
-                      종료된 청원은 남은 동의 수를 계산하지 않습니다.
-                    </p>
-                  </div>
-                )}
-
-                <div className="panel">
-                  <h4>{petition.ended ? "마감·종료일" : "마감까지"}</h4>
-                  <p className="petition-stat-num">
-                    {petition.ended
-                      ? formatDate(petition.ended_date || petition.agree_end_date)
-                      : petition.remainingDaysLabel}
-                  </p>
-                  <p className="subtle">
-                    {petition.agree_begin_date || petition.agree_end_date
-                      ? `${formatDate(petition.agree_begin_date)} ~ ${formatDate(petition.agree_end_date)}`
-                      : "동의 기간 정보 없음"}
-                  </p>
-                </div>
+                <PetitionProgressPanels petition={petitionStatus} />
               </div>
 
               <div className="petition-cta-row">
@@ -280,10 +251,7 @@ export default async function PetitionDetailPage({ params }) {
                 <div>
                   <dt>처리 결과</dt>
                   <dd>
-                    {petition.resultDisplay.label}
-                    {petition.resultDisplay.date
-                      ? ` (${formatDate(petition.resultDisplay.date)})`
-                      : ""}
+                    <PetitionResultValue petition={petitionStatus} />
                   </dd>
                 </div>
                 {petition.registered_date ? (

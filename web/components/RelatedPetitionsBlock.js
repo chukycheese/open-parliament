@@ -1,8 +1,26 @@
+"use client";
+
+import { useMemo } from "react";
+import { useKstToday } from "@/components/useKstToday";
 import { formatDate } from "@/lib/format";
 import { AGREE_GOAL, decoratePetition } from "@/lib/petitions.mjs";
 
 export default function RelatedPetitionsBlock({ petitions = [] }) {
-  if (!Array.isArray(petitions) || petitions.length === 0) {
+  // 정적 빌드 다음 날 접속해도 `오늘 마감`·`N일 남음`이 옳게 보이도록
+  // 마운트 뒤 브라우저의 KST 오늘 날짜로 다시 판정한다 (첫 렌더는 빌드 값 그대로).
+  const today = useKstToday();
+  const items = useMemo(
+    () =>
+      (Array.isArray(petitions) ? petitions : []).map((raw) => {
+        if (today) return decoratePetition(raw, today);
+        return raw.resultDisplay && typeof raw.progressPct === "number"
+          ? raw
+          : decoratePetition(raw);
+      }),
+    [petitions, today],
+  );
+
+  if (items.length === 0) {
     return null;
   }
 
@@ -22,11 +40,7 @@ export default function RelatedPetitionsBlock({ petitions = [] }) {
       </div>
 
       <ul className="related-petitions-list">
-        {petitions.map((raw) => {
-          const p =
-            raw.resultDisplay && typeof raw.progressPct === "number"
-              ? raw
-              : decoratePetition(raw);
+        {items.map((p) => {
           const evidenceKind =
             p.match_type === "bill_no" ? "의안번호 일치" : "법안명 일치";
           return (

@@ -75,6 +75,42 @@ describe("homeBriefing helpers", () => {
     assert.equal(res.items[0].remainingDaysLabel, "오늘 마감");
     assert.equal(res.items[0].remainingAgrees, 18000);
     assert.equal(res.items[2].remainingAgrees, 0);
+    // 브라우저가 접속 시각(KST)으로 다시 판정할 수 있도록 원천 필드를 남긴다.
+    assert.equal(res.candidates.length, 3);
+    assert.equal(res.candidates[0].is_ongoing, true);
+    assert.equal(res.candidates[0].agree_end_date, "2026-12-09");
+  });
+
+  it("브리핑 목록은 화면 개수보다 여유 있게 후보를 실어 보낸다 (브라우저 재계산용)", () => {
+    const billDocs = Array.from({ length: 9 }, (_, i) => ({
+      bill_id: `B${i}`,
+      bill_no: `2200${i}`,
+      bill_name: `후보 법안 ${i}`,
+      proposer: "홍길동의원",
+      committee: "법제사법위원회",
+      propose_date: "2026-12-01",
+    }));
+    const by_bill_id = {};
+    billDocs.forEach((bill, i) => {
+      by_bill_id[bill.bill_id] = {
+        bill_id: bill.bill_id,
+        status: "ongoing",
+        start_date: "2026-12-01",
+        end_date: `2026-12-${String(10 + i).padStart(2, "0")}`,
+      };
+    });
+
+    const res = selectUrgentNotices({
+      bills: billDocs,
+      legislativeNotices: { as_of: "2026-12-09", counts: { ongoing: 9 }, by_bill_id },
+      referenceDate: "2026-12-09",
+      limit: 5,
+    });
+
+    assert.equal(res.items.length, 5);
+    assert.equal(res.candidates.length, 9);
+    assert.equal(res.candidates[0].status, "ongoing");
+    assert.equal(res.candidates[0].end_date, "2026-12-10");
   });
 
   it("selects recent plenary votes and committee moves", () => {

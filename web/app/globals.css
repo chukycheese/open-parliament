@@ -7973,3 +7973,11 @@ a.member-bill-title:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* 정적 빌드 뒤 날짜가 바뀌어 목록에서 빠진 마감 항목 안내 (KST 기준일) */
+.home-panel-note,
+.participate-live-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
