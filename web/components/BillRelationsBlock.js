@@ -9,11 +9,10 @@ const RELATION_META = {
   alternative: { label: "대안 연결", dash: "solid-bold" },
   same_law: { label: "같은 법률", dash: "solid" },
   similar: { label: "유사·경쟁안", dash: "dashed" },
-  package: { label: "동시 패키지", dash: "dotted" },
 };
 
 /**
- * 법안 상세 '연결된 법안 네트워크' 블록 (#155, #157).
+ * 법안 상세 '연결된 법안 네트워크' 블록 (#155, #157, #159).
  * - 1-hop 인터랙티브 SVG Ego-Graph (포커스/호버 시 하단 요약 프리뷰 연동)
  * - 관계 유형별 접근성 탭(ArrowLeft/ArrowRight/Home/End) + 관련 법안 카드 목록
  * - 조문·요약 기반 인용·영향 법령 칩
@@ -30,7 +29,6 @@ export default function BillRelationsBlock({
 
   const sameLaw = relations?.same_law ?? [];
   const similar = relations?.similar ?? [];
-  const pkg = relations?.package ?? [];
   const citedLaws = relations?.cited_laws ?? [];
 
   const graph = useMemo(
@@ -55,14 +53,6 @@ export default function BillRelationsBlock({
         items: similar.map((item) => ({ ...item, relationKind: "similar" })),
       });
     }
-    if (pkg.length > 0) {
-      const total = relations?.package_total ?? pkg.length;
-      groups.push({
-        key: "package",
-        label: `동시 패키지 (${total})`,
-        items: pkg.map((item) => ({ ...item, relationKind: "package" })),
-      });
-    }
 
     if (groups.length === 0) return [];
 
@@ -81,7 +71,7 @@ export default function BillRelationsBlock({
       { key: "all", label: `전체 (${dedupAll.length})`, items: dedupAll },
       ...groups,
     ];
-  }, [sameLaw, similar, pkg, relations?.same_law_total, relations?.package_total]);
+  }, [sameLaw, similar, relations?.same_law_total]);
 
   const [selectedTab, setSelectedTab] = useState(() => tabs[0]?.key ?? "all");
   const activeTabKey = tabs.some((t) => t.key === selectedTab)
@@ -123,7 +113,7 @@ export default function BillRelationsBlock({
     <section className="section bill-relations" aria-labelledby={headingId}>
       <h2 id={headingId}>연결된 법안 네트워크</h2>
       <p className="subtle bill-relations-intro">
-        같은 법률 개정안, 유사·경쟁 법안, 같은 날 함께 발의한 패키지 법안과 인용 법령을 규칙 기반으로 묶었습니다.
+        같은 법률 개정안, 유사·경쟁 법안, 위원회 대안과 인용 법령을 규칙 기반으로 묶었습니다.
       </p>
 
       {graph.nodes.length > 0 ? (

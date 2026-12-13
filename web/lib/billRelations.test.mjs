@@ -110,7 +110,7 @@ describe("buildBillRelationsIndex", () => {
     },
   ];
 
-  it("links same_law siblings, similar special bills, package bills, and cited_laws", () => {
+  it("links same_law siblings, similar special bills, and cited_laws without heuristic same-day packages", () => {
     const staticIds = new Set(["B_SPEC_1", "B_SPEC_2", "B_SAME_1"]);
     const index = buildBillRelationsIndex(SAMPLE_BILLS, { staticIds });
 
@@ -119,14 +119,10 @@ describe("buildBillRelationsIndex", () => {
     assert.ok(spec1);
     assert.ok(spec1.similar.some((item) => item.bill_id === "B_SPEC_2"));
     assert.ok(spec1.cited_laws.some((c) => c.name === "근로기준법" && c.bill_count >= 3));
+    // 같은 날 같은 발의자라도 내용 근거 없는 패키지 축은 생성하지 않는다
+    assert.equal(spec1.package, undefined);
 
-    // 2. 같은 날 같은 발의자 패키지 (박상혁 2026-10-15)
-    assert.deepEqual(
-      spec1.package.map((item) => item.bill_id),
-      ["B_SAME_1"],
-    );
-
-    // 3. 동일 모법 개정안 (근로기준법)
+    // 2. 동일 모법 개정안 (근로기준법)
     const same1 = hydrateBillRelations(index, "B_SAME_1");
     assert.equal(same1.base_law, "근로기준법");
     assert.deepEqual(
@@ -135,10 +131,7 @@ describe("buildBillRelationsIndex", () => {
     );
     assert.equal(same1.same_law_total, 1);
     assert.equal(same1.same_law[0].href, "/bills/view/?id=B_SAME_2");
-    assert.deepEqual(
-      same1.package.map((item) => item.bill_id),
-      ["B_SPEC_1"],
-    );
+    assert.equal(same1.package, undefined);
 
     // 정부 발의안은 단독이면 관계 엔트리 미생성
     assert.equal(hydrateBillRelations(index, "B_GOV"), null);
@@ -167,12 +160,13 @@ describe("buildEgoGraphLayout", () => {
       ],
       similar: [
         { bill_id: "B_2", bill_name: "유사 경쟁 법안 2", href: "/bills/B_2/", shared: ["특구"] },
+        ...Array.from({ length: 12 }, (_, idx) => ({
+          bill_id: `S_${idx}`,
+          bill_name: `경쟁 법안 ${idx}`,
+          href: `/bills/S_${idx}/`,
+          shared: ["특구"],
+        })),
       ],
-      package: Array.from({ length: 12 }, (_, idx) => ({
-        bill_id: `P_${idx}`,
-        bill_name: `패키지 법안 ${idx}`,
-        href: `/bills/P_${idx}/`,
-      })),
     };
 
     const layout = buildEgoGraphLayout(bill, relations, alternative, { maxNodes: 8 });
