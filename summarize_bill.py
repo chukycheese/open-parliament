@@ -157,7 +157,7 @@ INSTRUCTION = """
    - stakeholder_impact.citizens / industry: 각 1문장, 120자 이내
    - issues_and_debates: 200자 이내
    - tags: 3~5개
-4. 작성 지침이나 요약 과정에 대한 메타 발언 없이 법안의 내용과 쟁점만 직접 서술하세요.
+4. 작성 지침이나 요약 과정에 대한 메타 발언(예: '제시된 법안', '지침에 따라') 없이 법안의 내용과 쟁점만 직접 서술하세요.
 """
 
 def get_nim_client(api_key: Optional[str] = None) -> OpenAI:

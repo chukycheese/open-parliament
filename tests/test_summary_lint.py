@@ -44,6 +44,20 @@ class SummaryLintTest(unittest.TestCase):
             codes = [issue.code for issue in lint(summary)]
             self.assertNotIn("meta_commentary", codes, msg=f"false positive on: {text}")
 
+    def test_allows_legitimate_bill_content_with_overlap(self):
+        cases = [
+            "제안이유와 주요 내용을 둘러싼 논란이 있다.",
+            "정부는 해당 내용을 포함하겠다고 밝혔다.",
+            "이 법안은 구조화된 데이터를 제출하도록 규정한다.",
+            "프롬프트 기술을 활용한 서비스 규정이 포함되어 있다.",
+            "위원회는 해당 의안을 기술해야 하는 의무를 가진다.",
+            "정부는 기본계획에 안전관리 내용을 포함해야 하며 정기 실태조사를 실시한다.",
+        ]
+        for text in cases:
+            summary = _Summary(issues_and_debates=text)
+            codes = [issue.code for issue in lint(summary)]
+            self.assertNotIn("meta_commentary", codes, msg=f"false positive on: {text}")
+
     def test_flags_genuine_meta_commentary(self):
         cases = [
             "요약을 작성해야 하는 법안이다.",
@@ -55,6 +69,7 @@ class SummaryLintTest(unittest.TestCase):
             "구조화된 데이터로만 생성함.",
             "제안이유와 주요 내용을 바탕으로 작성함.",
             "사용자 질문에 해당하는 항목이다.",
+            "요약에는 다음 내용을 포함해야 한다.",
         ]
         for text in cases:
             summary = _Summary(issues_and_debates=text)
