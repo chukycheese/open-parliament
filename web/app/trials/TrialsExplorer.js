@@ -15,6 +15,7 @@ const TRIAL_URL_SCHEMA = {
 function fmtDate(value) {
   if (!value) return "";
   const [year, month, day] = String(value).split("-");
+  if (!month) return year;
   if (!day) return `${year}.${month}`;
   return `${year}.${month}.${day}`;
 }
@@ -247,7 +248,7 @@ export default function TrialsExplorer({ cases, updatedAt }) {
                               <span className="timeline-date">{fmtDate(event.date)}</span>
                               <span className="timeline-label">{event.label}</span>
                               <span className="timeline-detail">
-                                {event.detail}
+                                {normalizeDateText(event.detail)}
                                 {event.org && event.org !== "-" ? ` · ${event.org}` : ""}
                               </span>
                             </li>

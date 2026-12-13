@@ -46,5 +46,8 @@ jobs:
       - name: Run Web unit tests
         run: cd web && node --test lib/*.test.mjs
 
+      - name: Run UI source lint
+        run: cd web && npm run lint:ui
+
       - name: Build web (static export check)
         run: cd web && npm run build
