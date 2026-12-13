@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 
 from db import init_db, is_bill_analyzed, save_bill
 from fetch_bills import extract_bill_text, get_recent_bills
-from summarize_bill import get_nim_client, summarize_bill
+from summarize_bill import DEFAULT_MODEL, get_nim_client, summarize_bill
 
 load_dotenv()
 
@@ -72,7 +72,7 @@ def main() -> int:
 
     try:
         nim_client = get_nim_client()
-        model_name = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+        model_name = os.getenv("NVIDIA_MODEL", DEFAULT_MODEL)
         print(f"2. NVIDIA NIM 연결 완료: [{model_name}]\n")
     except Exception as exc:
         print(f"-> NIM 클라이언트 초기화 실패: {exc}")

@@ -8,6 +8,7 @@ import html
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -45,6 +46,11 @@ FAILURE_LOG = LOG_DIR / "parse_failures.jsonl"
 MIN_TEXT_CHARS = 50
 # 장문 법률안 요약 시 LLM 입력 상한. 제안이유 + 핵심 조문 발췌 + 조문 목차로 압축한다.
 DEFAULT_MAX_CHARS = 10000
+# LIKMS 의안 원문 다운로드/상세조회 타임아웃 및 재시도 설정
+LIKMS_TIMEOUT = float(os.getenv("LIKMS_TIMEOUT", "30.0"))
+LIKMS_RETRY_ATTEMPTS = max(1, int(os.getenv("LIKMS_RETRY_ATTEMPTS", "3")))
+LIKMS_RETRY_BASE_DELAY = float(os.getenv("LIKMS_RETRY_BASE_DELAY", "1.5"))
+_RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 _POLICY_KEYWORD_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("labor", (
@@ -560,16 +566,53 @@ def _classify_missing_source_from_detail_html(html_text: str) -> Optional[str]:
     return None
 
 
+def _request_likms_with_retry(
+    method: str,
+    url: str,
+    *,
+    attempts: Optional[int] = None,
+    timeout: Optional[float] = None,
+    **kwargs,
+) -> httpx.Response:
+    """LIKMS HTTP 요청을 일시 타임아웃·전송 오류·429/5xx 응답에 한해 지수 백오프로 재시도한다."""
+    max_attempts = max(1, attempts if attempts is not None else LIKMS_RETRY_ATTEMPTS)
+    req_timeout = timeout if timeout is not None else LIKMS_TIMEOUT
+    fn = httpx.post if method.lower() == "post" else httpx.get
+
+    last_exc: Optional[Exception] = None
+    last_resp: Optional[httpx.Response] = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            response = fn(url, timeout=req_timeout, **kwargs)
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            last_exc = exc
+            if attempt >= max_attempts:
+                raise
+        else:
+            last_resp = response
+            if response.status_code not in _RETRYABLE_HTTP_STATUSES or attempt >= max_attempts:
+                return response
+
+        delay = LIKMS_RETRY_BASE_DELAY * (2 ** (attempt - 1)) * random.uniform(0.85, 1.15)
+        time.sleep(delay)
+
+    if last_exc is not None:
+        raise last_exc
+    return last_resp  # type: ignore[return-value]
+
+
 def _fetch_detail_page_fallback(
     bill_id: str, max_chars: int = DEFAULT_MAX_CHARS
 ) -> tuple[Optional[str], Optional[str]]:
     """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트와 미공개 사유를 함께 조회한다."""
     try:
-        response = httpx.get(
+        response = _request_likms_with_retry(
+            "get",
             DETAIL_PAGE_URL,
+            attempts=min(2, LIKMS_RETRY_ATTEMPTS),
+            timeout=LIKMS_TIMEOUT,
             params={"billId": bill_id},
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=15.0,
             follow_redirects=True,
         )
     except Exception:
@@ -614,11 +657,12 @@ def extract_bill_text(bill_id: str, max_chars: int = DEFAULT_MAX_CHARS) -> Extra
     result = ExtractResult()
 
     try:
-        response = httpx.post(
+        response = _request_likms_with_retry(
+            "post",
             DOWNLOAD_URL,
             data={"billId": bill_id, "billCd": "BKC_0004"},
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=15.0,
+            timeout=LIKMS_TIMEOUT,
             follow_redirects=True,
         )
     except Exception as exc:

@@ -113,12 +113,77 @@ class FetchBillsHtmlFallbackTest(unittest.TestCase):
             status_code=200,
             text="<html><body><strong>의결결과</strong><div> </div></body></html>",
         )
-        with patch.object(fetch_bills.httpx, "post", return_value=zip_500), \
+        with patch.object(fetch_bills.httpx, "post", return_value=zip_500) as post_mock, \
              patch.object(fetch_bills.httpx, "get", return_value=unreleased_html), \
+             patch.object(fetch_bills.time, "sleep"), \
              patch.object(fetch_bills, "_log_failure"):
             res = fetch_bills.extract_bill_text("PRC_ERR_500")
         self.assertFalse(res.ok)
         self.assertEqual(res.error, "다운로드 HTTP 500")
+        self.assertEqual(post_mock.call_count, fetch_bills.LIKMS_RETRY_ATTEMPTS)
+
+    def test_retries_on_transient_timeout_and_succeeds(self):
+        timeout_exc = fetch_bills.httpx.ReadTimeout("timed out")
+        zip_400 = SimpleNamespace(status_code=400, headers={}, content=b"")
+        html_ok = SimpleNamespace(status_code=200, text=SAMPLE_DETAIL_HTML)
+
+        with patch.object(fetch_bills.httpx, "post", side_effect=[timeout_exc, zip_400]) as post_mock, \
+             patch.object(fetch_bills.httpx, "get", return_value=html_ok), \
+             patch.object(fetch_bills.time, "sleep") as sleep_mock, \
+             patch.object(fetch_bills, "_log_failure"):
+            res = fetch_bills.extract_bill_text("PRC_RETRY_TIMEOUT")
+
+        self.assertTrue(res.ok)
+        self.assertEqual(res.source, "html_summary")
+        self.assertEqual(post_mock.call_count, 2)
+        sleep_mock.assert_called_once()
+
+    def test_retries_on_http_503_and_succeeds(self):
+        zip_503 = SimpleNamespace(status_code=503, headers={}, content=b"")
+        zip_400 = SimpleNamespace(status_code=400, headers={}, content=b"")
+        html_ok = SimpleNamespace(status_code=200, text=SAMPLE_DETAIL_HTML)
+
+        with patch.object(fetch_bills.httpx, "post", side_effect=[zip_503, zip_400]) as post_mock, \
+             patch.object(fetch_bills.httpx, "get", return_value=html_ok), \
+             patch.object(fetch_bills.time, "sleep") as sleep_mock, \
+             patch.object(fetch_bills, "_log_failure"):
+            res = fetch_bills.extract_bill_text("PRC_RETRY_503")
+
+        self.assertTrue(res.ok)
+        self.assertEqual(post_mock.call_count, 2)
+        sleep_mock.assert_called_once()
+
+    def test_does_not_retry_http_400(self):
+        zip_400 = SimpleNamespace(status_code=400, headers={}, content=b"")
+        unreleased_html = SimpleNamespace(
+            status_code=200,
+            text="<html><body><strong>의결결과</strong><div>원안철회</div></body></html>",
+        )
+        with patch.object(fetch_bills.httpx, "post", return_value=zip_400) as post_mock, \
+             patch.object(fetch_bills.httpx, "get", return_value=unreleased_html), \
+             patch.object(fetch_bills.time, "sleep") as sleep_mock, \
+             patch.object(fetch_bills, "_log_failure"):
+            res = fetch_bills.extract_bill_text("PRC_NO_RETRY_400")
+
+        self.assertFalse(res.ok)
+        self.assertEqual(res.error, "원문 없음 (철회)")
+        self.assertEqual(post_mock.call_count, 1)
+        sleep_mock.assert_not_called()
+
+    def test_exhausted_timeouts_fall_back_to_html_or_report_error(self):
+        timeout_exc = fetch_bills.httpx.ReadTimeout("timed out")
+        html_empty = SimpleNamespace(status_code=200, text="<html><body>빈 페이지</body></html>")
+
+        with patch.object(fetch_bills.httpx, "post", side_effect=timeout_exc) as post_mock, \
+             patch.object(fetch_bills.httpx, "get", return_value=html_empty), \
+             patch.object(fetch_bills.time, "sleep"), \
+             patch.object(fetch_bills, "_log_failure") as log_mock:
+            res = fetch_bills.extract_bill_text("PRC_TIMEOUT_ALL")
+
+        self.assertFalse(res.ok)
+        self.assertEqual(post_mock.call_count, fetch_bills.LIKMS_RETRY_ATTEMPTS)
+        self.assertIn("다운로드 실패:", res.error)
+        log_mock.assert_called_once()
 
 
 if __name__ == "__main__":
