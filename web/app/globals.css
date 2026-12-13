@@ -8102,3 +8102,416 @@ a.member-bill-title:hover {
   justify-content: flex-end;
   margin-top: 10px;
 }
+
+/* ── 연결된 법안 네트워크 (1-hop SVG Ego-Graph + 관계 탭, #155 / #157) ── */
+.bill-relations {
+  container-type: inline-size;
+}
+
+.bill-relations-intro {
+  margin-top: 4px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.bill-graph-figure {
+  margin: 0 0 18px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.bill-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.bill-graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bill-graph-swatch {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+
+.swatch-alternative {
+  border-top-width: 3px;
+  border-top-color: var(--status-alternative);
+}
+
+.swatch-same_law {
+  border-top-color: var(--accent);
+}
+
+.swatch-similar {
+  border-top-style: dashed;
+  border-top-color: var(--tone-probe);
+}
+
+.swatch-package {
+  border-top-style: dotted;
+  border-top-color: var(--tone-clear);
+}
+
+.bill-graph-canvas {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.bill-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bill-graph-edge {
+  stroke: var(--border-strong);
+  stroke-width: 1.75;
+  opacity: 0.72;
+  transition: opacity 120ms ease, stroke-width 120ms ease;
+}
+
+.bill-graph-edge.edge-alternative {
+  stroke: var(--status-alternative);
+  stroke-width: 2.5;
+}
+
+.bill-graph-edge.edge-same_law {
+  stroke: var(--accent);
+}
+
+.bill-graph-edge.edge-similar {
+  stroke: var(--tone-probe);
+  stroke-dasharray: 6 4;
+}
+
+.bill-graph-edge.edge-package {
+  stroke: var(--tone-clear);
+  stroke-dasharray: 2 4;
+}
+
+.bill-graph-edge.is-active {
+  opacity: 1;
+  stroke-width: 3;
+}
+
+.bill-graph-node-link {
+  cursor: pointer;
+  outline: none;
+}
+
+.bill-graph-node {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2.25;
+  transition: r 120ms ease, fill 120ms ease;
+}
+
+.bill-graph-node.kind-alternative {
+  stroke: var(--status-alternative);
+}
+
+.bill-graph-node.kind-same_law {
+  stroke: var(--accent);
+}
+
+.bill-graph-node.kind-similar {
+  stroke: var(--tone-probe);
+}
+
+.bill-graph-node.kind-package {
+  stroke: var(--tone-clear);
+}
+
+.bill-graph-node-link.is-active .bill-graph-node,
+.bill-graph-node-link:hover .bill-graph-node {
+  fill: var(--accent-soft);
+}
+
+.bill-graph-node-link:focus-visible .bill-graph-node {
+  stroke-width: 3.5;
+  fill: var(--accent-soft);
+}
+
+.bill-graph-node-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  fill: var(--text);
+}
+
+.bill-graph-node-link.is-active .bill-graph-node-label,
+.bill-graph-node-link:focus-visible .bill-graph-node-label {
+  font-weight: 700;
+  fill: var(--accent);
+}
+
+.bill-graph-center-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.bill-graph-center-pill {
+  fill: var(--surface);
+  stroke: var(--accent-border);
+  stroke-width: 1;
+}
+
+.bill-graph-center-label {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.bill-rel-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bill-rel-preview-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bill-rel-preview-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bill-rel-preview-title:hover {
+  text-decoration: underline;
+}
+
+.bill-rel-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.bill-rel-preview-go {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.bill-graph-caption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bill-rel-tabs {
+  margin-top: 4px;
+}
+
+.bill-rel-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+  scrollbar-width: none;
+}
+
+.bill-rel-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.bill-rel-tab {
+  position: relative;
+  flex: none;
+  background: transparent;
+  border: 0;
+  padding: 10px 14px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bill-rel-tab:hover {
+  color: var(--text);
+}
+
+.bill-rel-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.bill-rel-tab[aria-selected="true"] {
+  color: var(--accent);
+}
+
+.bill-rel-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent);
+}
+
+.bill-rel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.bill-rel-card {
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bill-rel-card-head {
+  margin-bottom: 6px;
+}
+
+.bill-rel-card-title {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bill-rel-card-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.bill-rel-kind-badge.kind-alternative {
+  background: var(--status-alternative-soft);
+  border-color: var(--status-alternative-border);
+  color: var(--status-alternative);
+}
+
+.bill-rel-kind-badge.kind-same_law {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.bill-rel-kind-badge.kind-similar {
+  background: var(--tone-probe-soft);
+  border-color: var(--tone-probe-border);
+  color: var(--tone-probe);
+}
+
+.bill-rel-kind-badge.kind-package {
+  background: var(--tone-clear-soft);
+  border-color: var(--tone-clear-border);
+  color: var(--tone-clear);
+}
+
+.bill-rel-shared,
+.bill-rel-summary {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bill-rel-more {
+  margin-top: 10px;
+  font-size: 13.5px;
+}
+
+.bill-cited-laws {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.bill-cited-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bill-cited-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bill-cited-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bill-cited-chip:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bill-cited-count {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@container (max-width: 560px) {
+  .bill-graph-figure {
+    padding: 10px;
+  }
+
+  .bill-graph-canvas {
+    aspect-ratio: 4 / 3;
+  }
+
+  .bill-graph-node-label {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bill-graph-edge,
+  .bill-graph-node {
+    transition: none;
+  }
+}

@@ -12,6 +12,7 @@ import { buildFilterOptions } from "./billFilter.mjs";
 import { buildMemberProposalsReverseMap, getTodayKst } from "./billOpinion.mjs";
 import { kstDate } from "./kstTime.mjs";
 import { buildOngoingNoticeItems } from "./notices.mjs";
+import { hydrateBillRelations } from "./billRelations.mjs";
 import { findPetitionsForBill, todayKstIso } from "./petitions.mjs";
 import { buildSecretVotesFeed } from "./secretVotes.mjs";
 
@@ -264,6 +265,12 @@ export function getPetitionsForBill(billId) {
   const petitions = Array.isArray(data?.petitions) ? data.petitions : [];
   const today = data?.as_of_date || todayKstIso();
   return findPetitionsForBill(petitions, billId, today);
+}
+
+/** 사전 계산된 법안 간 관계 인접 리스트 (scripts/build-bill-index.mjs 산출물, 이슈 #155). */
+export function getBillRelations(billId) {
+  if (!billId) return null;
+  return hydrateBillRelations(readJson("bill-relations.json"), billId);
 }
 
 /** 진행 중인 입법예고 슬라이스만 법안 메타데이터와 결합해 반환한다 (이슈 #116). */

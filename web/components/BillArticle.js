@@ -2,6 +2,7 @@ import TagBookmarkList from "@/components/TagBookmarkList";
 import BillBookmarkButton from "@/components/BillBookmarkButton";
 import BillKeyArticles from "@/components/BillKeyArticles";
 import BillOpinionBlock from "@/components/BillOpinionBlock";
+import BillRelationsBlock from "@/components/BillRelationsBlock";
 import CitationCopyButton from "@/components/CitationCopyButton";
 import { formatBillNameProposer, formatDate, formatProposer } from "@/lib/format";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
@@ -40,6 +41,7 @@ export default function BillArticle({
   staticDetail = false,
   alternative = null,
   opinion = null,
+  relations = null,
 }) {
   const status = describeProcStatus(bill.proc_result);
   const statusLabel = status.isPending
@@ -209,6 +211,12 @@ export default function BillArticle({
             billId={bill.bill_id}
             articles={bill.key_articles}
             staticDetail={staticDetail}
+          />
+
+          <BillRelationsBlock
+            bill={bill}
+            relations={relations}
+            alternative={alternative}
           />
 
           {bill.tags?.length ? (

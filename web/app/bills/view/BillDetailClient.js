@@ -45,6 +45,7 @@ export default function BillDetailClient() {
           bill,
           alternative: bill.alt ?? null,
           opinion: bill.opinion ?? null,
+          relations: bill.relations ?? null,
           relatedPetitions,
           error: null,
         });
@@ -104,6 +105,7 @@ export default function BillDetailClient() {
         bill={state.bill}
         alternative={state.alternative}
         opinion={state.opinion}
+        relations={state.relations}
       />
       <RelatedPetitionsBlock petitions={state.relatedPetitions} />
     </>

@@ -9,6 +9,7 @@ import {
   getBill,
   getBillAlternatives,
   getBillMap,
+  getBillRelations,
   getCommitteeContacts,
   getLegislativeNotices,
   getMemberContacts,
@@ -101,6 +102,7 @@ export default async function BillPage({ params }) {
           staticDetail
           alternative={alternative}
           opinion={opinion}
+          relations={getBillRelations(id)}
         />
         <RelatedPetitionsBlock petitions={relatedPetitions} />
       </main>
