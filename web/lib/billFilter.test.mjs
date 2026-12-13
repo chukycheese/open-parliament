@@ -126,6 +126,14 @@ describe("billFilter helpers", () => {
       filterAndSortBills(SAMPLE_BILLS, { procStatus: "가결" }).map((b) => b.bill_id),
       ["B1"],
     );
+    assert.deepEqual(
+      filterAndSortBills(SAMPLE_BILLS, { query: "홍길동 의원" }).map((b) => b.bill_id),
+      ["B1"],
+    );
+    assert.deepEqual(
+      filterAndSortBills(SAMPLE_BILLS, { proposer: "홍길동 의원 등 10인" }).map((b) => b.bill_id),
+      ["B1"],
+    );
   });
 
   it("sorts by propose_desc, propose_asc, and proc_desc cleanly", () => {

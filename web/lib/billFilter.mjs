@@ -1,4 +1,5 @@
 import { classifyProcStatus, PROC_STATUS_OPTIONS } from "./billStatus.mjs";
+import { formatProposer } from "./format.js";
 import { buildKindOptions, kindOf } from "./proposerKind.mjs";
 
 // 처리 상태 5분류(가결·대안반영·폐기·부결·철회·계류)는 billStatus.mjs가 정의한다.
@@ -73,7 +74,13 @@ export function filterAndSortBills(
   const needle = String(query || "").trim().toLowerCase();
 
   const filtered = (bills ?? []).filter((bill) => {
-    if (proposer !== "전체" && bill.proposer !== proposer) return false;
+    if (
+      proposer !== "전체" &&
+      bill.proposer !== proposer &&
+      formatProposer(bill.proposer) !== formatProposer(proposer)
+    ) {
+      return false;
+    }
 
     if (proposerKind !== "전체" && kindOf(bill) !== proposerKind) return false;
 
@@ -104,6 +111,7 @@ export function filterAndSortBills(
       bill.bill_name,
       bill.one_line_summary,
       bill.proposer,
+      formatProposer(bill.proposer),
       bill.proposer_party,
       bill.proposer_kind,
       bill.committee,

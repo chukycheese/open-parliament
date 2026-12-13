@@ -1,3 +1,5 @@
+import { formatProposer } from "./format.js";
+
 /**
  * Case-insensitive client-side search across bills, members, plenary votes, and budget items.
  */
@@ -26,6 +28,7 @@ export function searchEntities(
       b?.bill_name,
       b?.one_line_summary,
       b?.proposer,
+      formatProposer(b?.proposer),
       b?.committee,
       ...(Array.isArray(b?.tags) ? b.tags : []),
     ]

@@ -76,6 +76,10 @@ describe("globalSearch helpers", () => {
 
     const aiRes = searchEntities("ai", FIXTURES);
     assert.equal(aiRes.bills[0].bill_id, "B2");
+
+    const spacedProposerRes = searchEntities("홍길동 의원", FIXTURES);
+    assert.equal(spacedProposerRes.bills.length, 1);
+    assert.equal(spacedProposerRes.bills[0].bill_id, "B1");
   });
 
   it("enforces limitPerGroup cap", () => {

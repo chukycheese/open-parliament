@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useKstToday } from "@/components/useKstToday";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatProposer } from "@/lib/format";
 import { liveDeadlineNote, liveNoticePanel, livePetitionPanel } from "@/lib/liveDeadline.mjs";
 import { EMPTY_NOTICES_LABEL } from "@/lib/notices.mjs";
 import { AGREE_GOAL } from "@/lib/petitions.mjs";
@@ -123,7 +123,7 @@ export default function ParticipateLiveSections({
                     ) : null}
                     {notice.proposer ? (
                       <span>
-                        발의 <strong>{notice.proposer}</strong>
+                        발의 <strong>{formatProposer(notice.proposer)}</strong>
                       </span>
                     ) : null}
                   </div>

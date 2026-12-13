@@ -6,6 +6,7 @@ import {
   parseIsoDateUtc,
 } from "./billOpinion.mjs";
 import { billHref } from "./billPartition.mjs";
+import { formatProposer } from "./format.js";
 
 export const EMPTY_NOTICES_LABEL = "진행 중인 입법예고 자료가 없습니다";
 
@@ -214,6 +215,7 @@ export function filterNotices(notices = [], { committee = "전체", query = "" }
       const hay = [
         n?.bill_name,
         n?.proposer,
+        formatProposer(n?.proposer),
         n?.committee,
         n?.one_line_summary,
         n?.bill_no,

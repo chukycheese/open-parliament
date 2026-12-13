@@ -283,7 +283,7 @@ export function matchPetitionBillsStrict(sourceText, bills = []) {
     let chosen = matches;
     if (matches.length > 1) {
       chosen = matches.filter((b) => {
-        const lead = String(b.proposer || "").match(/^([가-힣]{2,10})의원/)?.[1];
+        const lead = String(b.proposer || "").match(/^([가-힣]{2,10})\s*의원/)?.[1];
         return Boolean(lead && compactText.includes(lead));
       });
     }

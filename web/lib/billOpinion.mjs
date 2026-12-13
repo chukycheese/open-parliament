@@ -6,6 +6,7 @@
  * - 대표발의 의원·의원실 확인된 연락처 연결 (미확인 값 생성·추정 금지)
  * - 법안 근거 기반 의견 메일 초안 생성 (자동 전송 없음)
  */
+import { formatProposer } from "./format.js";
 import { todayKst } from "./kstTime.mjs";
 
 export const COMMITTEE_ALIASES = {
@@ -26,7 +27,7 @@ export const MEMBER_DIRECTORY_URL =
 export const OPINION_STANCES = ["찬성", "반대", "수정 의견", "기타"];
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MEMBER_PROPOSER_RE = /^([가-힣]{2,10})의원(?:\s|$)/;
+const MEMBER_PROPOSER_RE = /^([가-힣]{2,10})\s*의원(?:\s|$)/;
 
 function cleanText(value) {
   if (value == null) return null;
@@ -232,7 +233,7 @@ export function resolveLeadProposerContact(
   bill,
   { memberContacts = null, members = [], memberProposalsReverse = null } = {},
 ) {
-  const displayProposer = cleanText(bill?.proposer);
+  const displayProposer = formatProposer(cleanText(bill?.proposer));
   const leadNameFromText = extractLeadProposerName(displayProposer);
   const isGroupOrInstitutional =
     displayProposer === "정부" || (displayProposer?.endsWith("위원장") ?? false);
@@ -374,7 +375,7 @@ export function buildOpinionDraft({
 } = {}) {
   const billName = cleanText(bill?.bill_name) || "해당 법률안";
   const billNo = cleanText(bill?.bill_no);
-  const proposer = cleanText(bill?.proposer);
+  const proposer = formatProposer(cleanText(bill?.proposer));
   const proposeDate = cleanText(bill?.propose_date);
   const committee = cleanText(bill?.committee);
   const chosenStance = cleanText(stance) || "의견";

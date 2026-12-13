@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import MyDistrictEntry from "@/components/MyDistrictEntry";
 import { useKstToday } from "@/components/useKstToday";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatProposer } from "@/lib/format";
 import { BRIEFING_TOP_LIMIT, formatNoticeDDayLabel, resolveDistrictMemberBriefings } from "@/lib/homeBriefing.mjs";
 import { liveDeadlineNote, liveNoticePanel, livePetitionPanel } from "@/lib/liveDeadline.mjs";
 import { clearMyDistrict, myDistrictHref, readMyDistrict } from "@/lib/myDistrict.mjs";
@@ -341,7 +341,7 @@ export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
                         ) : null}
 
                         <div className="home-item-foot">
-                          <span>{item.proposer || "발의자 정보 없음"}</span>
+                          <span>{formatProposer(item.proposer) || "발의자 정보 없음"}</span>
                           <div className="home-item-links">
                             <a href={item.href}>의견 보내기 →</a>
                             {item.link_url ? (

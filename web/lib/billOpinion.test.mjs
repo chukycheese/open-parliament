@@ -131,6 +131,7 @@ describe("resolveLeadProposerContact", () => {
 
   it("extracts lead proposer name safely without touching government/chair proposals", () => {
     assert.equal(extractLeadProposerName("이강일의원 등 13인"), "이강일");
+    assert.equal(extractLeadProposerName("이강일 의원 등 13인"), "이강일");
     assert.equal(extractLeadProposerName("정부"), null);
     assert.equal(extractLeadProposerName("정무위원장"), null);
   });
@@ -206,6 +207,7 @@ describe("buildBillOpinionContext & buildOpinionDraft", () => {
     assert.equal(ctx.notice.state, "ongoing");
     assert.equal(ctx.notice.daysRemaining, 6);
     assert.equal(ctx.proposer.monaCd, "M1");
+    assert.equal(ctx.proposer.displayProposer, "이강일 의원 등 10인");
     assert.equal(ctx.voteSummary.yes, 180);
 
     const draft = buildOpinionDraft({
@@ -226,6 +228,7 @@ describe("buildBillOpinionContext & buildOpinionDraft", () => {
     assert.match(draft.subject, /반대/);
     assert.match(draft.subject, /2223000/);
     assert.match(draft.body, /찬성 180 · 반대 10 · 기권 5/);
+    assert.match(draft.body, /이강일 의원 등 10인/);
     assert.match(draft.body, /소상공인 부담이 커집니다\./);
     assert.match(draft.body, /김시민/);
   });
