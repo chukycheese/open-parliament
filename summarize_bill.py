@@ -14,6 +14,13 @@ from pydantic import BaseModel, Field
 
 load_dotenv()
 
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+FALLBACK_MODELS = (
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "minimaxai/minimax-m3.1-flash",
+)
+
 
 def _env_float(name: str, default: float) -> float:
     try:
@@ -146,7 +153,7 @@ class BillSummary(BaseModel):
     tags: List[str] = Field(description="키워드 태그 3~5개 (예: #태그)")
 
 INSTRUCTION = """
-대한민국 국회 법률안의 [제안이유] 및 [주요내용] 텍스트를 분석하여 구조화된 데이터로 추출하세요.
+대한민국 국회 법률안의 [제안이유], [핵심·쟁점 조문 발췌], [주요 조문 목차] 등 원문 텍스트를 분석하여 구조화된 데이터로 추출하세요.
 
 [지침]
 1. 과장이나 주관적 수식어를 배제하고, 원문에 근거하여 중립적이고 명확한 사실 위주로 작성하세요.
@@ -158,6 +165,7 @@ INSTRUCTION = """
    - issues_and_debates: 200자 이내
    - tags: 3~5개
 4. 작성 지침이나 요약 과정에 대한 메타 발언(예: '제시된 법안', '지침에 따라') 없이 법안의 내용과 쟁점만 직접 서술하세요.
+5. [핵심·쟁점 조문 발췌]나 본문에 노동(근로시간·기간제·파견 등)·환경·토지·세제·지배구조·타법 적용 배제 같은 구체적 특례나 제한 조항이 있으면, 제안이유에 없더라도 key_points와 issues_and_debates에 반드시 구체적으로 반영하세요.
 """
 
 def get_nim_client(api_key: Optional[str] = None) -> OpenAI:
@@ -168,56 +176,100 @@ def get_nim_client(api_key: Optional[str] = None) -> OpenAI:
     base_url = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
     return OpenAI(base_url=base_url, api_key=key)
 
+
+def _is_model_unavailable(exc: Exception) -> bool:
+    """NIM 엔드포인트가 DEGRADED/미존재(400/404) 상태일 때만 True."""
+    if isinstance(exc, openai.RateLimitError):
+        return False
+    if not isinstance(exc, openai.APIStatusError) or exc.status_code not in (400, 404):
+        return False
+    detail = f"{exc} {getattr(exc, 'body', '') or ''}".lower()
+    return "degraded" in detail or "not found" in detail
+
+
+def _extra_body_for_model(model_name: str) -> Optional[dict]:
+    """Nemotron 3.5 계열의 추론 지연(thinking)을 기본 비활성화해 응답 속도를 확보한다."""
+    if model_name.startswith("nvidia/nemotron-3.5-") and os.getenv("NVIDIA_ENABLE_THINKING") != "1":
+        return {"chat_template_kwargs": {"enable_thinking": False}}
+    return None
+
+
+def _candidate_models(primary: str) -> List[str]:
+    raw_fallbacks = os.getenv("NVIDIA_FALLBACK_MODELS")
+    fallbacks = (
+        [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
+        if raw_fallbacks is not None
+        else list(FALLBACK_MODELS)
+    )
+    ordered: List[str] = []
+    for m in [primary, *fallbacks]:
+        if m and m not in ordered:
+            ordered.append(m)
+    return ordered
+
+
 def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = None,
                    usage_sink: Optional[list] = None,
                    model: Optional[str] = None) -> BillSummary:
     nim_client = client or get_nim_client()
-    model_name = model or os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+    primary_model = model or os.getenv("NVIDIA_MODEL") or DEFAULT_MODEL
+    candidates = _candidate_models(primary_model)
 
     prompt = f"[법안명] {bill_name}\n\n[내용]\n{raw_text}"
 
     from summary_lint import autofix, lint
 
     last_error = None
-    for attempt in range(3):
-        try:
-            completion = _parse_with_retry(
-                nim_client,
-                model=model_name,
-                messages=[
-                    {"role": "system", "content": INSTRUCTION},
-                    {"role": "user", "content": prompt}
-                ],
-                response_format=BillSummary,
-                # 재시도마다 온도를 살짝 올려 같은 출력이 반복되는 것을 방지
-                temperature=0.2 + 0.15 * attempt,
-            )
-            if usage_sink is not None and getattr(completion, "usage", None):
-                usage_sink.append({
-                    "prompt_tokens": completion.usage.prompt_tokens,
-                    "completion_tokens": completion.usage.completion_tokens,
-                    "total_tokens": completion.usage.total_tokens,
-                })
-            summary = completion.choices[0].message.parsed
-            if summary is None:
-                last_error = "파싱 실패"
-                print(f"⚠️ 파싱 실패 (시도 {attempt + 1}/3) — 재시도")
-                continue
-            for fix in autofix(summary):
-                print(f"  🔧 lint autofix [{fix.field}] {fix.message}")
-            issues = lint(summary)
-            hard = [i for i in issues if i.hard]
-            for i in issues:
-                if not i.hard:
-                    print(f"  ⚠️ lint warn [{i.field}] {i.message}")
-            if not hard:
-                return summary
-            last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
-            print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
-        except openai.RateLimitError:
-            # _parse_with_retry에서 이미 429 재시도를 소진했으므로 lint 루프가 재호출을 증폭하지 않게 즉시 전파
-            raise
-        except Exception as e:
-            last_error = str(e)
-            print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {e}")
+    for idx, active_model in enumerate(candidates):
+        extra_body = _extra_body_for_model(active_model)
+        for attempt in range(3):
+            try:
+                call_kwargs = {
+                    "model": active_model,
+                    "messages": [
+                        {"role": "system", "content": INSTRUCTION},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "response_format": BillSummary,
+                    # 재시도마다 온도를 살짝 올려 같은 출력이 반복되는 것을 방지
+                    "temperature": 0.2 + 0.15 * attempt,
+                }
+                if extra_body is not None:
+                    call_kwargs["extra_body"] = extra_body
+
+                completion = _parse_with_retry(nim_client, **call_kwargs)
+                if usage_sink is not None and getattr(completion, "usage", None):
+                    usage_sink.append({
+                        "prompt_tokens": completion.usage.prompt_tokens,
+                        "completion_tokens": completion.usage.completion_tokens,
+                        "total_tokens": completion.usage.total_tokens,
+                    })
+                summary = completion.choices[0].message.parsed
+                if summary is None:
+                    last_error = "파싱 실패"
+                    print(f"⚠️ 파싱 실패 (시도 {attempt + 1}/3) — 재시도")
+                    continue
+                for fix in autofix(summary):
+                    print(f"  🔧 lint autofix [{fix.field}] {fix.message}")
+                issues = lint(summary)
+                hard = [i for i in issues if i.hard]
+                for i in issues:
+                    if not i.hard:
+                        print(f"  ⚠️ lint warn [{i.field}] {i.message}")
+                if not hard:
+                    return summary
+                last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
+                print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
+            except openai.RateLimitError:
+                # _parse_with_retry에서 이미 429 재시도를 소진했으므로 lint 루프가 재호출을 증폭하지 않게 즉시 전파
+                raise
+            except Exception as exc:
+                last_error = str(exc)
+                if _is_model_unavailable(exc) and idx + 1 < len(candidates):
+                    print(f"⚠️ 모델 사용 불가 ({active_model}): {exc} — {candidates[idx + 1]} 로 전환")
+                    break
+                print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {exc}")
+        else:
+            # 해당 모델로 3회 시도 소진 (DEGRADED/404 전환이 아니었으므로 종료)
+            break
     raise RuntimeError(f"AI 요약 실패 (lint/API): {last_error}")

@@ -22,6 +22,10 @@ on:
         description: "중간 R2 저장 주기(건, 0=비활성, 기본 500)"
         required: false
         default: "500"
+      reanalyze_bills:
+        description: "재요약할 의안번호 또는 bill_id 쉼표 구분 목록 (선택)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -121,6 +125,10 @@ jobs:
       - name: Collect budget & settlement bills
         continue-on-error: true
         run: uv run python fetch_budget.py
+
+      - name: Reanalyze specified bills
+        if: ${{ inputs.reanalyze_bills != '' }}
+        run: uv run python backfill.py reanalyze --bills "${{ inputs.reanalyze_bills }}" --workers "${{ inputs.workers || '4' }}"
 
       - name: Backfill (summarize pending)
         id: backfill

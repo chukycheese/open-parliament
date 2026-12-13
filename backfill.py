@@ -31,12 +31,15 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
 
 from db import (
+    DB_PATH,
     backlog_stats,
     get_backlog_batch,
+    get_bill_metadata,
     init_backlog_table,
     init_db,
     is_bill_analyzed,
@@ -127,12 +130,18 @@ def collect(max_pages: int = 0) -> int:
     return 0
 
 
-def process_one(bill: dict, client) -> dict:
+def process_one(
+    bill: dict,
+    client,
+    force: bool = False,
+    db_path: Optional[str] = None,
+) -> dict:
     """법안 1건 처리. 파싱 실패/요약 실패를 구분해 돌려준다."""
     started = time.monotonic()
     bill_id = bill["bill_id"]
+    target_db = db_path or DB_PATH
 
-    if is_bill_analyzed(bill_id):
+    if not force and is_bill_analyzed(bill_id, db_path=target_db):
         return {"ok": True, "stage": "already", "seconds": 0.0, "usage": []}
 
     extracted = extract_bill_text(bill_id)
@@ -162,7 +171,7 @@ def process_one(bill: dict, client) -> dict:
             "usage": usage,
         }
 
-    save_bill(bill, summary.model_dump())
+    save_bill(bill, summary.model_dump(), db_path=target_db)
     return {
         "ok": True,
         "stage": "saved",
@@ -539,6 +548,72 @@ def run(
     return code
 
 
+def reanalyze(
+    bill_refs: list[str],
+    workers: int = DEFAULT_WORKERS,
+    db_path: Optional[str] = None,
+) -> int:
+    """지정한 의안번호/bill_id 목록을 기존 메타데이터를 유지한 채 재요약한다."""
+    target_db = db_path or DB_PATH
+    init_db(target_db)
+    init_backlog_table(target_db)
+
+    refs = [r.strip() for r in bill_refs if r and r.strip()]
+    if not refs:
+        print("재요약할 의안번호가 없습니다.")
+        return 1
+
+    bills = []
+    missing = []
+    for ref in refs:
+        meta = get_bill_metadata(ref, db_path=target_db)
+        if meta:
+            bills.append(meta)
+        else:
+            missing.append(ref)
+
+    if missing:
+        print(f"⚠️ DB에서 찾지 못한 의안: {', '.join(missing)}")
+    if not bills:
+        return 1
+
+    print(f"대상 {len(bills)}건 재요약 시작 (workers={workers})")
+    client = get_nim_client()
+    results = []
+    failed = len(missing)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {
+            pool.submit(process_one, bill, client, True, target_db): bill
+            for bill in bills
+        }
+        for future in as_completed(futures):
+            bill = futures[future]
+            try:
+                res = future.result()
+            except Exception as exc:
+                res = {"ok": False, "stage": "unknown", "error": str(exc),
+                       "seconds": 0.0, "usage": []}
+            results.append(res)
+            if res["ok"]:
+                mark_backlog(bill["bill_id"], "summarized", None, db_path=target_db)
+                print(
+                    f"  ✅ {bill.get('bill_no') or bill['bill_id']} "
+                    f"{(bill.get('bill_name') or '')[:36]} ({res['seconds']:.1f}s)"
+                )
+            else:
+                failed += 1
+                print(
+                    f"  ❌ {bill.get('bill_no') or bill['bill_id']} "
+                    f"({res['stage']}): {res.get('error')}"
+                )
+
+    usage = summarize_usage(results)
+    print(f"재요약 완료: 성공 {len(bills) - (failed - len(missing))}건 / 실패 {failed}건 "
+          f"| 토큰 {usage['total_tokens']:,}")
+    return 0 if failed == 0 else 1
+
+
 def status() -> int:
     init_backlog_table()
     stats = backlog_stats()
@@ -588,6 +663,9 @@ def main() -> int:
     sub.add_parser("status", help="진행 상태")
     sub.add_parser("retry-failed", help="실패 건을 pending으로 되돌림 (blocked 제외)")
     sub.add_parser("retry-blocked", help="격리(blocked) 건을 pending으로 되돌림")
+    p_re = sub.add_parser("reanalyze", help="특정 의안을 최신 요약 로직으로 재요약")
+    p_re.add_argument("--bills", required=True, help="의안번호 또는 bill_id 쉼표 구분 목록")
+    p_re.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
 
     args = parser.parse_args()
 
@@ -615,6 +693,8 @@ def main() -> int:
         changed = reset_failed_backlog(include_blocked=True)
         print(f"실패·격리 {changed}건을 pending으로 되돌렸습니다.")
         return 0
+    if args.command == "reanalyze":
+        return reanalyze(args.bills.split(","), args.workers)
     return 1
 
 
