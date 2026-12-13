@@ -167,6 +167,67 @@ def is_bill_analyzed(bill_id: str, db_path: str = DB_PATH) -> bool:
     return exists
 
 
+def get_bill_metadata(bill_ref: str, db_path: str = DB_PATH) -> Optional[Dict[str, Any]]:
+    """의안번호(bill_no) 또는 bill_id로 기존 메타데이터를 조회한다(재요약용)."""
+    ref = (bill_ref or "").strip()
+    if not ref:
+        return None
+    conn = sqlite3.connect(db_path, timeout=30)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    meta: Optional[Dict[str, Any]] = None
+    for table, date_col in (("analyzed_bills", "propose_date"), ("bill_backlog", "propose_date")):
+        try:
+            row = cur.execute(
+                f"SELECT * FROM {table} WHERE bill_id = ? OR bill_no = ? LIMIT 1",
+                (ref, ref),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            row = None
+        if row:
+            r = dict(row)
+            meta = {
+                "bill_id": r["bill_id"],
+                "bill_no": r.get("bill_no") or "",
+                "bill_name": r.get("bill_name") or "",
+                "proposer": r.get("proposer") or "",
+                "propose_date": r.get(date_col) or "",
+                "detail_link": r.get("detail_link") or "",
+                "proc_result": r.get("proc_result"),
+                "proc_dt": r.get("proc_dt"),
+                "committee": r.get("committee"),
+                "cmt_proc_result": r.get("cmt_proc_result"),
+                "cmt_proc_dt": r.get("cmt_proc_dt"),
+                "committee_dt": r.get("committee_dt"),
+                "law_proc_dt": r.get("law_proc_dt"),
+                "law_proc_result": r.get("law_proc_result"),
+            }
+            break
+    if meta is None:
+        try:
+            row = cur.execute(
+                "SELECT * FROM assembly_bills WHERE bill_id = ? OR bill_no = ? LIMIT 1",
+                (ref, ref),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            row = None
+        if row:
+            r = dict(row)
+            meta = {
+                "bill_id": r["bill_id"],
+                "bill_no": r.get("bill_no") or "",
+                "bill_name": r.get("bill_name") or "",
+                "proposer": "",
+                "propose_date": r.get("propose_dt") or "",
+                "detail_link": r.get("detail_link") or "",
+                "proc_result": r.get("proc_result"),
+                "proc_dt": r.get("proc_dt"),
+                "committee": r.get("committee"),
+            }
+    conn.close()
+    return meta
+
+
 # ──────────────────────────────────────────────────────────────
 # 의원·표결 스키마 (CKCZ-53)
 # - members      : 현역 의원 (MONA_CD 기준)

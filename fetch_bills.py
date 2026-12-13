@@ -43,6 +43,38 @@ FAILURE_LOG = LOG_DIR / "parse_failures.jsonl"
 
 # 원문으로 인정할 최소 길이. 이보다 짧으면 파싱 실패로 본다.
 MIN_TEXT_CHARS = 50
+# 장문 법률안 요약 시 LLM 입력 상한. 제안이유 + 핵심 조문 발췌 + 조문 목차로 압축한다.
+DEFAULT_MAX_CHARS = 10000
+
+_POLICY_KEYWORD_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("labor", (
+        "근로기준법", "근로시간", "선택적 근로", "기간제", "파견근로", "파견",
+        "무급휴일", "휴일", "연장근로", "야간근로", "최저임금", "노동조합",
+        "해고", "외국인투자기업", "외국인근로자", "산업안전보건법",
+    )),
+    ("env_land", (
+        "환경영향평가", "농지법", "농지", "개발제한구역", "산지관리법", "자연공원법",
+        "화학물질관리법", "공유수면", "매립", "토지 등의 취득", "환매권", "수용",
+    )),
+    ("override_exemption", (
+        "법률적용 배제", "적용 배제", "적용배제", "적용하지 아니한다",
+        "예비타당성", "우선 적용", "면책", "규제특례의 한계", "규제의 신속확인",
+    )),
+    ("finance_governance", (
+        "독점규제", "공정거래", "지주회사", "손자회사", "출자", "조세",
+        "부담금 감면", "전액 부담", "기준보조율", "수소배관망", "상생협의회",
+        "개발이익", "지역 환원", "이익공유", "국회 보고", "이해충돌",
+    )),
+    ("rights_safety", (
+        "개인정보", "위치정보", "의료기관", "임상시험", "사립학교",
+        "특수목적고", "영재학교", "벌칙", "징역", "과태료",
+    )),
+)
+_LINE_ARTICLE_RE = re.compile(r"(?:^|\n)\s*(제\d+조(?:의\d+)?\([^)\n]{1,80}\))")
+_INLINE_ARTICLE_RE = re.compile(r"(?<![가-힣0-9])(제\d+조(?:의\d+)?\([^)\n]{1,80}\))")
+_IMPORTANT_HEADING_RE = re.compile(
+    r"특례|제한|금지|배제|지원|보조|협의회|감면|처벌|벌칙|안전|환경|근로|노동|농지|에너지|수소"
+)
 
 # hwp5txt / pdftotext 가 남기는 서식 잔여물
 _ARTIFACT_RE = re.compile(r"Clickhere:set:\d+:")
@@ -64,6 +96,7 @@ class ExtractResult:
     content_type: str = ""
     byte_size: int = 0
     missing_reason: str = ""
+    full_chars: int = 0
 
     @property
     def ok(self) -> bool:
@@ -243,7 +276,142 @@ def ext_of(name: str) -> str:
     return low.rsplit(".", 1)[-1] if "." in low else ""
 
 
-def _extract_summary_from_detail_html(raw_html: str, max_chars: int = 3500) -> str:
+def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
+    """장문 법안의 도입부 + 핵심·쟁점 조문 발췌 + 조문 목차를 max_chars 이내로 압축한다.
+
+    단순 앞부분 절단(normalized[:3500])으로는 제안이유 뒤에 배치된 노동·환경·농지·타법 배제 등
+    핵심 쟁점 조문이 누락되는 문제를 막는다.
+    """
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text[:max_chars] if max_chars > 0 else ""
+
+    matches = list(_LINE_ARTICLE_RE.finditer(text))
+    if len(matches) < 3:
+        matches = list(_INLINE_ARTICLE_RE.finditer(text))
+
+    articles: List[tuple[int, str, str]] = []
+    for i, match in enumerate(matches):
+        start = match.start(1)
+        end = matches[i + 1].start(1) if i + 1 < len(matches) else len(text)
+        body = text[start:end].strip()
+        if len(body) >= 20 or len(matches) <= 10:
+            articles.append((i, match.group(1), body))
+
+    if len(articles) < 3:
+        if max_chars < 20:
+            return text[:max_chars]
+        sep = "\n...\n"
+        head_budget = int(max_chars * 0.65)
+        tail_budget = max(0, max_chars - head_budget - len(sep))
+        if tail_budget <= 0:
+            return text[:max_chars]
+        return (text[:head_budget].rstrip() + sep + text[-tail_budget:].lstrip())[:max_chars]
+
+    first_start = matches[0].start(1)
+    intro = text[:first_start].strip()
+
+    # 1. 제안이유 및 도입부
+    sections: List[str] = []
+    if intro:
+        intro_cap = min(len(intro), max(int(max_chars * 0.28), 0))
+        intro_header = "[제안이유 및 도입부]\n"
+        if intro_cap > len(intro_header) + 40:
+            body_cap = intro_cap - len(intro_header)
+            intro_slice = intro[:body_cap].rstrip()
+            if len(intro) > body_cap:
+                intro_slice = intro_slice[:-1].rstrip() + "…"
+            sections.append(intro_header + intro_slice)
+
+    # 2. 핵심·쟁점 조문 발췌 (5개 도메인 라운드로빈 선정)
+    bucket_ranked: List[List[tuple[int, int, str, str]]] = []
+    for _, keywords in _POLICY_KEYWORD_BUCKETS:
+        scored: List[tuple[int, int, str, str]] = []
+        for idx, heading, body in articles:
+            score = (
+                5 * sum(1 for kw in keywords if kw in heading)
+                + sum(1 for kw in keywords if kw in body)
+            )
+            if score > 0:
+                if "에도 불구하고" in body or "적용하지 아니한다" in body:
+                    score += 2
+                scored.append((score, idx, heading, body))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        if scored:
+            bucket_ranked.append(scored)
+
+    used_so_far = sum(len(s) for s in sections) + (2 if sections else 0)
+    remaining_total = max_chars - used_so_far
+    excerpt_budget = min(int(max_chars * (0.52 if sections else 0.72)), max(0, remaining_total - 200))
+
+    picked: Dict[int, tuple[str, str]] = {}
+    excerpt_header = "[핵심·쟁점 조문 발췌]\n"
+    excerpt_chars = len(excerpt_header)
+    if bucket_ranked and excerpt_budget > len(excerpt_header) + 120:
+        cursors = [0] * len(bucket_ranked)
+        made_progress = True
+        while made_progress and excerpt_chars < excerpt_budget:
+            made_progress = False
+            for b_idx, ranked in enumerate(bucket_ranked):
+                while cursors[b_idx] < len(ranked):
+                    _, idx, heading, body = ranked[cursors[b_idx]]
+                    cursors[b_idx] += 1
+                    if idx in picked:
+                        continue
+                    snippet = body[:340].rstrip()
+                    if len(body) > 340:
+                        snippet = snippet[:-1].rstrip() + "…"
+                    added_cost = len(snippet) + (2 if picked else 0)
+                    if excerpt_chars + added_cost <= excerpt_budget:
+                        picked[idx] = (heading, snippet)
+                        excerpt_chars += added_cost
+                        made_progress = True
+                    elif not picked:
+                        room = excerpt_budget - len(excerpt_header)
+                        if room > 60:
+                            picked[idx] = (heading, body[: room - 1].rstrip() + "…")
+                            excerpt_chars = excerpt_budget
+                    break
+
+    if picked:
+        ordered_snippets = [picked[idx][1] for idx in sorted(picked)]
+        sections.append(excerpt_header + "\n\n".join(ordered_snippets))
+
+    # 3. 나머지 주요 조문 목차
+    used_chars = sum(len(s) for s in sections) + (2 if sections else 0)
+    toc_budget = max_chars - used_chars
+    toc_header = "[주요 조문 목차]\n"
+    if toc_budget > len(toc_header) + 20:
+        unpicked = [(idx, heading) for idx, heading, _ in articles if idx not in picked]
+        if unpicked:
+            all_toc = ", ".join(h for _, h in unpicked)
+            room = toc_budget - len(toc_header)
+            if len(all_toc) <= room:
+                sections.append(toc_header + all_toc)
+            else:
+                prioritized = [h for _, h in unpicked if _IMPORTANT_HEADING_RE.search(h)]
+                if not prioritized:
+                    prioritized = [h for _, h in unpicked]
+                toc_items: List[str] = []
+                cur_len = 0
+                for h in prioritized:
+                    step = len(h) + (2 if toc_items else 0)
+                    if cur_len + step > room - 2:
+                        break
+                    toc_items.append(h)
+                    cur_len += step
+                if toc_items:
+                    toc_text = ", ".join(toc_items)
+                    if len(toc_items) < len(unpicked) and len(toc_text) + 2 <= room:
+                        toc_text += " …"
+                    sections.append(toc_header + toc_text)
+
+    combined = "\n\n".join(sections).strip()
+    if not combined:
+        return text[:max_chars]
+    return combined[:max_chars]
+
+
+def _extract_summary_from_detail_html(raw_html: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
     """의안 상세 HTML에서 제안이유 및 주요내용 영역의 본문 텍스트를 추출한다."""
     if not raw_html:
         return ""
@@ -292,7 +460,7 @@ def _classify_missing_source_from_detail_html(html_text: str) -> Optional[str]:
 
 
 def _fetch_detail_page_fallback(
-    bill_id: str, max_chars: int = 3500
+    bill_id: str, max_chars: int = DEFAULT_MAX_CHARS
 ) -> tuple[Optional[str], Optional[str]]:
     """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트와 미공개 사유를 함께 조회한다."""
     try:
@@ -313,7 +481,7 @@ def _fetch_detail_page_fallback(
     return None, _classify_missing_source_from_detail_html(response.text)
 
 
-def _fetch_detail_page_summary(bill_id: str, max_chars: int = 3500) -> Optional[str]:
+def _fetch_detail_page_summary(bill_id: str, max_chars: int = DEFAULT_MAX_CHARS) -> Optional[str]:
     """ZIP 다운로드 실패 시 의안 상세 페이지 HTML에서 제안이유 텍스트를 폴백 추출한다."""
     extracted, _ = _fetch_detail_page_fallback(bill_id, max_chars=max_chars)
     return extracted
@@ -327,6 +495,7 @@ def _try_html_fallback(bill_id: str, result: ExtractResult, max_chars: int) -> b
             result.missing_reason = missing_reason
         return False
     result.tried.append("html_summary")
+    result.full_chars = len(fallback_text)
     result.text = fallback_text
     result.source = "html_summary"
     result.error = ""
@@ -334,7 +503,7 @@ def _try_html_fallback(bill_id: str, result: ExtractResult, max_chars: int) -> b
     return True
 
 
-def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
+def extract_bill_text(bill_id: str, max_chars: int = DEFAULT_MAX_CHARS) -> ExtractResult:
     """
     국회 LIKMS 에서 의안 원문 ZIP 을 받아 텍스트를 추출한다.
 
@@ -431,7 +600,8 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
 
             normalized = normalize_text(text) if text else ""
             if len(normalized) >= MIN_TEXT_CHARS:
-                result.text = normalized[:max_chars]
+                result.full_chars = len(normalized)
+                result.text = condense_bill_text(normalized, max_chars=max_chars)
                 result.source = kind
                 return result
 
@@ -447,7 +617,7 @@ def extract_bill_text(bill_id: str, max_chars: int = 3500) -> ExtractResult:
     return result
 
 
-def fetch_bill_text(bill_id: str, max_chars: int = 3500) -> str:
+def fetch_bill_text(bill_id: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
     """기존 호출부 호환용. 실패하면 빈 문자열."""
     return extract_bill_text(bill_id, max_chars=max_chars).text
 
