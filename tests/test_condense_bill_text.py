@@ -14,7 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import backfill  # noqa: E402
 import db  # noqa: E402
+import db_duckdb  # noqa: E402
+import duckdb  # noqa: E402
 import fetch_bills  # noqa: E402
+import migrate_to_duckdb  # noqa: E402
 import summarize_bill  # noqa: E402
 
 
@@ -93,12 +96,6 @@ class ReanalyzeBackfillTest(unittest.TestCase):
             db_path = str(Path(tmp) / "bills.db")
             db.init_db(db_path)
             db.init_backlog_table(db_path)
-
-            # 기존analyzed_bills + bill_backlog 상태 시드 (committee/proc_result 유지 검증)
-            conn = sqlite3.connect(db_path)
-            conn.execute("ALTER TABLE analyzed_bills ADD COLUMN law_proc_result TEXT")
-            conn.commit()
-            conn.close()
 
             existing_meta = {
                 "bill_id": "PRC_LONG_TEST",
@@ -285,6 +282,101 @@ class ModelFallbackTest(unittest.TestCase):
         self.assertEqual(len(seen_calls[1]["messages"]), 4)
         self.assertIn("key_points[3]", seen_calls[1]["messages"][-1]["content"])
         self.assertEqual(res.key_points[2], "R&D 근로시간 및 기간제 4년 연장 특례를 규정함.")
+
+
+class KeyArticlesExtractAndPersistTest(unittest.TestCase):
+    def test_extract_key_articles_parses_ids_domains_and_dedups(self):
+        sample = "\n\n".join([
+            "제안이유\n초광역특구를 신설하려는 것임.",
+            "제23조(「환경영향평가법」 등의 적용 특례) 전략환경영향평가 협의를 30일 이내로 단축한다.",
+            "제88조(「농지법」에 관한 특례) 농업진흥구역에서도 농지를 임대할 수 있다.",
+            "제132조(연구개발 업무 등 종사자의 근로시간에 대한 특례) 근로기준법에도 불구하고 서면합의로 근로시간을 달리 정할 수 있다.",
+            "제132조의2(선택적 근로시간제 보완) 선택적 근로시간제 정산기간을 6개월 이내로 운영한다.",
+            "제132조(중복 테스트) 두 번째 제132조는 중복 ID이므로 건너뛰어야 한다.",
+            "제134조(기간제 근로자 제도에 관한 특례) 기간제 사용기간을 최대 4년까지 연장할 수 있다.",
+        ])
+        extracted = fetch_bills.extract_key_articles(sample, max_articles=12, max_body_chars=120)
+        ids = [item["id"] for item in extracted]
+        self.assertIn("art-23", ids)
+        self.assertIn("art-88", ids)
+        self.assertIn("art-132", ids)
+        self.assertIn("art-132-2", ids)
+        self.assertIn("art-134", ids)
+        self.assertEqual(len(ids), len(set(ids)))
+
+        by_id = {item["id"]: item for item in extracted}
+        self.assertEqual(by_id["art-132"]["label"], "제132조")
+        self.assertEqual(by_id["art-132"]["title"], "연구개발 업무 등 종사자의 근로시간에 대한 특례")
+        self.assertEqual(by_id["art-132"]["domain"], "노동·고용")
+        self.assertNotIn("제132조(연구개발", by_id["art-132"]["text"])
+        self.assertLessEqual(len(by_id["art-132"]["text"]), 120)
+
+    def test_sqlite_to_duckdb_roundtrip_and_legacy_duckdb_compat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sqlite_path = str(Path(tmp) / "bills.db")
+            duck_path = str(Path(tmp) / "bills_dlt.duckdb")
+
+            db.init_db(sqlite_path)
+            articles = [
+                {
+                    "id": "art-132",
+                    "label": "제132조",
+                    "title": "근로시간 특례",
+                    "domain": "노동·고용",
+                    "text": "근로기준법에도 불구하고 서면합의로 정한다.",
+                }
+            ]
+            meta = {
+                "bill_id": "PRC_ART_TEST",
+                "bill_no": "2299001",
+                "bill_name": "조문 앵커 테스트 특별법안",
+                "proposer": "홍길동의원 등 10인",
+                "propose_date": "2026-10-20",
+                "detail_link": "https://likms.assembly.go.kr/bill/billDetail.do?billId=PRC_ART_TEST",
+            }
+            summary = {
+                "one_line_summary": "테스트 요약.",
+                "key_points": ["포인트1", "포인트2", "포인트3"],
+                "stakeholder_impact": {"citizens": "시민 영향.", "industry": "산업 영향."},
+                "issues_and_debates": "노동 쟁점.",
+                "tags": ["#특례"],
+                "key_articles": articles,
+            }
+            db.save_bill(meta, summary, db_path=sqlite_path)
+            sql_rows = db.get_all_bills(db_path=sqlite_path)
+            self.assertEqual(sql_rows[0]["key_articles"], articles)
+
+            con_sql = sqlite3.connect(sqlite_path)
+            con_duck = duckdb.connect(duck_path)
+            migrate_to_duckdb.migrate_analyzed(con_sql, con_duck)
+            con_duck.commit()
+            con_duck.close()
+            con_sql.close()
+
+            duck_rows = db_duckdb.get_all_bills(db_path=duck_path)
+            self.assertEqual(duck_rows[0]["key_articles"], articles)
+
+            # 레거시 DuckDB(key_articles 컬럼 없음)에서도 오류 없이 읽히는지 검증
+            legacy_duck = str(Path(tmp) / "legacy.duckdb")
+            con_leg = duckdb.connect(legacy_duck)
+            con_leg.execute("""
+                CREATE TABLE analyzed_bills (
+                    bill_id TEXT PRIMARY KEY, bill_no TEXT, bill_name TEXT, proposer TEXT,
+                    propose_date TEXT, detail_link TEXT, proc_result TEXT, proc_dt TEXT,
+                    committee TEXT, cmt_proc_result TEXT, cmt_proc_dt TEXT, committee_dt TEXT,
+                    law_proc_dt TEXT, law_proc_result TEXT, one_line_summary TEXT,
+                    key_points TEXT, stakeholder_citizens TEXT, stakeholder_industry TEXT,
+                    issues_and_debates TEXT, tags TEXT, created_at TIMESTAMP
+                )
+            """)
+            con_leg.execute(
+                "INSERT INTO analyzed_bills VALUES ('LEG1','1','구법안','홍','2026-01-01','http://x',"
+                "NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'요약','[\"1\"]','시민','산업','쟁점','[]',NULL)"
+            )
+            con_leg.close()
+            legacy_rows = db_duckdb.get_all_bills(db_path=legacy_duck)
+            self.assertEqual(len(legacy_rows), 1)
+            self.assertNotIn("key_articles", legacy_rows[0])
 
 
 if __name__ == "__main__":

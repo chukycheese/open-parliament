@@ -17,7 +17,7 @@ ANALYZED_COLS = [
     "proc_result", "proc_dt", "committee", "cmt_proc_result", "cmt_proc_dt",
     "committee_dt", "law_proc_dt", "law_proc_result",
     "one_line_summary", "key_points", "stakeholder_citizens", "stakeholder_industry",
-    "issues_and_debates", "tags", "created_at",
+    "issues_and_debates", "tags", "key_articles", "created_at",
 ]
 
 def migrate_analyzed(con_sql, con_duck):
@@ -43,11 +43,15 @@ def migrate_analyzed(con_sql, con_duck):
             stakeholder_industry TEXT,
             issues_and_debates TEXT,
             tags TEXT,
+            key_articles TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    con_duck.execute("ALTER TABLE analyzed_bills ADD COLUMN IF NOT EXISTS key_articles TEXT")
+    sql_cols = {r[1] for r in con_sql.execute("PRAGMA table_info(analyzed_bills)").fetchall()}
+    select_exprs = [col if col in sql_cols else f"NULL AS {col}" for col in ANALYZED_COLS]
     rows = con_sql.execute(
-        "SELECT " + ", ".join(ANALYZED_COLS) + " FROM analyzed_bills"
+        "SELECT " + ", ".join(select_exprs) + " FROM analyzed_bills"
     ).fetchall()
     placeholders = ", ".join(["?"] * len(ANALYZED_COLS))
     con_duck.executemany(

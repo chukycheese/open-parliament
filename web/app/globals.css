@@ -7981,3 +7981,124 @@ a.member-bill-title:hover {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* ── 원문 핵심 조문 발췌 및 딥링크 (#144) ── */
+.bill-articles-intro {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+
+.bill-article-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.bill-article-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.bill-article-chip:hover,
+.bill-article-chip:focus-visible,
+.bill-article-chip.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.bill-article-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bill-article-card {
+  scroll-margin-top: 84px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.bill-article-card:target,
+.bill-article-card.is-targeted {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.bill-article-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.bill-article-summary::-webkit-details-marker {
+  display: none;
+}
+
+.bill-article-summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 12px;
+  transition: transform 140ms ease;
+}
+
+.bill-article-card[open] > .bill-article-summary::after {
+  transform: rotate(90deg);
+}
+
+.bill-article-domain {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bill-article-label {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.bill-article-heading-title {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.bill-article-content {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.bill-article-text {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.bill-article-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}

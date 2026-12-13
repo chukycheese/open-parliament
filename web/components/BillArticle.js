@@ -1,5 +1,6 @@
 import TagBookmarkList from "@/components/TagBookmarkList";
 import BillBookmarkButton from "@/components/BillBookmarkButton";
+import BillKeyArticles from "@/components/BillKeyArticles";
 import BillOpinionBlock from "@/components/BillOpinionBlock";
 import CitationCopyButton from "@/components/CitationCopyButton";
 import { formatDate } from "@/lib/format";
@@ -203,6 +204,12 @@ export default function BillArticle({
               <p className="issues">{bill.issues_and_debates}</p>
             </section>
           ) : null}
+
+          <BillKeyArticles
+            billId={bill.bill_id}
+            articles={bill.key_articles}
+            staticDetail={staticDetail}
+          />
 
           {bill.tags?.length ? (
             <section className="section">

@@ -54,13 +54,6 @@ def get_latest_vote_parties(db_path: str = DB_PATH) -> Dict[str, str]:
 def init_db(db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
-    # 기존 DB 마이그레이션 (CKCZ-66 상태 필드, CKCZ-69 법사위 처리결과)
-    for col in ("proc_result", "proc_dt", "committee", "cmt_proc_result",
-                "cmt_proc_dt", "committee_dt", "law_proc_dt", "law_proc_result"):
-        try:
-            cur.execute(f"ALTER TABLE analyzed_bills ADD COLUMN {col} TEXT")
-        except sqlite3.OperationalError:
-            pass
     cur.execute("""
         CREATE TABLE IF NOT EXISTS analyzed_bills (
             bill_id TEXT PRIMARY KEY,
@@ -76,29 +69,41 @@ def init_db(db_path: str = DB_PATH):
             cmt_proc_dt TEXT,
             committee_dt TEXT,
             law_proc_dt TEXT,
+            law_proc_result TEXT,
             one_line_summary TEXT,
             key_points TEXT,       -- JSON list
             stakeholder_citizens TEXT,
             stakeholder_industry TEXT,
             issues_and_debates TEXT,
             tags TEXT,             -- JSON list
+            key_articles TEXT,     -- JSON list of anchor excerpts
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    # 기존 DB 마이그레이션 (CKCZ-66 상태 필드, CKCZ-69 법사위 처리결과, #144 조문 앵커)
+    for col in ("proc_result", "proc_dt", "committee", "cmt_proc_result",
+                "cmt_proc_dt", "committee_dt", "law_proc_dt", "law_proc_result",
+                "key_articles"):
+        try:
+            cur.execute(f"ALTER TABLE analyzed_bills ADD COLUMN {col} TEXT")
+        except sqlite3.OperationalError:
+            pass
     conn.commit()
     conn.close()
 
 def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: str = DB_PATH):
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
+    raw_articles = summary_data.get("key_articles") or bill_meta.get("key_articles")
+    articles_json = json.dumps(raw_articles, ensure_ascii=False) if raw_articles else None
     cur.execute("""
         INSERT OR REPLACE INTO analyzed_bills (
             bill_id, bill_no, bill_name, proposer, propose_date, detail_link,
             proc_result, proc_dt, committee, cmt_proc_result, cmt_proc_dt,
             committee_dt, law_proc_dt, law_proc_result,
             one_line_summary, key_points, stakeholder_citizens, stakeholder_industry,
-            issues_and_debates, tags
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            issues_and_debates, tags, key_articles
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         bill_meta["bill_id"],
         bill_meta.get("bill_no", ""),
@@ -119,7 +124,8 @@ def save_bill(bill_meta: Dict[str, Any], summary_data: Dict[str, Any], db_path: 
         summary_data.get("stakeholder_impact", {}).get("citizens", ""),
         summary_data.get("stakeholder_impact", {}).get("industry", ""),
         summary_data.get("issues_and_debates", ""),
-        json.dumps(summary_data.get("tags", []), ensure_ascii=False)
+        json.dumps(summary_data.get("tags", []), ensure_ascii=False),
+        articles_json,
     ))
     conn.commit()
     conn.close()
@@ -132,6 +138,8 @@ def get_all_bills(db_path: str = DB_PATH) -> List[Dict[str, Any]]:
     rows = cur.fetchall()
     results = []
     for r in rows:
+        keys = set(r.keys())
+        raw_articles = r["key_articles"] if "key_articles" in keys else None
         results.append({
             "bill_id": r["bill_id"],
             "bill_no": r["bill_no"],
@@ -146,13 +154,14 @@ def get_all_bills(db_path: str = DB_PATH) -> List[Dict[str, Any]]:
             "cmt_proc_dt": r["cmt_proc_dt"],
             "committee_dt": r["committee_dt"],
             "law_proc_dt": r["law_proc_dt"],
-            "law_proc_result": r["law_proc_result"] if "law_proc_result" in r.keys() else None,
+            "law_proc_result": r["law_proc_result"] if "law_proc_result" in keys else None,
             "one_line_summary": r["one_line_summary"],
             "key_points": json.loads(r["key_points"]) if r["key_points"] else [],
             "stakeholder_citizens": r["stakeholder_citizens"],
             "stakeholder_industry": r["stakeholder_industry"],
             "issues_and_debates": r["issues_and_debates"],
             "tags": json.loads(r["tags"]) if r["tags"] else [],
+            "key_articles": json.loads(raw_articles) if raw_articles else [],
             "created_at": r["created_at"],
         })
     conn.close()
@@ -201,6 +210,7 @@ def get_bill_metadata(bill_ref: str, db_path: str = DB_PATH) -> Optional[Dict[st
                 "committee_dt": r.get("committee_dt"),
                 "law_proc_dt": r.get("law_proc_dt"),
                 "law_proc_result": r.get("law_proc_result"),
+                "key_articles": json.loads(r["key_articles"]) if r.get("key_articles") else [],
             }
             break
     if meta is None:
