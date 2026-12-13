@@ -197,7 +197,7 @@ function main() {
   fs.writeFileSync(relationsPath, `${JSON.stringify(relationsIndex)}\n`);
 
   console.log(
-    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건 · ongoing-notices ${ongoingCount}건 · relations ${relationsIndex.stats.with_relations}건(모법묶음 ${relationsIndex.stats.same_law_groups}, 유사 ${relationsIndex.stats.similar_edges}, 패키지 ${relationsIndex.stats.package_groups})`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건 · ongoing-notices ${ongoingCount}건 · relations ${relationsIndex.stats.with_relations}건(모법묶음 ${relationsIndex.stats.same_law_groups}, 유사 ${relationsIndex.stats.similar_edges})`,
   );
 }
 

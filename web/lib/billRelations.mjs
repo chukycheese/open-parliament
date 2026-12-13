@@ -1,11 +1,10 @@
 /**
- * 법안 간 관계 인덱스(사전 계산 인접 리스트) 및 1-hop SVG 관계도 레이아웃 (#155, #157).
+ * 법안 간 관계 인덱스(사전 계산 인접 리스트) 및 1-hop SVG 관계도 레이아웃 (#155, #157, #159).
  *
- * LLM·GraphDB 없이 빌드 타임 결정적 규칙과 역색인(O(N))만으로 4종 관계를 계산한다:
+ * LLM·GraphDB 없이 빌드 타임 결정적 규칙과 역색인(O(N))만으로 내용 기반 3종 관계를 계산한다:
  *  1. same_law   : 같은 모법(기본 법률) 개정안
  *  2. similar    : 제정법·특별법 등 비(非)동일모법 법안 간 제목 키워드·태그·위원회 유사 경쟁안
- *  3. package    : 같은 대표발의자 + 같은 발의일 동시 발의 패키지
- *  4. cited_laws : 조문·요약에 인용된 타 법률(「...법」)
+ *  3. cited_laws : 조문·요약에 인용된 타 법률(「...법」)
  *
  * `bill-relations.json`은 중복을 줄이기 위해 `nodes`(법안당 1회) + `by_bill`(ID 참조)로 저장하며,
  * `hydrateBillRelations(index, billId)`가 화면용 이웃 목록으로 복원한다.
@@ -17,7 +16,6 @@ const AMENDMENT_SUFFIX_RE =
 const TRAILING_PAREN_RE = /\s*\([^)]*\)$/;
 const LAW_CITATION_RE =
   /[「『]([가-힣0-9·\s]{2,28}(?:법|기본법|특별법|특례법))[」』]/g;
-const LEAD_PROPOSER_RE = /^([가-힣]{2,6}?)(?:\s*의원|[ㆍ·])/;
 
 const TITLE_STOPWORDS = new Set([
   "일부개정법률안",
@@ -75,16 +73,6 @@ export function extractBaseLawName(billName) {
   if (!name || !AMENDMENT_SUFFIX_RE.test(name)) return null;
   const base = cleanWs(name.replace(AMENDMENT_SUFFIX_RE, ""));
   return base.length >= 2 ? base : null;
-}
-
-/**
- * 발의자 문자열에서 대표발의 의원 성명 키를 추출한다 (정부·위원장은 null).
- */
-export function extractLeadProposerKey(proposerText) {
-  const text = cleanWs(proposerText);
-  if (!text || text === "정부" || text.endsWith("위원장")) return null;
-  const match = text.match(LEAD_PROPOSER_RE);
-  return match ? match[1] : null;
 }
 
 /**
@@ -220,14 +208,12 @@ export function buildBillRelationsIndex(
     partyLookup = null,
     maxSameLaw = 5,
     maxSimilar = 4,
-    maxPackage = 5,
     maxCited = 8,
   } = {},
 ) {
   const validBills = (bills ?? []).filter((b) => b?.bill_id);
   const byId = new Map();
   const baseLawMap = new Map();
-  const packageMap = new Map();
   const baseLawGroups = new Map();
   const rawCitedByBill = new Map();
   const citedFrequency = new Map();
@@ -243,14 +229,6 @@ export function buildBillRelationsIndex(
       baseLawMap.set(bill.bill_id, baseLaw);
       if (!baseLawGroups.has(baseLaw)) baseLawGroups.set(baseLaw, []);
       baseLawGroups.get(baseLaw).push(bill);
-    }
-
-    const lead = extractLeadProposerKey(bill.proposer);
-    const propDate = cleanWs(bill.propose_date);
-    if (lead && propDate) {
-      const pkgKey = `${lead}|${propDate}`;
-      if (!packageMap.has(pkgKey)) packageMap.set(pkgKey, []);
-      packageMap.get(pkgKey).push(bill);
     }
 
     const cited = extractCitedLaws(bill, baseLaw, maxCited);
@@ -271,9 +249,6 @@ export function buildBillRelationsIndex(
 
   for (const group of baseLawGroups.values()) {
     group.sort(compareBillsNewestFirst);
-  }
-  for (const pkg of packageMap.values()) {
-    pkg.sort((a, b) => (a.bill_name || "").localeCompare(b.bill_name || "", "ko"));
   }
 
   const totalCount = validBills.length;
@@ -317,18 +292,7 @@ export function buildBillRelationsIndex(
       return b.bill_id;
     });
 
-    // 2. 동시 발의 패키지
-    const lead = extractLeadProposerKey(bill.proposer);
-    const propDate = cleanWs(bill.propose_date);
-    const pkgGroup =
-      lead && propDate ? packageMap.get(`${lead}|${propDate}`) ?? [] : [];
-    const pkgSiblings = pkgGroup.filter((b) => b.bill_id !== id);
-    const packageIds = pkgSiblings.slice(0, maxPackage).map((b) => {
-      ensureNode(b.bill_id);
-      return b.bill_id;
-    });
-
-    // 3. 유사·경쟁안 (동일 모법 제외, 역색인 기반)
+    // 2. 유사·경쟁안 (동일 모법 제외, 역색인 기반)
     const { termWeights, displayLabels } = billFeatures.get(id);
     const normA = billIdfNorm.get(id) ?? 0;
     const candidateAccum = new Map();
@@ -416,7 +380,6 @@ export function buildBillRelationsIndex(
     if (
       sameLawIds.length === 0 &&
       similarRefs.length === 0 &&
-      packageIds.length === 0 &&
       citedLaws.length === 0
     ) {
       continue;
@@ -429,9 +392,6 @@ export function buildBillRelationsIndex(
         ? { same_law: sameLawIds, same_law_total: sameSiblings.length }
         : {}),
       ...(similarRefs.length > 0 ? { similar: similarRefs } : {}),
-      ...(packageIds.length > 0
-        ? { package: packageIds, package_total: pkgSiblings.length }
-        : {}),
       ...(citedLaws.length > 0 ? { cited_laws: citedLaws } : {}),
     };
   }
@@ -444,7 +404,6 @@ export function buildBillRelationsIndex(
       with_relations: withRelations,
       same_law_groups: [...baseLawGroups.values()].filter((g) => g.length >= 2)
         .length,
-      package_groups: [...packageMap.values()].filter((g) => g.length >= 2).length,
       similar_edges: similarEdgeCount,
       cited_law_count: citedFrequency.size,
     },
@@ -466,15 +425,11 @@ export function hydrateBillRelations(index, billId) {
   const similar = (raw.similar ?? [])
     .map((ref) => expandNode(nodes[ref.id], { score: ref.score, shared: ref.shared ?? [] }))
     .filter(Boolean);
-  const pkg = (raw.package ?? [])
-    .map((id) => expandNode(nodes[id]))
-    .filter(Boolean);
   const citedLaws = Array.isArray(raw.cited_laws) ? raw.cited_laws : [];
 
   if (
     sameLaw.length === 0 &&
     similar.length === 0 &&
-    pkg.length === 0 &&
     citedLaws.length === 0
   ) {
     return null;
@@ -486,9 +441,6 @@ export function hydrateBillRelations(index, billId) {
       ? { same_law: sameLaw, same_law_total: raw.same_law_total ?? sameLaw.length }
       : {}),
     ...(similar.length > 0 ? { similar } : {}),
-    ...(pkg.length > 0
-      ? { package: pkg, package_total: raw.package_total ?? pkg.length }
-      : {}),
     ...(citedLaws.length > 0 ? { cited_laws: citedLaws } : {}),
   };
 }
@@ -564,16 +516,13 @@ export function buildEgoGraphLayout(
   for (const item of relations?.similar ?? []) {
     pushNeighbor("similar", item);
   }
-  for (const item of relations?.package ?? []) {
-    pushNeighbor("package", item);
-  }
 
   const count = neighbors.length;
   const rx = 232;
   const ry = 118;
   const nodes = [];
   const edges = [];
-  const counts = { alternative: 0, same_law: 0, similar: 0, package: 0 };
+  const counts = { alternative: 0, same_law: 0, similar: 0 };
 
   neighbors.forEach((item, index) => {
     const angle = -Math.PI / 2 + (2 * Math.PI * index) / Math.max(count, 1);

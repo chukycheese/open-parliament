@@ -8158,11 +8158,6 @@ a.member-bill-title:hover {
   border-top-color: var(--tone-probe);
 }
 
-.swatch-package {
-  border-top-style: dotted;
-  border-top-color: var(--tone-clear);
-}
-
 .bill-graph-canvas {
   width: 100%;
   aspect-ratio: 2 / 1;
@@ -8199,11 +8194,6 @@ a.member-bill-title:hover {
   stroke-dasharray: 6 4;
 }
 
-.bill-graph-edge.edge-package {
-  stroke: var(--tone-clear);
-  stroke-dasharray: 2 4;
-}
-
 .bill-graph-edge.is-active {
   opacity: 1;
   stroke-width: 3;
@@ -8231,10 +8221,6 @@ a.member-bill-title:hover {
 
 .bill-graph-node.kind-similar {
   stroke: var(--tone-probe);
-}
-
-.bill-graph-node.kind-package {
-  stroke: var(--tone-clear);
 }
 
 .bill-graph-node-link.is-active .bill-graph-node,
@@ -8429,12 +8415,6 @@ a.member-bill-title:hover {
   background: var(--tone-probe-soft);
   border-color: var(--tone-probe-border);
   color: var(--tone-probe);
-}
-
-.bill-rel-kind-badge.kind-package {
-  background: var(--tone-clear-soft);
-  border-color: var(--tone-clear-border);
-  color: var(--tone-clear);
 }
 
 .bill-rel-shared,
