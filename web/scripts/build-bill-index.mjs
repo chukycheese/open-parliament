@@ -32,6 +32,7 @@ import {
   buildOngoingNoticesIndex,
 } from "../lib/billOpinion.mjs";
 import { buildBillPetitionsIndex } from "../lib/petitions.mjs";
+import { buildBillRelationsIndex, hydrateBillRelations } from "../lib/billRelations.mjs";
 
 const WEB_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DATA_DIR = path.join(WEB_DIR, "data");
@@ -65,6 +66,7 @@ function main() {
   const partyLookup = buildPartyLookup(members);
   const staticIds = selectStaticBillIds(bills, votes, STATIC_BILL_LIMIT);
   const knownIds = new Set(bills.map((b) => b.bill_id));
+  const relationsIndex = buildBillRelationsIndex(bills, { staticIds, partyLookup });
 
   fs.rmSync(CHUNKS_DIR, { recursive: true, force: true });
   fs.rmSync(BUCKETS_DIR, { recursive: true, force: true });
@@ -89,7 +91,13 @@ function main() {
       votes: voteMap,
       alternative: alt,
     });
-    const entry = alt ? { ...bill, alt, opinion } : { ...bill, opinion };
+    const relations = hydrateBillRelations(relationsIndex, bill.bill_id);
+    const entry = {
+      ...bill,
+      opinion,
+      ...(alt ? { alt } : {}),
+      ...(relations ? { relations } : {}),
+    };
     buckets[bucketIdx][bill.bill_id] = entry;
     indexEntries.push(
       toIndexEntry(bill, bucketIdx, staticIds.has(bill.bill_id), partyLookup),
@@ -185,8 +193,11 @@ function main() {
   fs.writeFileSync(ongoingNoticesPath, `${JSON.stringify(ongoingNotices)}\n`);
   const ongoingCount = Object.keys(ongoingNotices.by_bill_id).length;
 
+  const relationsPath = path.join(DATA_DIR, "bill-relations.json");
+  fs.writeFileSync(relationsPath, `${JSON.stringify(relationsIndex)}\n`);
+
   console.log(
-    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건 · ongoing-notices ${ongoingCount}건`,
+    `bills-index(v2/v3): ${bills.length}건 (정적 ${staticCount}건 / 버킷 ${BUCKET_COUNT}개) · full ${indexKb}KB / lite ${liteKb}KB · votes-index ${compactVotes.length}건 · budget-index ${compactBudgets.length}건 · petitions ${petitionList.length}건 · ongoing-notices ${ongoingCount}건 · relations ${relationsIndex.stats.with_relations}건(모법묶음 ${relationsIndex.stats.same_law_groups}, 유사 ${relationsIndex.stats.similar_edges}, 패키지 ${relationsIndex.stats.package_groups})`,
   );
 }
 
