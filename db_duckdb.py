@@ -5,19 +5,24 @@ import duckdb
 
 def get_all_bills(db_path: str = "bills_dlt.duckdb"):
     con = duckdb.connect(db_path, read_only=True)
+    table_cols = {
+        r[1] for r in con.execute("PRAGMA table_info('analyzed_bills')").fetchall()
+    }
+    has_key_articles = "key_articles" in table_cols
+    extra_col = ", key_articles" if has_key_articles else ""
     rows = con.execute(
         "SELECT bill_id, bill_no, bill_name, proposer, propose_date, detail_link, "
         "proc_result, proc_dt, committee, cmt_proc_result, cmt_proc_dt, committee_dt, "
         "law_proc_dt, law_proc_result, one_line_summary, key_points, "
-        "stakeholder_citizens, stakeholder_industry, issues_and_debates, tags, created_at "
-        "FROM analyzed_bills ORDER BY propose_date DESC, created_at DESC"
+        "stakeholder_citizens, stakeholder_industry, issues_and_debates, tags, created_at"
+        f"{extra_col} FROM analyzed_bills ORDER BY propose_date DESC, created_at DESC"
     ).fetchall()
     cols = [d[0] for d in con.description]
     con.close()
     results = []
     for r in rows:
         d = dict(zip(cols, r))
-        results.append({
+        entry = {
             "bill_id": d["bill_id"],
             "bill_no": d["bill_no"],
             "bill_name": d["bill_name"],
@@ -39,7 +44,12 @@ def get_all_bills(db_path: str = "bills_dlt.duckdb"):
             "issues_and_debates": d["issues_and_debates"],
             "tags": json.loads(d["tags"]) if d["tags"] else [],
             "created_at": str(d["created_at"]) if d["created_at"] is not None else None,
-        })
+        }
+        if has_key_articles and d.get("key_articles"):
+            parsed_articles = json.loads(d["key_articles"])
+            if parsed_articles:
+                entry["key_articles"] = parsed_articles
+        results.append(entry)
     return results
 
 

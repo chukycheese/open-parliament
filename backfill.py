@@ -171,7 +171,10 @@ def process_one(
             "usage": usage,
         }
 
-    save_bill(bill, summary.model_dump(), db_path=target_db)
+    payload = summary.model_dump()
+    if extracted.key_articles:
+        payload["key_articles"] = extracted.key_articles
+    save_bill(bill, payload, db_path=target_db)
     return {
         "ok": True,
         "stage": "saved",

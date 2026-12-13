@@ -70,6 +70,14 @@ _POLICY_KEYWORD_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "특수목적고", "영재학교", "벌칙", "징역", "과태료",
     )),
 )
+_DOMAIN_LABELS: Dict[str, str] = {
+    "labor": "노동·고용",
+    "env_land": "환경·토지",
+    "override_exemption": "규제·타법특례",
+    "finance_governance": "재정·거버넌스",
+    "rights_safety": "권리·안전",
+}
+_ARTICLE_HEADING_PARTS_RE = re.compile(r"^(제(\d+)조(?:의(\d+))?)\(([^)]+)\)$")
 _LINE_ARTICLE_RE = re.compile(r"(?:^|\n)\s*(제\d+조(?:의\d+)?\([^)\n]{1,80}\))")
 _INLINE_ARTICLE_RE = re.compile(r"(?<![가-힣0-9])(제\d+조(?:의\d+)?\([^)\n]{1,80}\))")
 _IMPORTANT_HEADING_RE = re.compile(
@@ -97,6 +105,7 @@ class ExtractResult:
     byte_size: int = 0
     missing_reason: str = ""
     full_chars: int = 0
+    key_articles: List[Dict[str, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -276,15 +285,8 @@ def ext_of(name: str) -> str:
     return low.rsplit(".", 1)[-1] if "." in low else ""
 
 
-def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
-    """장문 법안의 도입부 + 핵심·쟁점 조문 발췌 + 조문 목차를 max_chars 이내로 압축한다.
-
-    단순 앞부분 절단(normalized[:3500])으로는 제안이유 뒤에 배치된 노동·환경·농지·타법 배제 등
-    핵심 쟁점 조문이 누락되는 문제를 막는다.
-    """
-    if max_chars <= 0 or len(text) <= max_chars:
-        return text[:max_chars] if max_chars > 0 else ""
-
+def _split_articles(text: str) -> tuple[str, List[tuple[int, str, str]]]:
+    """법령 본문에서 도입부와 조문 목록[(index, heading, body)]을 추출한다."""
     matches = list(_LINE_ARTICLE_RE.finditer(text))
     if len(matches) < 3:
         matches = list(_INLINE_ARTICLE_RE.finditer(text))
@@ -297,6 +299,122 @@ def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
         if len(body) >= 20 or len(matches) <= 10:
             articles.append((i, match.group(1), body))
 
+    if not matches:
+        return text.strip(), []
+    intro = text[:matches[0].start(1)].strip()
+    return intro, articles
+
+
+def _rank_article_buckets(
+    articles: List[tuple[int, str, str]],
+) -> List[tuple[str, List[tuple[int, int, str, str]]]]:
+    """5개 정책 도메인별로 적중 조문을 점수 내림차순 정렬한다."""
+    bucket_ranked: List[tuple[str, List[tuple[int, int, str, str]]]] = []
+    for domain_key, keywords in _POLICY_KEYWORD_BUCKETS:
+        scored: List[tuple[int, int, str, str]] = []
+        for idx, heading, body in articles:
+            score = (
+                5 * sum(1 for kw in keywords if kw in heading)
+                + sum(1 for kw in keywords if kw in body)
+            )
+            if score > 0:
+                if "에도 불구하고" in body or "적용하지 아니한다" in body:
+                    score += 2
+                scored.append((score, idx, heading, body))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        if scored:
+            bucket_ranked.append((domain_key, scored))
+    return bucket_ranked
+
+
+def _parse_article_id_and_parts(heading: str, fallback_idx: int = 0) -> tuple[str, str, str]:
+    """'제132조(제목)' → ('art-132', '제132조', '제목') 형태로 분해한다."""
+    cleaned = (heading or "").strip()
+    m = _ARTICLE_HEADING_PARTS_RE.match(cleaned)
+    if not m:
+        return f"art-{fallback_idx}", cleaned, ""
+    label, main_num, sub_num, title = m.groups()
+    art_id = f"art-{main_num}-{sub_num}" if sub_num else f"art-{main_num}"
+    return art_id, label, title.strip()
+
+
+def extract_key_articles(
+    text: str,
+    max_articles: int = 20,
+    max_body_chars: int = 800,
+) -> List[Dict[str, str]]:
+    """법안 원문에서 조문별 딥링크(#art-N)에 쓸 핵심 조문 발췌 목록을 뽑는다."""
+    if not text or max_articles <= 0:
+        return []
+
+    _, articles = _split_articles(text)
+    if not articles:
+        return []
+
+    bucket_ranked = _rank_article_buckets(articles)
+    picked: Dict[int, tuple[str, str, str, str, str]] = {}
+    seen_ids: set[str] = set()
+
+    if bucket_ranked:
+        cursors = [0] * len(bucket_ranked)
+        made_progress = True
+        while made_progress and len(picked) < max_articles:
+            made_progress = False
+            for b_idx, (domain_key, ranked) in enumerate(bucket_ranked):
+                if len(picked) >= max_articles:
+                    break
+                while cursors[b_idx] < len(ranked):
+                    _, idx, heading, body = ranked[cursors[b_idx]]
+                    cursors[b_idx] += 1
+                    if idx in picked:
+                        continue
+                    art_id, label, title = _parse_article_id_and_parts(heading, idx + 1)
+                    if art_id in seen_ids:
+                        continue
+                    seen_ids.add(art_id)
+                    picked[idx] = (art_id, label, title, _DOMAIN_LABELS.get(domain_key, "핵심 조문"), body)
+                    made_progress = True
+                    break
+    elif len(articles) <= 5:
+        for idx, heading, body in articles[: min(3, max_articles)]:
+            art_id, label, title = _parse_article_id_and_parts(heading, idx + 1)
+            if art_id in seen_ids:
+                continue
+            seen_ids.add(art_id)
+            picked[idx] = (art_id, label, title, "주요 조문", body)
+
+    results: List[Dict[str, str]] = []
+    for idx in sorted(picked):
+        art_id, label, title, domain, body = picked[idx]
+        heading_prefix = f"{label}({title})" if title else label
+        detail_text = body
+        if heading_prefix and detail_text.startswith(heading_prefix):
+            stripped = detail_text[len(heading_prefix) :].lstrip()
+            if stripped:
+                detail_text = stripped
+        if max_body_chars > 0 and len(detail_text) > max_body_chars:
+            detail_text = detail_text[: max_body_chars - 1].rstrip() + "…"
+        results.append({
+            "id": art_id,
+            "label": label,
+            "title": title,
+            "domain": domain,
+            "text": detail_text,
+        })
+    return results
+
+
+def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
+    """장문 법안의 도입부 + 핵심·쟁점 조문 발췌 + 조문 목차를 max_chars 이내로 압축한다.
+
+    단순 앞부분 절단(normalized[:3500])으로는 제안이유 뒤에 배치된 노동·환경·농지·타법 배제 등
+    핵심 쟁점 조문이 누락되는 문제를 막는다.
+    """
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text[:max_chars] if max_chars > 0 else ""
+
+    intro, articles = _split_articles(text)
+
     if len(articles) < 3:
         if max_chars < 20:
             return text[:max_chars]
@@ -306,9 +424,6 @@ def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
         if tail_budget <= 0:
             return text[:max_chars]
         return (text[:head_budget].rstrip() + sep + text[-tail_budget:].lstrip())[:max_chars]
-
-    first_start = matches[0].start(1)
-    intro = text[:first_start].strip()
 
     # 1. 제안이유 및 도입부
     sections: List[str] = []
@@ -323,21 +438,7 @@ def condense_bill_text(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> str:
             sections.append(intro_header + intro_slice)
 
     # 2. 핵심·쟁점 조문 발췌 (5개 도메인 라운드로빈 선정)
-    bucket_ranked: List[List[tuple[int, int, str, str]]] = []
-    for _, keywords in _POLICY_KEYWORD_BUCKETS:
-        scored: List[tuple[int, int, str, str]] = []
-        for idx, heading, body in articles:
-            score = (
-                5 * sum(1 for kw in keywords if kw in heading)
-                + sum(1 for kw in keywords if kw in body)
-            )
-            if score > 0:
-                if "에도 불구하고" in body or "적용하지 아니한다" in body:
-                    score += 2
-                scored.append((score, idx, heading, body))
-        scored.sort(key=lambda item: (-item[0], item[1]))
-        if scored:
-            bucket_ranked.append(scored)
+    bucket_ranked = [ranked for _, ranked in _rank_article_buckets(articles)]
 
     used_so_far = sum(len(s) for s in sections) + (2 if sections else 0)
     remaining_total = max_chars - used_so_far
@@ -602,6 +703,7 @@ def extract_bill_text(bill_id: str, max_chars: int = DEFAULT_MAX_CHARS) -> Extra
             if len(normalized) >= MIN_TEXT_CHARS:
                 result.full_chars = len(normalized)
                 result.text = condense_bill_text(normalized, max_chars=max_chars)
+                result.key_articles = extract_key_articles(normalized)
                 result.source = kind
                 return result
 
