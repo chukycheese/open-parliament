@@ -243,6 +243,9 @@ export default function HomeBriefingClient({ briefing, totalBillsCount = 0 }) {
           <a href="/bills/" className="home-quick-pill is-primary">
             전체 법안 ({totalBillsCount.toLocaleString("ko-KR")}건) →
           </a>
+          <a href="/laws/" className="home-quick-pill">
+            법률별 개정안
+          </a>
           <a href="/participate/" className="home-quick-pill">
             의견·참여 허브
           </a>

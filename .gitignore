@@ -22,6 +22,7 @@ web/data/votes/
 web/data/member-proposals.json
 web/data/seminar-topics.json
 web/data/bill-relations.json
+web/data/laws-index.json
 
 # generated DuckDB / backups
 bills_dlt.duckdb
