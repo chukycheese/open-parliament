@@ -6,7 +6,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from db import init_db, get_all_bills, save_bill, is_bill_analyzed
 from fetch_bills import get_recent_bills, fetch_bill_text
-from summarize_bill import summarize_bill, get_nim_client
+from summarize_bill import DEFAULT_MODEL, summarize_bill, get_nim_client
 
 load_dotenv()
 init_db()
@@ -70,7 +70,7 @@ with st.sidebar:
     
     assembly_key = os.getenv("ASSEMBLY_API_KEY")
     nvidia_key = os.getenv("NVIDIA_API_KEY")
-    model_name = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
+    model_name = os.getenv("NVIDIA_MODEL", DEFAULT_MODEL)
     
     st.caption(f"🤖 AI 모델: `{model_name}`")
     
