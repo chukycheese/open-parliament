@@ -26,6 +26,11 @@ on:
         description: "재요약할 의안번호 또는 bill_id 쉼표 구분 목록 (선택)"
         required: false
         default: ""
+      skip_collect:
+        description: "수집 단계 건너뛰기 (지정 법안 재요약·배포만 빠르게 실행)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -81,6 +86,7 @@ jobs:
           fi
 
       - name: Collect (dlt -> DuckDB)
+        if: ${{ inputs.skip_collect != true }}
         env:
           SKIP_VOTE_COLLECT: "1"
           SKIP_SESSION_COLLECT: "1"
@@ -92,37 +98,46 @@ jobs:
         run: uv run python dlt_collect.py
 
       - name: Sync DuckDB -> SQLite
+        if: ${{ inputs.skip_collect != true }}
         run: uv run python sync_duckdb_to_sqlite.py
 
       - name: Collect votes (plenary)
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_votes.py all
 
       - name: Collect sessions & schedule
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_sessions.py
 
       - name: Collect seminars & forums
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_seminars.py
 
       - name: Collect attendance (plenary/committee)
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_attendance.py
 
       - name: Collect speeches (minutes)
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_speeches.py
 
       - name: Collect member profiles (education & career)
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_member_profiles.py
 
       - name: Collect bill alternatives (alternative <-> merged bills)
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_bill_alternatives.py
 
       - name: Collect budget & settlement bills
+        if: ${{ inputs.skip_collect != true }}
         continue-on-error: true
         run: uv run python fetch_budget.py
 
@@ -154,7 +169,7 @@ jobs:
         run: uv run python migrate_to_duckdb.py
 
       - name: Refresh and upload member photos cache to R2
-        if: ${{ !cancelled() && hashFiles('bills.db') != '' }}
+        if: ${{ inputs.skip_collect != true && !cancelled() && hashFiles('bills.db') != '' }}
         continue-on-error: true
         run: |
           mkdir -p web/public/members

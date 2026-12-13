@@ -20,6 +20,8 @@ FALLBACK_MODELS = (
     "nvidia/nemotron-3.5-lightning-30b-a3b",
     "minimaxai/minimax-m3.1-flash",
 )
+_UNAVAILABLE_MODELS: set[str] = set()
+_UNAVAILABLE_LOCK = threading.Lock()
 
 
 def _env_float(name: str, default: float) -> float:
@@ -149,7 +151,7 @@ class BillSummary(BaseModel):
     one_line_summary: str = Field(description="법안의 핵심 취지와 목적을 설명하는 1문장 요약 (150자 이내)")
     key_points: List[str] = Field(description="주요 변경/도입 사항. 정확히 3개, 각 항목 100자 이내")
     stakeholder_impact: StakeholderImpact
-    issues_and_debates: str = Field(description="법안 제정/개정에 따라 발생하는 주요 쟁점이나 찬반 논점 (200자 이내)")
+    issues_and_debates: str = Field(description="법안 제정/개정에 따라 발생하는 주요 쟁점이나 찬반 논점 (250자 이내)")
     tags: List[str] = Field(description="키워드 태그 3~5개 (예: #태그)")
 
 INSTRUCTION = """
@@ -162,7 +164,7 @@ INSTRUCTION = """
    - one_line_summary: 150자 이내 1문장
    - key_points: 정확히 3개, 각 100자 이내
    - stakeholder_impact.citizens / industry: 각 1문장, 120자 이내
-   - issues_and_debates: 200자 이내
+   - issues_and_debates: 250자 이내
    - tags: 3~5개
 4. 작성 지침이나 요약 과정에 대한 메타 발언(예: '제시된 법안', '지침에 따라') 없이 법안의 내용과 쟁점만 직접 서술하세요.
 5. [핵심·쟁점 조문 발췌]나 본문에 노동(근로시간·기간제·파견 등)·환경·토지·세제·지배구조·타법 적용 배제 같은 구체적 특례나 제한 조항이 있으면, 제안이유에 없더라도 key_points와 issues_and_debates에 반드시 구체적으로 반영하세요.
@@ -194,6 +196,11 @@ def _extra_body_for_model(model_name: str) -> Optional[dict]:
     return None
 
 
+def _mark_model_unavailable(model_name: str) -> None:
+    with _UNAVAILABLE_LOCK:
+        _UNAVAILABLE_MODELS.add(model_name)
+
+
 def _candidate_models(primary: str) -> List[str]:
     raw_fallbacks = os.getenv("NVIDIA_FALLBACK_MODELS")
     fallbacks = (
@@ -205,7 +212,9 @@ def _candidate_models(primary: str) -> List[str]:
     for m in [primary, *fallbacks]:
         if m and m not in ordered:
             ordered.append(m)
-    return ordered
+    with _UNAVAILABLE_LOCK:
+        available = [m for m in ordered if m not in _UNAVAILABLE_MODELS]
+    return available or ordered
 
 
 def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = None,
@@ -216,23 +225,27 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
     candidates = _candidate_models(primary_model)
 
     prompt = f"[법안명] {bill_name}\n\n[내용]\n{raw_text}"
+    base_messages = [
+        {"role": "system", "content": INSTRUCTION},
+        {"role": "user", "content": prompt},
+    ]
 
     from summary_lint import autofix, lint
 
+    max_attempts = 4
     last_error = None
     for idx, active_model in enumerate(candidates):
         extra_body = _extra_body_for_model(active_model)
-        for attempt in range(3):
+        correction_messages: List[dict] = []
+        had_parse_none = False
+        for attempt in range(max_attempts):
             try:
                 call_kwargs = {
                     "model": active_model,
-                    "messages": [
-                        {"role": "system", "content": INSTRUCTION},
-                        {"role": "user", "content": prompt},
-                    ],
+                    "messages": base_messages + correction_messages,
                     "response_format": BillSummary,
-                    # 재시도마다 온도를 살짝 올려 같은 출력이 반복되는 것을 방지
-                    "temperature": 0.2 + 0.15 * attempt,
+                    # lint 교정 시 온도를 낮춰 장황한 재반복을 줄이고, 파싱 실패 시에만 살짝 높인다
+                    "temperature": 0.2 if attempt == 0 else (0.35 if had_parse_none else 0.15),
                 }
                 if extra_body is not None:
                     call_kwargs["extra_body"] = extra_body
@@ -247,8 +260,11 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
                 summary = completion.choices[0].message.parsed
                 if summary is None:
                     last_error = "파싱 실패"
-                    print(f"⚠️ 파싱 실패 (시도 {attempt + 1}/3) — 재시도")
+                    had_parse_none = True
+                    correction_messages = []
+                    print(f"⚠️ 파싱 실패 (시도 {attempt + 1}/{max_attempts}) — 재시도")
                     continue
+                had_parse_none = False
                 for fix in autofix(summary):
                     print(f"  🔧 lint autofix [{fix.field}] {fix.message}")
                 issues = lint(summary)
@@ -259,17 +275,31 @@ def summarize_bill(bill_name: str, raw_text: str, client: Optional[OpenAI] = Non
                 if not hard:
                     return summary
                 last_error = "; ".join(f"{i.code}:{i.field}" for i in hard)
-                print(f"⚠️ lint 위반 (시도 {attempt + 1}/3): {last_error} — 재시도")
+                violations = "; ".join(f"{i.field}({i.message})" for i in hard)
+                correction_messages = [
+                    {"role": "assistant", "content": summary.model_dump_json()},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"이전 응답이 다음 분량·형식 기준을 위반했습니다: {violations}. "
+                            "위반한 항목은 핵심 쟁점만 남기고 현재보다 30% 이상 짧게(1~2문장) "
+                            "대폭 압축해 다시 출력하세요."
+                        ),
+                    },
+                ]
+                print(f"⚠️ lint 위반 (시도 {attempt + 1}/{max_attempts}): {last_error} — 교정 재시도")
             except openai.RateLimitError:
                 # _parse_with_retry에서 이미 429 재시도를 소진했으므로 lint 루프가 재호출을 증폭하지 않게 즉시 전파
                 raise
             except Exception as exc:
                 last_error = str(exc)
-                if _is_model_unavailable(exc) and idx + 1 < len(candidates):
-                    print(f"⚠️ 모델 사용 불가 ({active_model}): {exc} — {candidates[idx + 1]} 로 전환")
-                    break
-                print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/3): {exc}")
+                if _is_model_unavailable(exc):
+                    _mark_model_unavailable(active_model)
+                    if idx + 1 < len(candidates):
+                        print(f"⚠️ 모델 사용 불가 ({active_model}): {exc} — {candidates[idx + 1]} 로 전환")
+                        break
+                print(f"⚠️ NIM API 호출 실패 (시도 {attempt + 1}/{max_attempts}): {exc}")
         else:
-            # 해당 모델로 3회 시도 소진 (DEGRADED/404 전환이 아니었으므로 종료)
+            # 해당 모델로 시도 소진 (DEGRADED/404 전환이 아니었으므로 종료)
             break
     raise RuntimeError(f"AI 요약 실패 (lint/API): {last_error}")
