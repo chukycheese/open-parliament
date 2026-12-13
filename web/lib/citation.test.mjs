@@ -35,7 +35,7 @@ test("formatBillCitation formats factual bill summary and canonical URL", () => 
   );
   assert.match(staticText, /\[법안\] 개인정보 보호법 일부개정법률안 \(의안번호 2220001\)/);
   assert.match(staticText, /2026\.10\.12 발의/);
-  assert.match(staticText, /홍길동의원 등 10인/);
+  assert.match(staticText, /홍길동 의원 등 10인/);
   assert.match(staticText, /소관 정무위원회/);
   assert.match(staticText, /상태 원안가결 \(2026\.12\.01\)/);
   assert.match(

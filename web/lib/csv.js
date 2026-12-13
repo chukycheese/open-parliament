@@ -1,3 +1,4 @@
+import { formatProposer } from "./format.js";
 import { todayKst } from "./kstTime.mjs";
 
 export const CSV_BOM = "\uFEFF";
@@ -46,7 +47,7 @@ export function billsToCsv(bills) {
       [
         bill.bill_id ?? "",
         bill.bill_name ?? "",
-        bill.proposer ?? "",
+        formatProposer(bill.proposer) ?? "",
         bill.propose_date ?? "",
         bill.proc_result || "계류",
         bill.one_line_summary ?? "",

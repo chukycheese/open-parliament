@@ -1,6 +1,6 @@
 import { billHref } from "./billPartition.mjs";
 import { describeProcStatus } from "./billStatus.mjs";
-import { formatDate } from "./format.js";
+import { formatDate, formatProposer } from "./format.js";
 import { cleanDistrictText } from "./memberDisplay.mjs";
 import { SITE_URL } from "./seo.mjs";
 
@@ -31,7 +31,7 @@ export function formatBillCitation(bill, { staticDetail = false } = {}) {
 
   const metaParts = [
     bill?.propose_date ? `${formatDate(bill.propose_date)} 발의` : null,
-    cleanText(bill?.proposer) || null,
+    formatProposer(cleanText(bill?.proposer)) || null,
     cleanText(bill?.committee) ? `소관 ${cleanText(bill.committee)}` : null,
     `상태 ${statusWithDate}`,
   ].filter(Boolean);

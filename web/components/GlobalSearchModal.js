@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { billHref } from "@/lib/billPartition.mjs";
+import { formatProposer } from "@/lib/format";
 import {
   loadBillsIndex,
   loadBillsIndexLite,
@@ -174,7 +175,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         group: "법안",
         href: billHref(b),
         title: b.bill_name,
-        meta: [b.proposer, b.committee, b.proc_result || "계류"].filter(Boolean).join(" · "),
+        meta: [formatProposer(b.proposer), b.committee, b.proc_result || "계류"].filter(Boolean).join(" · "),
       });
     }
     for (const v of grouped.votes) {

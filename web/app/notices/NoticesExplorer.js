@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getTodayKst } from "@/lib/billOpinion.mjs";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatProposer } from "@/lib/format";
 import {
   EMPTY_NOTICES_LABEL,
   extractNoticeCommitteeOptions,
@@ -203,7 +203,7 @@ export default function NoticesExplorer({ initialNotices = [], asOfDate = null }
                       ) : null}
                       {notice.proposer ? (
                         <span>
-                          발의 <strong>{notice.proposer}</strong>
+                          발의 <strong>{formatProposer(notice.proposer)}</strong>
                         </span>
                       ) : null}
                     </div>

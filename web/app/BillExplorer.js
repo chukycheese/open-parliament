@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatProposer } from "@/lib/format";
 import { billsToCsv, buildCsvFilename, downloadCsv } from "@/lib/csv";
 import { billHref } from "@/lib/billPartition.mjs";
 import {
@@ -346,7 +346,7 @@ export default function BillExplorer({
             >
               {filterOptions.proposers.map((name) => (
                 <option key={name} value={name}>
-                  {name}
+                  {formatProposer(name)}
                 </option>
               ))}
             </select>
@@ -450,7 +450,7 @@ export default function BillExplorer({
                         발의 주체 미상
                       </span>
                     ) : null}
-                    <span className="badge">{bill.proposer}</span>
+                    <span className="badge">{formatProposer(bill.proposer)}</span>
                     {bill.proposer_party ? (
                       <span className="badge">{bill.proposer_party}</span>
                     ) : null}

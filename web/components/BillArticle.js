@@ -3,7 +3,7 @@ import BillBookmarkButton from "@/components/BillBookmarkButton";
 import BillKeyArticles from "@/components/BillKeyArticles";
 import BillOpinionBlock from "@/components/BillOpinionBlock";
 import CitationCopyButton from "@/components/CitationCopyButton";
-import { formatDate } from "@/lib/format";
+import { formatBillNameProposer, formatDate, formatProposer } from "@/lib/format";
 import { describeProcStatus } from "@/lib/billStatus.mjs";
 import { formatBillCitation } from "@/lib/citation.mjs";
 
@@ -11,7 +11,7 @@ function buildTimeline(bill) {
   // 발의 → 위원회 심사 → 본회의 진행 경과 (국회 API 원기록 기준, CKCZ-69)
   const events = [
     bill.propose_date
-      ? { date: bill.propose_date, label: "발의", detail: bill.proposer || "" }
+      ? { date: bill.propose_date, label: "발의", detail: formatProposer(bill.proposer) || "" }
       : null,
     bill.committee_dt
       ? { date: bill.committee_dt, label: "소관위원회 회부", detail: bill.committee || "" }
@@ -71,7 +71,7 @@ export default function BillArticle({
                 : ""}
             </span>
             <span className="badge">{formatDate(bill.propose_date)} 발의</span>
-            <span className="badge">{bill.proposer}</span>
+            <span className="badge">{formatProposer(bill.proposer)}</span>
             {bill.bill_no ? (
               <span className="badge">의안번호 {bill.bill_no}</span>
             ) : null}
@@ -132,10 +132,10 @@ export default function BillArticle({
                 {reflectedBills.map((row) => (
                   <li key={row.bill_id}>
                     {row.internal ? (
-                      <a href={row.href}>{row.bill_name}</a>
+                      <a href={row.href}>{formatBillNameProposer(row.bill_name)}</a>
                     ) : (
                       <a href={row.href} target="_blank" rel="noopener noreferrer">
-                        {row.bill_name} ↗
+                        {formatBillNameProposer(row.bill_name)} ↗
                       </a>
                     )}
                     <span className="subtle">

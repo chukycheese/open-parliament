@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatProposer } from "@/lib/format";
 import { billHref } from "@/lib/billPartition.mjs";
 import { describeProcStatus, procStatusTone } from "@/lib/billStatus.mjs";
 import {
@@ -232,7 +232,7 @@ function SavedBills({ entries }) {
                 </span>
               ) : null}
               {effectiveBill.proposer ? (
-                <span className="badge">{effectiveBill.proposer}</span>
+                <span className="badge">{formatProposer(effectiveBill.proposer)}</span>
               ) : null}
               {effectiveBill.committee ? (
                 <span className="badge">{effectiveBill.committee}</span>
@@ -338,7 +338,7 @@ function MatchedBills({ bills, billsError, keywords }) {
               </h2>
               <div className="badges">
                 <span className="badge">{formatDate(bill.propose_date)} 발의</span>
-                <span className="badge">{bill.proposer}</span>
+                <span className="badge">{formatProposer(bill.proposer)}</span>
                 {bill.proc_result ? (
                   <span
                     className={`badge vote-badge ${procStatusTone(bill.proc_result)}`}
