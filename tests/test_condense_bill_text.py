@@ -159,7 +159,13 @@ class ReanalyzeBackfillTest(unittest.TestCase):
 
 
 class ModelFallbackTest(unittest.TestCase):
-    def test_degraded_400_falls_back_to_next_model_while_429_still_raises(self):
+    def setUp(self):
+        summarize_bill._UNAVAILABLE_MODELS.clear()
+
+    def tearDown(self):
+        summarize_bill._UNAVAILABLE_MODELS.clear()
+
+    def test_degraded_400_falls_back_caches_and_skips_dead_model_while_429_still_raises(self):
         req = httpx.Request("POST", "https://example.com/v1/chat/completions")
         resp_400 = httpx.Response(400, request=req)
         degraded_err = openai.BadRequestError(
@@ -186,7 +192,7 @@ class ModelFallbackTest(unittest.TestCase):
 
         def fake_parse(_client, **kwargs):
             called_models.append(kwargs["model"])
-            if len(called_models) == 1:
+            if kwargs["model"] == "nvidia/nemotron-3.5-bolt-e4b":
                 raise degraded_err
             return completion
 
@@ -197,9 +203,19 @@ class ModelFallbackTest(unittest.TestCase):
                 client=mock.MagicMock(),
                 model="nvidia/nemotron-3.5-bolt-e4b",
             )
-        self.assertEqual(res.one_line_summary, valid_parsed.one_line_summary)
-        self.assertEqual(called_models[0], "nvidia/nemotron-3.5-bolt-e4b")
-        self.assertEqual(called_models[1], summarize_bill.DEFAULT_MODEL)
+            self.assertEqual(res.one_line_summary, valid_parsed.one_line_summary)
+            self.assertEqual(called_models, ["nvidia/nemotron-3.5-bolt-e4b", summarize_bill.DEFAULT_MODEL])
+
+            # 두 번째 호출에서는 캐시된 DEGRADED 모델을 건너뛰고 바로 DEFAULT_MODEL을 호출한다
+            called_models.clear()
+            res2 = summarize_bill.summarize_bill(
+                "테스트 특구법",
+                "원문 텍스트",
+                client=mock.MagicMock(),
+                model="nvidia/nemotron-3.5-bolt-e4b",
+            )
+            self.assertEqual(res2.one_line_summary, valid_parsed.one_line_summary)
+            self.assertEqual(called_models, [summarize_bill.DEFAULT_MODEL])
 
         resp_429 = httpx.Response(429, request=req)
         rate_err = openai.RateLimitError("429", response=resp_429, body=None)
@@ -212,6 +228,63 @@ class ModelFallbackTest(unittest.TestCase):
                     model="nvidia/nemotron-3.5-bolt-e4b",
                 )
         self.assertEqual(m_429.call_count, 1)
+
+    def test_lint_violation_passes_corrective_feedback_and_lowers_temp_on_retry(self):
+        too_long_parsed = summarize_bill.BillSummary(
+            bill_name="테스트 특구법",
+            one_line_summary="초광역특구 지정과 근로시간 특례를 담은 특별법안임.",
+            key_points=[
+                "특구 지정 근거를 마련함.",
+                "환경영향평가 특례를 포함함.",
+                "글자 수 상한 백 자를 의도적으로 초과하여 린트 재시도를 유도하는 세 번째 핵심 내용 테스트 문장으로 불필요한 반복 설명을 길게 이어서 작성한 예시 문장입니다. " * 2,
+            ],
+            stakeholder_impact=summarize_bill.StakeholderImpact(
+                citizens="지역 일자리 변화와 노동 기준 논의가 예상됨.",
+                industry="규제 특례와 세제 지원 혜택을 받음.",
+            ),
+            issues_and_debates="근로기준법 예외 조항을 두고 찬반 쟁점이 있음.",
+            tags=["#특구법", "#근로특례", "#균형발전"],
+        )
+        concise_parsed = summarize_bill.BillSummary(
+            bill_name="테스트 특구법",
+            one_line_summary="초광역특구 지정과 근로시간 특례를 담은 특별법안임.",
+            key_points=[
+                "특구 지정 근거를 마련함.",
+                "환경영향평가 특례를 포함함.",
+                "R&D 근로시간 및 기간제 4년 연장 특례를 규정함.",
+            ],
+            stakeholder_impact=summarize_bill.StakeholderImpact(
+                citizens="지역 일자리 변화와 노동 기준 논의가 예상됨.",
+                industry="규제 특례와 세제 지원 혜택을 받음.",
+            ),
+            issues_and_debates="근로기준법 예외 조항을 두고 찬반 쟁점이 있음.",
+            tags=["#특구법", "#근로특례", "#균형발전"],
+        )
+
+        seen_calls = []
+
+        def fake_parse(_client, **kwargs):
+            seen_calls.append(kwargs)
+            parsed = too_long_parsed if len(seen_calls) == 1 else concise_parsed
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(parsed=parsed))],
+                usage=None,
+            )
+
+        with mock.patch("summarize_bill._parse_with_retry", side_effect=fake_parse):
+            res = summarize_bill.summarize_bill(
+                "테스트 특구법",
+                "원문 텍스트",
+                client=mock.MagicMock(),
+                model=summarize_bill.DEFAULT_MODEL,
+            )
+
+        self.assertEqual(len(seen_calls), 2)
+        self.assertEqual(seen_calls[0]["temperature"], 0.2)
+        self.assertEqual(seen_calls[1]["temperature"], 0.15)
+        self.assertEqual(len(seen_calls[1]["messages"]), 4)
+        self.assertIn("key_points[3]", seen_calls[1]["messages"][-1]["content"])
+        self.assertEqual(res.key_points[2], "R&D 근로시간 및 기간제 4년 연장 특례를 규정함.")
 
 
 if __name__ == "__main__":
