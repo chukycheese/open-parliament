@@ -19,6 +19,7 @@ export const NAV_AXES = [
     defaultHref: "/bills/",
     items: [
       { href: "/bills/", label: "전체 법안" },
+      { href: "/laws/", label: "법률별 개정안" },
       { href: "/votes/", label: "본회의 표결" },
       { href: "/budget/", label: "예산·결산" },
     ],
@@ -48,7 +49,7 @@ export const NAV_AXES = [
 
 const AXIS_ROUTE_PREFIXES = [
   { id: "members", prefixes: ["/members/"] },
-  { id: "legislation", prefixes: ["/bills/", "/votes/", "/budget/"] },
+  { id: "legislation", prefixes: ["/bills/", "/laws/", "/votes/", "/budget/"] },
   { id: "participate", prefixes: ["/participate/", "/notices/", "/petitions/"] },
   { id: "records", prefixes: ["/stats/", "/sessions/", "/seminars/", "/trials/"] },
 ];

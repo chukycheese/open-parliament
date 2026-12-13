@@ -273,6 +273,15 @@ export function getBillRelations(billId) {
   return hydrateBillRelations(readJson("bill-relations.json"), billId);
 }
 
+/**
+ * 모법(법률)별 개정안 묶음 요약 (scripts/build-laws.mjs 산출물, 이슈 #156).
+ * `/laws/` 허브의 목록·검색은 public/data/laws-index.json 사본을 클라이언트가 읽고,
+ * 서버는 빌드 때 이 파일로 첫 화면(요약·상위 법률 카드)을 그린다.
+ */
+export function getLawIndex() {
+  return readJson("laws-index.json");
+}
+
 /** 진행 중인 입법예고 슬라이스만 법안 메타데이터와 결합해 반환한다 (이슈 #116). */
 export function getOngoingNoticeItems(todayOverride = null) {
   const noticesPayload = getLegislativeNotices();
