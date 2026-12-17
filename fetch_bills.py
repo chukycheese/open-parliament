@@ -50,6 +50,12 @@ DEFAULT_MAX_CHARS = 10000
 LIKMS_TIMEOUT = float(os.getenv("LIKMS_TIMEOUT", "30.0"))
 LIKMS_RETRY_ATTEMPTS = max(1, int(os.getenv("LIKMS_RETRY_ATTEMPTS", "3")))
 LIKMS_RETRY_BASE_DELAY = float(os.getenv("LIKMS_RETRY_BASE_DELAY", "1.5"))
+# 국회 Open API(open.assembly.go.kr) 목록 조회 타임아웃 및 재시도 설정 (이슈 #162).
+# 러너→국회 구간의 일시적 접속·읽기 지연에 견디도록 기본 타임아웃을 60초에서 상향하고,
+# LIKMS(CKCZ-195)와 같은 지수 백오프 재시도를 적용한다.
+OPENAPI_TIMEOUT = float(os.getenv("OPENAPI_TIMEOUT", "120.0"))
+OPENAPI_RETRY_ATTEMPTS = max(1, int(os.getenv("OPENAPI_RETRY_ATTEMPTS", "4")))
+OPENAPI_RETRY_BASE_DELAY = float(os.getenv("OPENAPI_RETRY_BASE_DELAY", "2.0"))
 _RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 
 _POLICY_KEYWORD_BUCKETS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -566,24 +572,28 @@ def _classify_missing_source_from_detail_html(html_text: str) -> Optional[str]:
     return None
 
 
-def _request_likms_with_retry(
+def _request_with_retry(
     method: str,
     url: str,
     *,
-    attempts: Optional[int] = None,
-    timeout: Optional[float] = None,
+    attempts: int,
+    timeout: float,
+    base_delay: float,
     **kwargs,
 ) -> httpx.Response:
-    """LIKMS HTTP 요청을 일시 타임아웃·전송 오류·429/5xx 응답에 한해 지수 백오프로 재시도한다."""
-    max_attempts = max(1, attempts if attempts is not None else LIKMS_RETRY_ATTEMPTS)
-    req_timeout = timeout if timeout is not None else LIKMS_TIMEOUT
+    """HTTP 요청을 일시 타임아웃·전송 오류·429/5xx 응답에 한해 지수 백오프로 재시도한다.
+
+    재시도 횟수(attempts)와 대기 시간(base_delay)은 인자로 받아 테스트·호출부에서
+    조정할 수 있다. 그 외 상태 코드와 오류는 재시도 없이 그대로 돌려준다.
+    """
+    max_attempts = max(1, attempts)
     fn = httpx.post if method.lower() == "post" else httpx.get
 
     last_exc: Optional[Exception] = None
     last_resp: Optional[httpx.Response] = None
     for attempt in range(1, max_attempts + 1):
         try:
-            response = fn(url, timeout=req_timeout, **kwargs)
+            response = fn(url, timeout=timeout, **kwargs)
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             last_exc = exc
             if attempt >= max_attempts:
@@ -593,12 +603,54 @@ def _request_likms_with_retry(
             if response.status_code not in _RETRYABLE_HTTP_STATUSES or attempt >= max_attempts:
                 return response
 
-        delay = LIKMS_RETRY_BASE_DELAY * (2 ** (attempt - 1)) * random.uniform(0.85, 1.15)
+        delay = base_delay * (2 ** (attempt - 1)) * random.uniform(0.85, 1.15)
         time.sleep(delay)
 
     if last_exc is not None:
         raise last_exc
     return last_resp  # type: ignore[return-value]
+
+
+def _request_likms_with_retry(
+    method: str,
+    url: str,
+    *,
+    attempts: Optional[int] = None,
+    timeout: Optional[float] = None,
+    **kwargs,
+) -> httpx.Response:
+    """LIKMS 원문 다운로드·상세조회용 재시도 래퍼 (CKCZ-195 기본값)."""
+    return _request_with_retry(
+        method,
+        url,
+        attempts=attempts if attempts is not None else LIKMS_RETRY_ATTEMPTS,
+        timeout=timeout if timeout is not None else LIKMS_TIMEOUT,
+        base_delay=LIKMS_RETRY_BASE_DELAY,
+        **kwargs,
+    )
+
+
+def _request_openapi_with_retry(
+    method: str,
+    url: str,
+    *,
+    attempts: Optional[int] = None,
+    timeout: Optional[float] = None,
+    **kwargs,
+) -> httpx.Response:
+    """국회 Open API 목록 조회용 재시도 래퍼 (이슈 #162).
+
+    러너→open.assembly.go.kr 구간의 일시적 접속·읽기 타임아웃과 429/5xx에
+    지수 백오프로 재시도한다. 타임아웃은 60초에서 120초로 상향했다.
+    """
+    return _request_with_retry(
+        method,
+        url,
+        attempts=attempts if attempts is not None else OPENAPI_RETRY_ATTEMPTS,
+        timeout=timeout if timeout is not None else OPENAPI_TIMEOUT,
+        base_delay=OPENAPI_RETRY_BASE_DELAY,
+        **kwargs,
+    )
 
 
 def _fetch_detail_page_fallback(
@@ -833,7 +885,8 @@ def get_bill_catalog_page(
     if not key or key == "your_assembly_api_key_here":
         raise ValueError("ASSEMBLY_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.")
 
-    response = httpx.get(
+    response = _request_openapi_with_retry(
+        "get",
         f"{BASE_URL}/{BILL_SEARCH_SERVICE}",
         params={
             "KEY": key,
@@ -842,7 +895,6 @@ def get_bill_catalog_page(
             "pSize": page_size,
             "AGE": age,
         },
-        timeout=60.0,
     )
     response.raise_for_status()
     data = response.json()
@@ -900,7 +952,7 @@ def get_recent_bills(
         "AGE": age,
     }
 
-    response = httpx.get(endpoint, params=params, timeout=30.0)
+    response = _request_openapi_with_retry("get", endpoint, params=params)
     response.raise_for_status()
     data = response.json()
 
@@ -997,13 +1049,13 @@ def get_committee_meetings(bill_id: str, api_key: Optional[str] = None) -> List[
     if not key or key == "your_assembly_api_key_here":
         raise ValueError("ASSEMBLY_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.")
 
-    response = httpx.get(
+    response = _request_openapi_with_retry(
+        "get",
         f"{BASE_URL}/{BILLJUDGECONF_SERVICE}",
         params={
             "KEY": key, "Type": "json", "pIndex": 1, "pSize": 100,
             "BILL_ID": bill_id,
         },
-        timeout=30.0,
     )
     response.raise_for_status()
     data = response.json()
