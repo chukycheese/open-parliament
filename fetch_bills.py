@@ -50,10 +50,27 @@ DEFAULT_MAX_CHARS = 10000
 LIKMS_TIMEOUT = float(os.getenv("LIKMS_TIMEOUT", "30.0"))
 LIKMS_RETRY_ATTEMPTS = max(1, int(os.getenv("LIKMS_RETRY_ATTEMPTS", "3")))
 LIKMS_RETRY_BASE_DELAY = float(os.getenv("LIKMS_RETRY_BASE_DELAY", "1.5"))
-# 국회 Open API(open.assembly.go.kr) 목록 조회 타임아웃 및 재시도 설정 (이슈 #162).
-# 러너→국회 구간의 일시적 접속·읽기 지연에 견디도록 기본 타임아웃을 60초에서 상향하고,
-# LIKMS(CKCZ-195)와 같은 지수 백오프 재시도를 적용한다.
-OPENAPI_TIMEOUT = float(os.getenv("OPENAPI_TIMEOUT", "120.0"))
+# 국회 Open API(open.assembly.go.kr) 목록 조회 타임아웃 및 재시도 설정 (이슈 #162, #164).
+# TCP 연결 타임아웃(기본 15초)과 응답 읽기 타임아웃(기본 120초)을 분리해
+# 죽은 연결에서 4 × 120초를 태우지 않도록 한다.
+OPENAPI_CONNECT_TIMEOUT = float(os.getenv("OPENAPI_CONNECT_TIMEOUT", "15.0"))
+OPENAPI_READ_TIMEOUT = float(
+    os.getenv("OPENAPI_READ_TIMEOUT", os.getenv("OPENAPI_TIMEOUT", "120.0"))
+)
+OPENAPI_WRITE_TIMEOUT = float(os.getenv("OPENAPI_WRITE_TIMEOUT", "30.0"))
+OPENAPI_POOL_TIMEOUT = float(os.getenv("OPENAPI_POOL_TIMEOUT", "15.0"))
+
+
+def _build_openapi_timeout() -> httpx.Timeout:
+    """환경변수 기준으로 국회 Open API 연결/읽기/쓰기/풀 타임아웃을 구성한다."""
+    connect = float(os.getenv("OPENAPI_CONNECT_TIMEOUT", "15.0"))
+    read = float(os.getenv("OPENAPI_READ_TIMEOUT", os.getenv("OPENAPI_TIMEOUT", "120.0")))
+    write = float(os.getenv("OPENAPI_WRITE_TIMEOUT", "30.0"))
+    pool = float(os.getenv("OPENAPI_POOL_TIMEOUT", "15.0"))
+    return httpx.Timeout(connect=connect, read=read, write=write, pool=pool)
+
+
+OPENAPI_TIMEOUT = _build_openapi_timeout()
 OPENAPI_RETRY_ATTEMPTS = max(1, int(os.getenv("OPENAPI_RETRY_ATTEMPTS", "4")))
 OPENAPI_RETRY_BASE_DELAY = float(os.getenv("OPENAPI_RETRY_BASE_DELAY", "2.0"))
 _RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
@@ -577,7 +594,7 @@ def _request_with_retry(
     url: str,
     *,
     attempts: int,
-    timeout: float,
+    timeout: float | httpx.Timeout,
     base_delay: float,
     **kwargs,
 ) -> httpx.Response:
@@ -635,13 +652,14 @@ def _request_openapi_with_retry(
     url: str,
     *,
     attempts: Optional[int] = None,
-    timeout: Optional[float] = None,
+    timeout: Optional[float | httpx.Timeout] = None,
     **kwargs,
 ) -> httpx.Response:
-    """국회 Open API 목록 조회용 재시도 래퍼 (이슈 #162).
+    """국회 Open API 목록 조회용 재시도 래퍼 (이슈 #162, #164).
 
     러너→open.assembly.go.kr 구간의 일시적 접속·읽기 타임아웃과 429/5xx에
-    지수 백오프로 재시도한다. 타임아웃은 60초에서 120초로 상향했다.
+    지수 백오프로 재시도한다. connect(15s)와 read(120s) 타임아웃을 분리해
+    불응답 TCP 연결이 전체 재시도 예산을 소진하지 않게 한다.
     """
     return _request_with_retry(
         method,

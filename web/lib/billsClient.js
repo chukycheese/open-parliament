@@ -9,6 +9,7 @@ let alternativesPromise = null;
 let ongoingNoticesPromise = null;
 let billPetitionsPromise = null;
 let petitionsIndexPromise = null;
+let lawsIndexPromise = null;
 const bucketPromises = new Map();
 
 async function fetchJson(url) {
@@ -120,6 +121,19 @@ export function loadPetitionsIndex() {
     });
   }
   return petitionsIndexPromise;
+}
+
+/** 전체 검색용 법률별 개정안 인덱스 (이슈 #156, CKCZ-256). */
+export function loadLawsIndex() {
+  if (!lawsIndexPromise) {
+    lawsIndexPromise = fetchJson("/data/laws-index.json")
+      .then((data) => (Array.isArray(data?.laws) ? data.laws : Array.isArray(data) ? data : []))
+      .catch(() => {
+        lawsIndexPromise = null;
+        return [];
+      });
+  }
+  return lawsIndexPromise;
 }
 
 export async function loadBillDetail(billId) {

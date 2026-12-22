@@ -8,16 +8,20 @@ import {
   loadBillsIndex,
   loadBillsIndexLite,
   loadBudgetIndex,
+  loadLawsIndex,
   loadMembersIndex,
   loadPetitionsIndex,
   loadVotesIndex,
 } from "@/lib/billsClient";
 import { searchEntities } from "@/lib/globalSearch.mjs";
+import { lawEntryHref } from "@/lib/laws.mjs";
 import { buildBillsFilterHref } from "@/lib/urlFilters.mjs";
 
 const QUICK_SHORTCUTS = [
   { href: "/members/", label: "의원 찾기" },
+  { href: "/members/compare/", label: "의원 비교" },
   { href: "/bills/", label: "전체 법안" },
+  { href: "/laws/", label: "법률별 개정안" },
   { href: "/votes/", label: "본회의 표결" },
   { href: "/budget/", label: "예산·결산" },
   { href: "/participate/", label: "참여 허브" },
@@ -27,6 +31,7 @@ const QUICK_SHORTCUTS = [
   { href: "/sessions/", label: "회기" },
   { href: "/seminars/", label: "행사" },
   { href: "/trials/", label: "재판" },
+  { href: "/bookmarks/", label: "북마크" },
 ];
 
 export default function GlobalSearchModal({ open, onClose, onToggle }) {
@@ -36,6 +41,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     members: null,
     votes: null,
     budgets: null,
+    laws: null,
     petitions: null,
   });
   const [billsLoading, setBillsLoading] = useState(false);
@@ -48,6 +54,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
     members: false,
     votes: false,
     budgets: false,
+    laws: false,
     petitions: false,
   });
 
@@ -109,6 +116,17 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
       });
     }
 
+    if (data.laws === null && !startedRef.current.laws) {
+      startedRef.current.laws = true;
+      loadLawsIndex().then((laws) => {
+        if (!mountedRef.current) return;
+        setData((prev) => ({
+          ...prev,
+          laws: Array.isArray(laws) ? laws : [],
+        }));
+      });
+    }
+
     if (data.petitions === null && !startedRef.current.petitions) {
       startedRef.current.petitions = true;
       loadPetitionsIndex().then((petitions) => {
@@ -142,10 +160,14 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           setBillsLoading(false);
         });
     }
-  }, [open, data.bills, data.members, data.votes, data.budgets]);
+  }, [open, data.bills, data.members, data.votes, data.budgets, data.laws, data.petitions]);
 
   const quickLoading =
-    data.members === null && data.votes === null && data.budgets === null;
+    data.members === null &&
+    data.votes === null &&
+    data.budgets === null &&
+    data.laws === null &&
+    data.petitions === null;
 
   const grouped = useMemo(
     () =>
@@ -154,6 +176,8 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         members: data.members ?? [],
         votes: data.votes ?? [],
         budgets: data.budgets ?? [],
+        laws: data.laws ?? [],
+        petitions: data.petitions ?? [],
       }),
     [query, data],
   );
@@ -176,6 +200,19 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
         href: billHref(b),
         title: b.bill_name,
         meta: [formatProposer(b.proposer), b.committee, b.proc_result || "계류"].filter(Boolean).join(" · "),
+      });
+    }
+    for (const law of grouped.laws) {
+      const countParts = [`개정안 ${(law.total ?? 0).toLocaleString("ko-KR")}건`];
+      if ((law.pending ?? 0) > 0) {
+        countParts.push(`계류 ${law.pending.toLocaleString("ko-KR")}건`);
+      }
+      items.push({
+        key: `law-${law.key}`,
+        group: "법률",
+        href: lawEntryHref(law),
+        title: law.name,
+        meta: countParts.join(" · "),
       });
     }
     for (const v of grouped.votes) {
@@ -206,32 +243,23 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           .join(" · "),
       });
     }
-    const needle = query.trim().toLowerCase();
-    if (needle && Array.isArray(data.petitions)) {
-      let count = 0;
-      for (const p of data.petitions) {
-        const hay = `${p?.title ?? ""} ${p?.committee ?? ""} ${p?.realm ?? ""} ${p?.result_label ?? ""}`.toLowerCase();
-        if (hay.includes(needle)) {
-          items.push({
-            key: `petition-${p.petit_id}`,
-            group: "청원",
-            href: `/petitions/${encodeURIComponent(p.petit_id)}/`,
-            title: p.title,
-            meta: [
-              p.stage,
-              p.is_ongoing ? `동의 ${(p.agree_count ?? 0).toLocaleString("ko-KR")}명` : "기간 종료",
-              p.committee,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          });
-          count += 1;
-          if (count >= 5) break;
-        }
-      }
+    for (const p of grouped.petitions) {
+      items.push({
+        key: `petition-${p.petit_id}`,
+        group: "청원",
+        href: `/petitions/${encodeURIComponent(p.petit_id)}/`,
+        title: p.title,
+        meta: [
+          p.stage,
+          p.is_ongoing ? `동의 ${(p.agree_count ?? 0).toLocaleString("ko-KR")}명` : "기간 종료",
+          p.committee,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
     }
     return items;
-  }, [grouped, query, data.petitions]);
+  }, [grouped]);
 
   useEffect(() => {
     setActiveIdx(0);
@@ -302,7 +330,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="법안명, 의원명, 지역구, 표결, 예산·결산, #키워드 검색…"
+            placeholder="법안명, 법률명, 의원명, 지역구, 표결, 예산·결산, 청원, #키워드 검색…"
             autoComplete="off"
           />
           <button
@@ -321,7 +349,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
           ) : !trimmed ? (
             <div className="global-search-empty">
               <p>
-                법안명, 의원명, 상임위, 표결 또는 예산·결산 안건을 입력해 바로 이동하세요. (ESC로 닫기)
+                법안명, 법률명, 의원명, 상임위, 표결, 예산·결산 또는 청원을 입력해 바로 이동하세요. (ESC로 닫기)
               </p>
               <div className="global-search-shortcuts" aria-label="주요 페이지 바로가기">
                 {QUICK_SHORTCUTS.map((sc) => (
@@ -345,7 +373,7 @@ export default function GlobalSearchModal({ open, onClose, onToggle }) {
             <p className="global-search-empty">
               {billsLoading
                 ? "법안 검색 인덱스를 불러오는 중…"
-                : `“${trimmed}”에 일치하는 법안·의원·표결·예산안이 없습니다.`}
+                : `“${trimmed}”에 일치하는 법안·법률·의원·표결·예산안·청원이 없습니다.`}
             </p>
           ) : (
             <>
