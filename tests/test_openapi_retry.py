@@ -7,6 +7,7 @@
 bill_backlog 수집 중 httpx.ConnectTimeout("timed out")이 나면 지수 백오프로
 재시도하고, 재시도를 다 쓰면 원래 예외가 그대로 전파되는지 검증한다.
 """
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -64,9 +65,12 @@ class GetBillCatalogPageRetryTest(unittest.TestCase):
         self.assertEqual([r["bill_id"] for r in rows], ["PRC_A"])
         self.assertEqual(get_mock.call_count, 2)
         sleep_mock.assert_called_once()
-        # 요청 타임아웃이 OPENAPI_TIMEOUT으로 상향되었는지
-        self.assertEqual(get_mock.call_args.kwargs["timeout"], fetch_bills.OPENAPI_TIMEOUT)
-        self.assertGreaterEqual(fetch_bills.OPENAPI_TIMEOUT, 90.0)
+        # 요청 타임아웃이 연결/읽기 분리된 OPENAPI_TIMEOUT(httpx.Timeout)인지 검증
+        timeout = get_mock.call_args.kwargs["timeout"]
+        self.assertIsInstance(timeout, httpx.Timeout)
+        self.assertEqual(timeout, fetch_bills.OPENAPI_TIMEOUT)
+        self.assertLessEqual(timeout.connect, 30.0)
+        self.assertGreaterEqual(timeout.read, 90.0)
 
     def test_retries_after_read_timeout_and_succeeds(self):
         # (a) 읽기 타임아웃도 같은 재시도 대상
@@ -123,6 +127,55 @@ class GetBillCatalogPageRetryTest(unittest.TestCase):
         kwargs = get_mock.call_args.kwargs
         self.assertEqual(kwargs["timeout"], fetch_bills.OPENAPI_TIMEOUT)
         self.assertNotEqual(kwargs["timeout"], fetch_bills.LIKMS_TIMEOUT)
+
+
+class OpenApiTimeoutSplitTest(unittest.TestCase):
+    """OPENAPI_TIMEOUT connect/read/write/pool 분리 및 환경변수 설정 검증 (CKCZ-255)."""
+
+    def test_default_timeout_separates_fast_connect_and_generous_read(self):
+        timeout = fetch_bills.OPENAPI_TIMEOUT
+        self.assertIsInstance(timeout, httpx.Timeout)
+        self.assertEqual(timeout.connect, fetch_bills.OPENAPI_CONNECT_TIMEOUT)
+        self.assertEqual(timeout.read, fetch_bills.OPENAPI_READ_TIMEOUT)
+        self.assertEqual(timeout.write, fetch_bills.OPENAPI_WRITE_TIMEOUT)
+        self.assertEqual(timeout.pool, fetch_bills.OPENAPI_POOL_TIMEOUT)
+        self.assertLess(timeout.connect, timeout.read)
+        self.assertLessEqual(timeout.connect, 20.0)
+        self.assertGreaterEqual(timeout.read, 120.0)
+
+    def test_env_overrides_configure_connect_and_read_timeouts(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENAPI_CONNECT_TIMEOUT": "7.5",
+                "OPENAPI_READ_TIMEOUT": "95.0",
+                "OPENAPI_WRITE_TIMEOUT": "20.0",
+                "OPENAPI_POOL_TIMEOUT": "10.0",
+            },
+            clear=False,
+        ):
+            timeout = fetch_bills._build_openapi_timeout()
+
+        self.assertEqual(timeout.connect, 7.5)
+        self.assertEqual(timeout.read, 95.0)
+        self.assertEqual(timeout.write, 20.0)
+        self.assertEqual(timeout.pool, 10.0)
+
+    def test_legacy_openapi_timeout_env_falls_back_to_read_timeout(self):
+        env = {k: v for k, v in os.environ.items() if k != "OPENAPI_READ_TIMEOUT"}
+        env["OPENAPI_TIMEOUT"] = "150.0"
+        with patch.dict(os.environ, env, clear=True):
+            timeout = fetch_bills._build_openapi_timeout()
+
+        self.assertEqual(timeout.connect, 15.0)
+        self.assertEqual(timeout.read, 150.0)
+
+    def test_explicit_timeout_argument_overrides_default_httpx_timeout(self):
+        custom = httpx.Timeout(connect=3.0, read=10.0, write=5.0, pool=5.0)
+        with patch.object(fetch_bills.httpx, "get", return_value=_ok(_catalog_payload([]))) as get_mock:
+            fetch_bills._request_openapi_with_retry("get", CATALOG_URL, timeout=custom)
+
+        self.assertEqual(get_mock.call_args.kwargs["timeout"], custom)
 
 
 class RequestWithRetryCoreTest(unittest.TestCase):

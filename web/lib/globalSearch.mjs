@@ -1,17 +1,26 @@
 import { formatProposer } from "./format.js";
 
 /**
- * Case-insensitive client-side search across bills, members, plenary votes, and budget items.
+ * Case-insensitive client-side search across bills, members, plenary votes, budget items, laws, and petitions.
  */
 export function searchEntities(
   query,
-  { bills = [], members = [], votes = [], budgets = [] } = {},
+  { bills = [], members = [], votes = [], budgets = [], laws = [], petitions = [] } = {},
   limitPerGroup = 5,
 ) {
   const needle = String(query || "").trim().toLowerCase();
   if (!needle) {
-    return { bills: [], members: [], votes: [], budgets: [], total: 0 };
+    return {
+      bills: [],
+      members: [],
+      votes: [],
+      budgets: [],
+      laws: [],
+      petitions: [],
+      total: 0,
+    };
   }
+  const compactNeedle = needle.replace(/\s+/g, "");
 
   const matchedMembers = [];
   for (const m of members ?? []) {
@@ -41,6 +50,19 @@ export function searchEntities(
     }
   }
 
+  const matchedLaws = [];
+  for (const law of laws ?? []) {
+    const name = String(law?.name ?? "").toLowerCase();
+    if (!name) continue;
+    if (
+      name.includes(needle) ||
+      (compactNeedle && name.replace(/\s+/g, "").includes(compactNeedle))
+    ) {
+      matchedLaws.push(law);
+      if (matchedLaws.length >= limitPerGroup) break;
+    }
+  }
+
   const matchedVotes = [];
   for (const v of votes ?? []) {
     const haystack = `${v?.bill_name ?? ""} ${v?.proc_result ?? ""}`.toLowerCase();
@@ -67,15 +89,31 @@ export function searchEntities(
     }
   }
 
+  const matchedPetitions = [];
+  for (const p of petitions ?? []) {
+    const haystack = [p?.title, p?.committee, p?.realm, p?.result_label]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (haystack.includes(needle)) {
+      matchedPetitions.push(p);
+      if (matchedPetitions.length >= limitPerGroup) break;
+    }
+  }
+
   return {
     bills: matchedBills,
     members: matchedMembers,
     votes: matchedVotes,
     budgets: matchedBudgets,
+    laws: matchedLaws,
+    petitions: matchedPetitions,
     total:
       matchedBills.length +
       matchedMembers.length +
       matchedVotes.length +
-      matchedBudgets.length,
+      matchedBudgets.length +
+      matchedLaws.length +
+      matchedPetitions.length,
   };
 }
