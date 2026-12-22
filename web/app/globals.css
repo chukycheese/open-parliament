@@ -4430,10 +4430,14 @@ html[data-theme="dark"] {
 
 .vp-party {
   display: grid;
-  grid-template-columns: 8px auto minmax(48px, 1fr) auto;
+  /* 라벨·수치 칸을 내용과 무관한 고정 폭으로 맞춰 막대 시작점과 트랙 폭이
+     모든 행에서 같아지게 한다 (CKCZ-257). minmax(0, …)라서 화면이 극단적으로
+     좁아지면 칸끼리 균등하게 눌리고, 이름이 길면 칸 안에서 말줄임된다. */
+  grid-template-columns: 8px minmax(0, 118px) minmax(56px, 1fr) minmax(0, 72px);
   align-items: center;
   gap: 8px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .vp-party-name {
@@ -4565,6 +4569,11 @@ html[data-theme="dark"] {
 @media (max-width: 480px) {
   .vp-party-count {
     display: none;
+  }
+
+  /* 불참 칸이 숨는 구간에서는 참여율(%)만 닿을 만큼만 남기고 막대를 더 길게 쓴다 */
+  .vp-party {
+    grid-template-columns: 8px minmax(0, 118px) minmax(56px, 1fr) minmax(0, 54px);
   }
 
   .vp-card-name {
