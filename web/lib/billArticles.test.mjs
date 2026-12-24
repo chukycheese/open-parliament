@@ -57,9 +57,9 @@ test("buildArticleAnchorHref and buildArticleShareUrl format static and dynamic 
   assert.equal(
     buildArticleShareUrl("PRC_123", "art-132-2", {
       staticDetail: true,
-      siteUrl: "https://open-parliament.inkstone.workers.dev/",
+      siteUrl: "https://bills.chukycheese.dev/",
     }),
-    "https://open-parliament.inkstone.workers.dev/bills/PRC_123/#art-132-2",
+    "https://bills.chukycheese.dev/bills/PRC_123/#art-132-2",
   );
   assert.equal(buildArticleShareUrl("", "art-132"), "");
 });

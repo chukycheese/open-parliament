@@ -3,35 +3,35 @@
 > 국회의원이 무엇을 했고 무엇에 투표했는지 적어 두고, 시민이 의견을 낼 지점을 알려주는 곳.
 > 대한민국 22대 국회의 법안·본회의 표결·의원·국민동의청원·예산 기록을 국회 공개 데이터로 정리한 공개 사이트다.
 
-- 사이트: https://open-parliament.inkstone.workers.dev/
+- 사이트: https://bills.chukycheese.dev/
 - 언어: 한국어 (ko-KR)
 - 성격: 개인이 국회 공개 데이터를 가공해 운영하는 공개 기록 사이트. 회원가입·로그인이 없고, 저장한 항목은 방문자의 브라우저에만 남는다.
 - 데이터 출처: 국회 의안정보시스템(likms.assembly.go.kr), 열린국회정보 Open API, 국민동의청원(petitions.assembly.go.kr), 국회도서관 「국회의원 세미나 일정」
-- 전체 페이지 목록: https://open-parliament.inkstone.workers.dev/sitemap.xml
-- 최신 법안 피드(RSS): https://open-parliament.inkstone.workers.dev/feed.xml
+- 전체 페이지 목록: https://bills.chukycheese.dev/sitemap.xml
+- 최신 법안 피드(RSS): https://bills.chukycheese.dev/feed.xml
 
 ## 주요 화면
 
-- [오늘의 국회 장부](https://open-parliament.inkstone.workers.dev/): 최근 발의·처리된 법안, 마감 임박 입법예고, 진행 중 청원을 한 화면에 브리핑한다.
-- [전체 법안](https://open-parliament.inkstone.workers.dev/bills/): 22대 국회 법안을 검색어·상임위·처리결과·정당·발의 주체로 찾고 CSV로 내려받는다.
-- [법률별 개정안](https://open-parliament.inkstone.workers.dev/laws/): 같은 법률을 고치려는 개정안을 법률(모법)별로 모아 계류·처리 현황과 개정안 목록을 보여 준다.
-- [법안 상세 보기](https://open-parliament.inkstone.workers.dev/bills/view/): 주소의 의안 ID(`?id=`)로 법안 요약과 심사 경과를 바로 연다.
-- [국회의원](https://open-parliament.inkstone.workers.dev/members/): 의원 목록과 지역구·정당, 표결 참여 현황. 의원별로 발의 법안·세미나·활동 주제를 모아 본다.
-- [의원 비교](https://open-parliament.inkstone.workers.dev/members/compare/): 두 의원의 발의·공동발의 겹침·본회의 표결 일치율을 나란히 비교한다.
-- [본회의 표결](https://open-parliament.inkstone.workers.dev/votes/): 본회의 표결 결과와 의원별 찬성·반대·기권·불참 명단.
-- [의견·청원](https://open-parliament.inkstone.workers.dev/participate/): 진행 중 입법예고와 국민동의청원을 모아 공식 참여 창구로 연결한다.
-- [진행 중 입법예고](https://open-parliament.inkstone.workers.dev/notices/): 지금 의견을 낼 수 있는 법안을 마감 임박(D-day) 순으로 보여 준다.
-- [국민동의청원](https://open-parliament.inkstone.workers.dev/petitions/): 남은 동의 수·마감일·소관위원회 회부와 처리 결과를 추적한다.
-- [의정 통계](https://open-parliament.inkstone.workers.dev/stats/): 처리 상태 분포, 상임위별 처리율, 월별 발의 추이, 본회의 표결 참여율, 출석률.
-- [회기 활동](https://open-parliament.inkstone.workers.dev/sessions/): 회기별 개회일수와 본회의·상임위 개최 일수, 회기별 발의·처리 건수.
-- [예산·결산](https://open-parliament.inkstone.workers.dev/budget/): 예산안·추가경정·기금·결산이 심사 단계 어디까지 왔는지와 본회의 표결 수.
-- [재판](https://open-parliament.inkstone.workers.dev/trials/): 의원별 수사·재판 현황과 의원직 상실 위험.
-- [국회 행사](https://open-parliament.inkstone.workers.dev/seminars/): 의원실이 국회도서관에 등록한 세미나·토론회 일정과 주제 분포.
-- [내 장부](https://open-parliament.inkstone.workers.dev/bookmarks/): 저장한 법안·지역구 의원·키워드의 상태 변화 추적(브라우저 저장).
+- [오늘의 국회 장부](https://bills.chukycheese.dev/): 최근 발의·처리된 법안, 마감 임박 입법예고, 진행 중 청원을 한 화면에 브리핑한다.
+- [전체 법안](https://bills.chukycheese.dev/bills/): 22대 국회 법안을 검색어·상임위·처리결과·정당·발의 주체로 찾고 CSV로 내려받는다.
+- [법률별 개정안](https://bills.chukycheese.dev/laws/): 같은 법률을 고치려는 개정안을 법률(모법)별로 모아 계류·처리 현황과 개정안 목록을 보여 준다.
+- [법안 상세 보기](https://bills.chukycheese.dev/bills/view/): 주소의 의안 ID(`?id=`)로 법안 요약과 심사 경과를 바로 연다.
+- [국회의원](https://bills.chukycheese.dev/members/): 의원 목록과 지역구·정당, 표결 참여 현황. 의원별로 발의 법안·세미나·활동 주제를 모아 본다.
+- [의원 비교](https://bills.chukycheese.dev/members/compare/): 두 의원의 발의·공동발의 겹침·본회의 표결 일치율을 나란히 비교한다.
+- [본회의 표결](https://bills.chukycheese.dev/votes/): 본회의 표결 결과와 의원별 찬성·반대·기권·불참 명단.
+- [의견·청원](https://bills.chukycheese.dev/participate/): 진행 중 입법예고와 국민동의청원을 모아 공식 참여 창구로 연결한다.
+- [진행 중 입법예고](https://bills.chukycheese.dev/notices/): 지금 의견을 낼 수 있는 법안을 마감 임박(D-day) 순으로 보여 준다.
+- [국민동의청원](https://bills.chukycheese.dev/petitions/): 남은 동의 수·마감일·소관위원회 회부와 처리 결과를 추적한다.
+- [의정 통계](https://bills.chukycheese.dev/stats/): 처리 상태 분포, 상임위별 처리율, 월별 발의 추이, 본회의 표결 참여율, 출석률.
+- [회기 활동](https://bills.chukycheese.dev/sessions/): 회기별 개회일수와 본회의·상임위 개최 일수, 회기별 발의·처리 건수.
+- [예산·결산](https://bills.chukycheese.dev/budget/): 예산안·추가경정·기금·결산이 심사 단계 어디까지 왔는지와 본회의 표결 수.
+- [재판](https://bills.chukycheese.dev/trials/): 의원별 수사·재판 현황과 의원직 상실 위험.
+- [국회 행사](https://bills.chukycheese.dev/seminars/): 의원실이 국회도서관에 등록한 세미나·토론회 일정과 주제 분포.
+- [내 장부](https://bills.chukycheese.dev/bookmarks/): 저장한 법안·지역구 의원·키워드의 상태 변화 추적(브라우저 저장).
 
 ## 개별 기록 주소
 
-- 법안 상세: `/bills/{의안ID}/` — 예: https://open-parliament.inkstone.workers.dev/bills/PRC_FFDA3972DF69451E81E61F80F7F9EA/
+- 법안 상세: `/bills/{의안ID}/` — 예: https://bills.chukycheese.dev/bills/PRC_FFDA3972DF69451E81E61F80F7F9EA/
 - 법률별 개정안: `/laws/?q={법률명}` 으로 그 법률을 바로 찾거나, `/laws/` 에서 법률 이름을 검색한다.
 - 의원 상세: `/members/{의원코드}/`
 - 표결 상세: `/votes/{의안ID}/`
