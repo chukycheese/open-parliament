@@ -53,7 +53,7 @@ npx wrangler login   # 최초 1회
 npm run deploy       # next build && wrangler deploy
 ```
 
-- 공개 URL: https://open-parliament.inkstone.workers.dev
+- 공개 URL: https://bills.chukycheese.dev (커스텀 도메인; https://open-parliament.inkstone.workers.dev 도 계속 동작)
 - 설정: `web/wrangler.jsonc` (`assets.directory = ./out`, `html_handling = auto-trailing-slash`, `not_found_handling = 404-page`)
 - 헤더: `web/public/_headers` → `_next/static`은 1년 immutable, HTML은 재검증, 보안 헤더 적용
 - `/bills/<id>`처럼 슬래시 없는 URL은 307로 `/bills/<id>/`에 리다이렉트됩니다.

@@ -61,7 +61,7 @@ describe("seo branding constants and metadata", () => {
       url: "/feed.xml",
       title: FEED_TITLE,
     });
-    assert.equal(SITE_URL, "https://open-parliament.inkstone.workers.dev");
+    assert.equal(SITE_URL, "https://bills.chukycheese.dev");
   });
 
   it("exposes search console and naver verification metadata", () => {

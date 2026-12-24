@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Overview
-OpenParliament (`open-parliament/`) collects and summarizes Korean National Assembly bills using a Python 3.13 pipeline (SQLite `bills.db`, DuckDB `bills_dlt.duckdb`) and renders a static Next.js 16 site (`web/`) deployed to Cloudflare Workers (`https://open-parliament.inkstone.workers.dev`).
+OpenParliament (`open-parliament/`) collects and summarizes Korean National Assembly bills using a Python 3.13 pipeline (SQLite `bills.db`, DuckDB `bills_dlt.duckdb`) and renders a static Next.js 16 site (`web/`) deployed to Cloudflare Workers (`https://bills.chukycheese.dev`, custom domain; `https://open-parliament.inkstone.workers.dev` also serves during transition).
 
 ## Key Commands
 - Full or staged pipeline: `./pipeline.sh [collect|run|export|build|deploy|all]`

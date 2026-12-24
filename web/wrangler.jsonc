@@ -2,6 +2,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "open-parliament",
   "compatibility_date": "2026-11-01",
+  // Custom domain (Closes #167). workers_dev stays on so
+  // https://open-parliament.inkstone.workers.dev keeps working during the
+  // transition; canonical/sitemap/OG URLs already point at the custom domain.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "bills.chukycheese.dev", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./out",
     "html_handling": "auto-trailing-slash",

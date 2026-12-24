@@ -11,11 +11,11 @@ import {
 test("canonicalUrl joins SITE_URL cleanly", () => {
   assert.equal(
     canonicalUrl("/votes/PRC_1/"),
-    "https://open-parliament.inkstone.workers.dev/votes/PRC_1/",
+    "https://bills.chukycheese.dev/votes/PRC_1/",
   );
   assert.equal(
     canonicalUrl("members/M1/"),
-    "https://open-parliament.inkstone.workers.dev/members/M1/",
+    "https://bills.chukycheese.dev/members/M1/",
   );
 });
 
@@ -40,7 +40,7 @@ test("formatBillCitation formats factual bill summary and canonical URL", () => 
   assert.match(staticText, /상태 원안가결 \(2026\.12\.01\)/);
   assert.match(
     staticText,
-    /출처: https:\/\/open-parliament\.inkstone\.workers\.dev\/bills\/PRC_ABC\//,
+    /출처: https:\/\/bills\.chukycheese\.dev\/bills\/PRC_ABC\//,
   );
 
   const dynamicText = formatBillCitation({
@@ -51,7 +51,7 @@ test("formatBillCitation formats factual bill summary and canonical URL", () => 
   });
   assert.match(
     dynamicText,
-    /출처: https:\/\/open-parliament\.inkstone\.workers\.dev\/bills\/view\/\?id=PRC_DYN/,
+    /출처: https:\/\/bills\.chukycheese\.dev\/bills\/view\/\?id=PRC_DYN/,
   );
   assert.match(dynamicText, /상태 계류/);
 });
@@ -74,7 +74,7 @@ test("formatVoteCitation formats factual plenary tally and canonical URL", () =>
   assert.match(text, /찬성 190 · 반대 50 · 기권 10 · 불참 48/);
   assert.match(
     text,
-    /출처: https:\/\/open-parliament\.inkstone\.workers\.dev\/votes\/PRC_VOTE1\//,
+    /출처: https:\/\/bills\.chukycheese\.dev\/votes\/PRC_VOTE1\//,
   );
 });
 
@@ -94,7 +94,7 @@ test("formatMemberCitation formats factual member record and handles missing dis
   assert.match(text, /제22대 · 서울 종로구 · 대표발의 14건 \(가결 3건\) · 본회의 표결 참여 40\/50건 \(80%\)/);
   assert.match(
     text,
-    /출처: https:\/\/open-parliament\.inkstone\.workers\.dev\/members\/M123\//,
+    /출처: https:\/\/bills\.chukycheese\.dev\/members\/M123\//,
   );
 
   const proportional = formatMemberCitation({
@@ -123,6 +123,6 @@ test("formatPetitionCitation formats factual petition metadata and canonical URL
   assert.match(text, /성립 후 · 소관 교육위원회 · 동의 51,094명 · 처리 위원회심사/);
   assert.match(
     text,
-    /출처: https:\/\/open-parliament\.inkstone\.workers\.dev\/petitions\/PET123\//,
+    /출처: https:\/\/bills\.chukycheese\.dev\/petitions\/PET123\//,
   );
 });
