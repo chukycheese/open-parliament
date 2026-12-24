@@ -55,7 +55,7 @@ API_PLENARY_SETTLEMENT = "nkalemivaqmoibxro"  # 본회의 처리안건_결산 (A
 PORTAL_BASE = "https://open.assembly.go.kr/portal/bpm/prc"
 PORTAL_PAGE = f"{PORTAL_BASE}/prcMstPage.do"
 PORTAL_BUDGET = f"{PORTAL_BASE}/searchPrcItmPrcBdg.do"
-PORTAL_UA = "Mozilla/5.0 (compatible; open-parliament/1.0; +https://open-parliament.inkstone.workers.dev)"
+PORTAL_UA = "Mozilla/5.0 (compatible; open-parliament/1.0; +https://bills.chukycheese.dev)"
 
 # 구분(웹 필터) — 의안명으로 판별한다.
 KIND_BUDGET = "본예산"
