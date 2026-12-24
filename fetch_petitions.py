@@ -64,7 +64,7 @@ _BARE_LAW_RE = re.compile(r"([가-힣A-Za-z0-9·]{2,60}(?:\s+[가-힣A-Za-z0-9·
 _PROPOSER_LEAD_RE = re.compile(r"^([가-힣]{2,10})의원")
 
 _DEFAULT_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; open-parliament/1.0; +https://open-parliament.inkstone.workers.dev)"
+    "User-Agent": "Mozilla/5.0 (compatible; open-parliament/1.0; +https://bills.chukycheese.dev)"
 }
 
 
