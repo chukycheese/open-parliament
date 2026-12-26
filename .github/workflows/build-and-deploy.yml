@@ -105,6 +105,12 @@ jobs:
           uv run python fetch_petitions.py
           echo "- Petitions: refreshed" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fetch member donations
+        continue-on-error: true
+        run: |
+          uv run python fetch_donations.py
+          echo "- Member donations: refreshed" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build web
         run: cd web && npm run build
 
