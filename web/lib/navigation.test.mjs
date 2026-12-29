@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MOBILE_NAV_HOME,
   NAV_AXES,
+  getActiveMobileNavId,
   getActiveNavAxis,
   getActiveNavItemHref,
   getNavAxisById,
@@ -98,5 +100,43 @@ describe("navigation 4-axis IA", () => {
   it("looks up axis metadata by id", () => {
     assert.equal(getNavAxisById("participate")?.label, "의견·청원");
     assert.equal(getNavAxisById("missing"), null);
+  });
+
+  it("keeps 2-char short labels for the mobile bottom nav without changing axis labels", () => {
+    assert.deepEqual(
+      NAV_AXES.map((a) => ({ id: a.id, label: a.label, shortLabel: a.shortLabel })),
+      [
+        { id: "members", label: "의원", shortLabel: "의원" },
+        { id: "legislation", label: "입법·표결", shortLabel: "입법" },
+        { id: "participate", label: "의견·청원", shortLabel: "참여" },
+        { id: "records", label: "기록·통계", shortLabel: "기록" },
+      ],
+    );
+    assert.equal(MOBILE_NAV_HOME.label, "홈");
+    assert.equal(MOBILE_NAV_HOME.shortLabel, "홈");
+    assert.equal(MOBILE_NAV_HOME.href, "/");
+  });
+
+  it("marks the active mobile bottom-nav item for home and every sub-route", () => {
+    assert.equal(getActiveMobileNavId("/"), "home");
+    assert.equal(getActiveMobileNavId(""), null);
+    assert.equal(getActiveMobileNavId("/bookmarks/"), null);
+
+    assert.equal(getActiveMobileNavId("/members/"), "members");
+    assert.equal(getActiveMobileNavId("/members/compare/"), "members");
+
+    assert.equal(getActiveMobileNavId("/bills/"), "legislation");
+    assert.equal(getActiveMobileNavId("/laws/"), "legislation");
+    assert.equal(getActiveMobileNavId("/votes/"), "legislation");
+    assert.equal(getActiveMobileNavId("/budget/"), "legislation");
+
+    assert.equal(getActiveMobileNavId("/participate/"), "participate");
+    assert.equal(getActiveMobileNavId("/notices/"), "participate");
+    assert.equal(getActiveMobileNavId("/petitions/"), "participate");
+
+    assert.equal(getActiveMobileNavId("/stats/"), "records");
+    assert.equal(getActiveMobileNavId("/sessions/"), "records");
+    assert.equal(getActiveMobileNavId("/seminars/"), "records");
+    assert.equal(getActiveMobileNavId("/trials/"), "records");
   });
 });

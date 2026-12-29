@@ -7,6 +7,7 @@ export const NAV_AXES = [
   {
     id: "members",
     label: "의원",
+    shortLabel: "의원",
     defaultHref: "/members/",
     items: [
       { href: "/members/", label: "의원 찾기" },
@@ -16,6 +17,7 @@ export const NAV_AXES = [
   {
     id: "legislation",
     label: "입법·표결",
+    shortLabel: "입법",
     defaultHref: "/bills/",
     items: [
       { href: "/bills/", label: "전체 법안" },
@@ -27,6 +29,7 @@ export const NAV_AXES = [
   {
     id: "participate",
     label: "의견·청원",
+    shortLabel: "참여",
     defaultHref: "/participate/",
     items: [
       { href: "/participate/", label: "참여 허브" },
@@ -37,6 +40,7 @@ export const NAV_AXES = [
   {
     id: "records",
     label: "기록·통계",
+    shortLabel: "기록",
     defaultHref: "/stats/",
     items: [
       { href: "/stats/", label: "통계" },
@@ -64,6 +68,14 @@ export function normalizePathname(pathname) {
   return collapsed.endsWith("/") ? collapsed : `${collapsed}/`;
 }
 
+/** 모바일 하단 네비게이션의 홈 항목 (4축 앞에 붙는 5번째 칸). */
+export const MOBILE_NAV_HOME = {
+  id: "home",
+  label: "홈",
+  shortLabel: "홈",
+  href: "/",
+};
+
 export function getNavAxisById(axisId) {
   if (!axisId) return null;
   return NAV_AXES.find((axis) => axis.id === axisId) || null;
@@ -79,6 +91,17 @@ export function getActiveNavAxis(pathname) {
     }
   }
   return null;
+}
+
+/**
+ * 모바일 하단 네비게이션에서 active 로 표시할 항목 id.
+ * `/` 는 "home", 나머지 하위 경로는 해당 4축 id, 매칭 없으면 null.
+ */
+export function getActiveMobileNavId(pathname) {
+  const norm = normalizePathname(pathname);
+  if (!norm) return null;
+  if (norm === "/") return MOBILE_NAV_HOME.id;
+  return getActiveNavAxis(norm);
 }
 
 export function getActiveNavItemHref(pathname) {

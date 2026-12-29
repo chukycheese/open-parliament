@@ -1,4 +1,5 @@
 import "./globals.css";
+import MobileBottomNav from "@/components/MobileBottomNav";
 import {
   FEED_ALTERNATES,
   OG_DEFAULTS,
@@ -61,7 +62,10 @@ export default function RootLayout({ children }) {
           data-website-id="35176d67-e972-42b6-9025-bb4ffcf77dc4"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <MobileBottomNav />
+      </body>
     </html>
   );
 }
