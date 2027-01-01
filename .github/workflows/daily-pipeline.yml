@@ -154,9 +154,34 @@ jobs:
         run: uv run python fetch_attendance.py
 
       - name: Collect speeches (minutes)
+        id: collect_speeches
         if: ${{ inputs.skip_collect != true && !cancelled() && steps.download_db.outputs.has_bills_db == 'true' }}
         continue-on-error: true
         run: uv run python fetch_speeches.py
+
+      - name: Summarize speech collection result
+        # 발언 수집 실패를 continue-on-error가 조용히 흡수하지 않게 요약에 남긴다
+        # (이슈 #178). 잡은 실패 처리하지 않는다 — 연속 실패 알림은
+        # Pipeline Watchdog의 speech_watchdog.py 단계가 담당한다.
+        if: ${{ !cancelled() }}
+        run: |
+          if [ "${{ steps.collect_speeches.outcome }}" = "failure" ]; then
+            MSG="발언 수집(fetch_speeches.py)이 실패했습니다. 파이프라인은 계속되지만 이번 실행에는 발언 데이터가 반영되지 않습니다. 로컬에서는 record.assembly.go.kr 접속이 정상이므로 러너 IP 차단 가능성이 있습니다(이슈 #178). 3일 이상 연속 실패 시 Pipeline Watchdog이 ci-alert 이슈로 알립니다."
+            echo "::warning::$MSG"
+            {
+              echo "### 발언 수집 실패"
+              echo ""
+              echo "$MSG"
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f logs/speech_status.json ]; then
+            {
+              echo "### 발언 수집 상태"
+              echo ""
+              echo '```json'
+              cat logs/speech_status.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Collect member profiles (education & career)
         if: ${{ inputs.skip_collect != true && !cancelled() && steps.download_db.outputs.has_bills_db == 'true' }}

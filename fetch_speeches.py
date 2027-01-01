@@ -41,6 +41,7 @@ SQLite(bills.db)에 speeches(발언 본문 포함) · speech_meetings(회의 단
 평문 업로드 모드에서는 30일 보관 정책이 다시 지우므로 복구를 아예 하지 않는다.
 """
 import html as html_mod
+import json
 import os
 import re
 import sqlite3
@@ -81,6 +82,23 @@ DEFAULT_MAX_SECONDS = int(os.getenv("SPEECH_MAX_SECONDS", "900"))
 DEFAULT_BACKFILL_MAX_MEETINGS = int(os.getenv("SPEECH_BACKFILL_MAX_MEETINGS", "60"))
 DEFAULT_BACKFILL_MAX_SECONDS = int(os.getenv("SPEECH_BACKFILL_MAX_SECONDS", "900"))
 
+# 연결·읽기 타임아웃 분리 (이슈 #178). TCP 연결은 정상 호스트 기준 1초 안에
+# 끝나므로 connect에 120초를 쓰면 러너 IP가 차단됐을 때 3회 재시도 × 120초 ≈
+# 6분을 통째로 소진한다(2026-12-29~31 CI 로그 실측). connect를 15초로 제한하면
+# 같은 실패가 약 50초에 끝나고, 읽기 등 나머지는 기존 120초를 그대로 쓴다.
+DEFAULT_CONNECT_TIMEOUT = float(os.getenv("SPEECH_CONNECT_TIMEOUT", "15"))
+DEFAULT_READ_TIMEOUT = float(os.getenv("SPEECH_READ_TIMEOUT", "120"))
+
+# 실행 결과 상태 파일 (이슈 #178). 마지막 성공 시각과 연속 실패 수를 기록해
+# 재실행 시 이어서 센다. CI 러너는 매번 새로 뜨므로 실행 간 연속 실패 집계는
+# Pipeline Watchdog(speech_watchdog.py)이 실행 이력으로 한다.
+STATUS_PATH = os.getenv("SPEECH_STATUS_PATH", str(BASE / "logs" / "speech_status.json"))
+# 실행 로그에 찍는 상태 마커. continue-on-error가 단계 실패를 흡수해 jobs API의
+# 단계 conclusion은 success로 보고하므로, Watchdog은 잡 로그에서 이 마커로
+# 성공/실패를 판별한다. speech_watchdog.MARKER_*와 같은 문자열이어야 한다.
+STATUS_MARKER_OK = "SPEECH_COLLECT_STATUS: ok"
+STATUS_MARKER_FAILED = "SPEECH_COLLECT_STATUS: failed"
+
 # 본회의 / 특별위원회 / 예산결산특별위원회 / 국정감사 / 국정조사 (사이트 탭 class_id_sch)
 CLASS_TABS = {
     1: "본회의",
@@ -107,7 +125,11 @@ _DATE_RE = re.compile(r"(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})")
 # ─── HTTP ────────────────────────────────────────────────
 
 def _client() -> httpx.Client:
-    return httpx.Client(headers=HEADERS, timeout=120.0, follow_redirects=True)
+    return httpx.Client(
+        headers=HEADERS,
+        timeout=httpx.Timeout(DEFAULT_READ_TIMEOUT, connect=DEFAULT_CONNECT_TIMEOUT),
+        follow_redirects=True,
+    )
 
 
 def _post(client: httpx.Client, path: str, data: Dict[str, Any]) -> str:
@@ -134,6 +156,77 @@ def _get(client: httpx.Client, url: str) -> str:
                 raise
             time.sleep(2.0 * (attempt + 1))
     raise RuntimeError("unreachable")
+
+
+# ─── 실행 상태 기록 (이슈 #178) ───────────────────────────
+
+def read_status(path: str = STATUS_PATH) -> Dict[str, Any]:
+    """이전 실행의 상태 JSON. 없거나 깨졌으면 빈 dict."""
+    try:
+        with open(path, encoding="utf-8") as fp:
+            data = json.load(fp)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_status(status: Dict[str, Any], path: str = STATUS_PATH) -> None:
+    """실행 결과를 상태 JSON으로 남긴다. 기록 실패는 수집에 영향을 주지 않는다."""
+    try:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fp:
+            json.dump(status, fp, ensure_ascii=False, indent=2)
+            fp.write("\n")
+    except OSError as exc:
+        print(f"⚠️ 상태 파일 기록 실패({path}): {exc}")
+
+
+def record_success(summary: Dict[str, Any], started_at: str, finished_at: str,
+                   path: str = STATUS_PATH) -> Dict[str, Any]:
+    """성공 상태를 기록한다. 연속 실패 수는 0으로 돌고, 실패 중이던 기간은
+    `failed_streak`로 남겨 둔다."""
+    previous = read_status(path)
+    status = {
+        "ok": True,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "last_success_at": finished_at,
+        "consecutive_failures": 0,
+        "failed_streak": previous.get("consecutive_failures") or 0,
+        **{key: summary[key] for key in
+           ("since", "listed", "collected", "speeches", "chars", "matched") if key in summary},
+        "failed_meetings": len(summary.get("failed") or []),
+    }
+    write_status(status, path)
+    print(STATUS_MARKER_OK)
+    return status
+
+
+def record_failure(error: str, started_at: str, finished_at: str,
+                   path: str = STATUS_PATH) -> Dict[str, Any]:
+    """실패 상태를 기록한다. 이전 상태의 연속 실패 수를 이어받아 1 늘리고,
+    마지막 성공 시각이 알려져 있으면 보존한다."""
+    previous = read_status(path)
+    consecutive = int(previous.get("consecutive_failures") or 0) + 1
+    if previous.get("ok"):
+        last_success = previous.get("last_success_at") or previous.get("finished_at")
+    else:
+        last_success = previous.get("last_success_at")
+    status = {
+        "ok": False,
+        "error": error,
+        "started_at": started_at,
+        "finished_at": finished_at,
+        "last_success_at": last_success,
+        "consecutive_failures": consecutive,
+    }
+    write_status(status, path)
+    print(STATUS_MARKER_FAILED)
+    print(f"::warning::발언 수집 실패 — 연속 {consecutive}회. 상태: {path}. "
+          f"실행 이력 기준 연속 실패 알림은 Pipeline Watchdog이 담당합니다(이슈 #178)")
+    return status
 
 
 # ─── 목록 파싱 ────────────────────────────────────────────
@@ -730,8 +823,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"  {month}: {by_month[month]}")
         return 0
 
-    summary = collect(window_days=args.window, max_meetings=args.max,
-                      max_seconds=args.max_seconds, db_path=args.db, since=args.since)
+    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        summary = collect(window_days=args.window, max_meetings=args.max,
+                          max_seconds=args.max_seconds, db_path=args.db, since=args.since)
+    except Exception as exc:  # noqa: BLE001 - 실패를 상태로 남긴 뒤 그대로 실패 종료한다
+        record_failure(f"{type(exc).__name__}: {exc}", started_at,
+                       datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        raise
+    record_success(summary, started_at, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     print(f"기간 {summary['since']} 이후 · 목록 {summary['listed']}건 · 이미 수집 "
           f"{summary['skipped_existing']}건 · 이번 {summary['collected']}건 · 발언 "
           f"{summary['speeches']:,}건 · 글자 {summary['chars']:,} · 매칭 {summary['matched']:,} · "

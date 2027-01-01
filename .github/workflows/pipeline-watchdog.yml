@@ -22,6 +22,9 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
       - name: Check daily-pipeline runs in the last 36 hours
         id: check
         run: |
@@ -66,6 +69,12 @@ jobs:
               }, fp)
           PY
 
+      - name: Check consecutive speech collection failures
+        # continue-on-error로 발언 수집 실패가 잡 성공에 흡수되는 것을 잡는다
+        # (이슈 #178). runs.json은 위 단계에서 이미 받아 둔 것을 재사용한다.
+        run: |
+          python3 speech_watchdog.py --runs-json runs.json --out speech_watchdog_result.json
+
       - name: Ensure ci-alert label exists
         run: gh label create ci-alert --repo "${{ github.repository }}" --color d93f0b --description "CI / pipeline alert" --force || true
 
@@ -85,4 +94,23 @@ jobs:
             gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
           else
             gh issue create --repo "${{ github.repository }}" --title "ci(alert): daily-pipeline 36시간 이상 미실행 또는 실패 지속" --label ci-alert --body "$BODY"
+          fi
+
+      - name: Alert if speech collection failed 3+ days in a row
+        run: |
+          ALERT=$(python3 -c 'import json; print("true" if json.load(open("speech_watchdog_result.json"))["alert"] else "false")')
+          if [ "$ALERT" != "true" ]; then
+            echo "Speech collection freshness OK."
+            exit 0
+          fi
+          COUNT=$(python3 -c 'import json; print(json.load(open("speech_watchdog_result.json"))["consecutive_failures"])')
+          LATEST_AT=$(python3 -c 'import json; d=json.load(open("speech_watchdog_result.json")); print((d.get("latest_failure") or {}).get("created_at") or "알 수 없음")')
+          LATEST_URL=$(python3 -c 'import json; d=json.load(open("speech_watchdog_result.json")); print((d.get("latest_failure") or {}).get("url") or "")')
+          CHECKED_AT=$(python3 -c 'import json; print(json.load(open("speech_watchdog_result.json"))["checked_at"])')
+          EXISTING=$(gh issue list --repo "${{ github.repository }}" --label ci-alert --state open --limit 1 --json number --jq '.[0].number // empty')
+          BODY=$(printf "### 발언 수집 연속 실패 감지 (fetch_speeches.py)\n\n- **연속 실패**: %s회(실행)\n- **최근 실패 실행**: %s (%s)\n- **점검 시각(UTC)**: %s\n- **참고**: 단계가 \`continue-on-error\`라 Daily Pipeline 잡은 성공 처리되지만, 발언 데이터는 갱신되지 않습니다. 로컬 네트워크에서는 record.assembly.go.kr 접속이 정상이므로 GitHub Actions 러너 IP 차단 가능성이 높습니다(이슈 #178).\n" "$COUNT" "$LATEST_URL" "$LATEST_AT" "$CHECKED_AT")
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "ci(alert): 발언 수집 3회 이상 연속 실패" --label ci-alert --body "$BODY"
           fi
